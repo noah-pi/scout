@@ -43,6 +43,7 @@ export const PROTECTIVE = {
   notifications: true,
   replayBlock: true,
   ipLoggers: true,
+  walletPause: true,
 };
 
 // Research mode: for reading up on people who may check who visits. It turns

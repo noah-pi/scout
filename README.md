@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.5)
+## What works now (v0.6)
 
 | Piece | What it does |
 |---|---|
@@ -27,6 +27,10 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Fingerprint watch** | Notes when a page reads canvas, WebGL GPU strings, audio or font probes. It reports and never blocks. Login pages do this routinely for fraud checks, so it never moves the badge. |
 | **Tripwire** | Local lookalike detection (confusable characters, one-letter typos, a brand in a subdomain or a hyphenated name, punycode) against your banks, stores and trusted sites, using the full Public Suffix List. Domain age comes from RDAP, and only once a page shows a password or payment field. |
 | **Fake-shop check** | On pages that look like a shop (multilingual "add to cart", product markup): no contact details or legal notice, trust seals that don't link to their issuer, only hard-to-reverse payment (bank transfer, crypto, gift cards), discounts of 70% or more across the page. Domain age is looked up only once a sign appears. Two or more signs (with a young domain or risky payment), or any three, make a hard flag: a note while browsing, a stop at checkout. Modeled on Germany's Fakeshop-Finder and Austria's Watchlist Internet. |
+| **Sibling shops** | Fake-shop networks are found by what their sites share. Scout keeps a local index of what each shop you visit carries: Google Analytics, Tag Manager and Ads IDs, Meta and TikTok pixels, the Shopify store behind it, Search Console and Meta verification tokens (from the page, and from DNS once a shop already shows a warning sign), and image servers that aren't a public CDN. Two or more renamed shops sharing one is a soft sign; sharing one with a shop Scout already caught is a hard flag. Product photos hotlinked from another retailer's servers, and markers of documented fake-shop kits (`data/shop-kits.json`), count as signs too. An ID on more than 25 sites is treated as a platform's and ignored. |
+| **Checkout integrity** | Hijacked real shops, which trust doesn't cover: these flags pierce it. A payment provider's card frame (Stripe, Adyen, Braintree, PayPal card fields, Square, Checkout.com, Shopify, Mollie) hidden while the page shows its own card-number field is the skimmer swap Guardio's CartJacked scan documented, and stops the page. A card number you typed, sent to a host that isn't the site or a known processor (by WebSocket, WebRTC, fetch, XHR, beacon or image ping, raw, URL-encoded or base64), or saved to cookies or local storage, also stops it. The number stays in the page script's memory for ten minutes only to recognize it; only the host is reported. Calls to test-network blockchain nodes, where "EtherHiding" loaders keep their code, are a soft flag, hard on a payment page. |
+| **Who gets paid** | On a hosted checkout (Stripe, PayPal, Square, Shopify, Mollie, Paddle, Lemon Squeezy, Gumroad), reads the business name the page shows and compares it with the shop you came from in that tab (or the tab that opened it). A name that matches neither the shop's domain nor the brand it shows is a soft flag, hard if the shop already showed a warning sign: replica shops take payment through an unrelated "shield" business. A checkout that hops from the shop to an unrelated site that isn't a payment provider is flagged the same way, harder when that site is under six months old. |
+| **Wallet requests** | Decodes what a site asks your browser wallet to sign before the wallet shows it: Permit and Permit2 signatures, unlimited approvals, approval for every item in a collection, Seaport listings that pay you nothing, raw `eth_sign`, EIP-7702 delegations, batched calls. On a site you haven't trusted, the risky ones wait behind a Scout card (**Cancel request** rejects it as if you'd said no in the wallet). Sites on MetaMask's eth-phishing-detect list (about 120,000 domains) or Phantom's blocklist are stopped on arrival and every wallet request on them is paused. Both lists refresh weekly from GitHub. Works with `window.ethereum` and EIP-6963 wallets; Solana requests aren't decoded. |
 | **Chrome relay** | Shows whether Chrome's Safe Browsing is on. Extensions can't see whether it's Enhanced protection (the mode with on-device scam detection), so the panel links to the setting. |
 | **Ladder** | Turns stakes and flags into a badge (quiet, `•` note, `!` stop). On a login or payment page whose local signals are mixed (soft flags, no hard one), it climbs: **Gemini Nano** on the device first (free; names the brand the page presents as), then a **quick Claude check** if cloud checks are on and today's cap allows. When cloud checks are off, Scout logs a dry-run receipt instead, so you can see how often one would have run. |
 | **Page checks** | Free local checks once a page asks for a password, a card, a one-time code or a wallet recovery phrase (checked on load, as the page changes, and the moment you click into such a field): a protected brand named in the title or headings on a different domain, a sensitive form that posts to another site, hidden text addressed to AI assistants (prompt injection aimed at tools like Scout), and any request for a recovery phrase, which is a hard stop on its own. Hidden text never reaches a model. |
@@ -73,8 +77,8 @@ dist/                   bundled dependencies: autoconsent, tldts (generated, com
 scripts/update-lists.mjs  refreshes rules/ and data/ from upstream (needs network)
 scripts/build.mjs         rebuilds dist/ from node_modules (offline)
 scripts/rule-canary.mjs   nightly check that page rules still match live sites
-src/shared/             pure logic: ladder, tripwire, trust, tracker naming (unit-tested)
-src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals)
+src/shared/             pure logic: ladder, tripwire, trust, tracker naming, checkout, payee, siblings, wallet (unit-tested)
+src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals); money.js (checkout integrity, who gets paid, sibling shops, wallet requests and phishing lists)
 src/content/            main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
 src/report/             the weekly page
 src/stop/               the stop page for IP-logging links
@@ -153,6 +157,9 @@ Scout runs on its own. What you decide is how much it says.
 - Evidence captures the page's HTML as rendered and a screenshot of the visible part. Images and styles from other servers aren't inside the archive. Scout checks that a timestamp answers its own hash and nonce; the authority's signature is checked with openssl, not in the browser. The evidence signature is Scout's own format, not WACZ's signing spec.
 - Watched stories are fetched without cookies, so a story behind a paywall may only be comparable as far as its free text goes.
 - The stop page for IP-logging links is a web-accessible page, so a site could tell that Scout is installed by probing for it.
+- The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
+- Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
+- Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
 
 ## Roadmap
 
@@ -164,7 +171,9 @@ Scout runs on its own. What you decide is how much it says.
 6. ~~Ask Scout (right-click links and text), fine print reader with quote checking~~
 7. ~~Guards (clipboard, wallet, downloads, session recorders, links, notifications), page marks, x-ray, modes, activity and weekly page, evidence, citations, outlet card, opt-in fingerprint defense, forget-on-close, honest titles, feed limits~~
 8. ~~v0.5: a second witness for the ledger, stand-ins, IP-logging links, research mode, WACZ and RFC 3161 evidence, watched stories, rule-rot checks~~
-9. Trace a quote to its earliest source (a paid Claude search; opt-in)
+9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
+10. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+11. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 

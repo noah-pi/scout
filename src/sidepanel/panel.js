@@ -105,7 +105,7 @@ async function render() {
   $('trust').classList.toggle('danger', level === 'stop');
 
   // Fingerprinting is reported in the label below, with what was read.
-  const flags = tab.trusted ? [] : tab.flags.filter((f) => f.kind !== 'fingerprinting');
+  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting');
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
     ...flags.map((flag) => {
@@ -654,6 +654,7 @@ const GUARDS = {
     ['notifications', 'Hold back notification prompts', 'Only prompts that arrive before you\'ve clicked anything.'],
     ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and others that replay your clicks and typing.'],
     ['ipLoggers', 'Stop IP-logging links', 'Grabify, IPLogger and others that record who opens a link. You can still open one.'],
+    ['walletPause', 'Pause risky wallet requests', 'Permits, unlimited approvals and similar signatures wait for you on sites you haven\'t trusted. Sites on the crypto-phishing lists are always paused.'],
   ],
   visible: [
     ['toasts', 'First-visit notes', 'A small card on arrival: what Scout handled.', 'select'],

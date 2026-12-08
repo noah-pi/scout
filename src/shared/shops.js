@@ -11,7 +11,9 @@ const SAFE_PAY = /paypal|visa|mastercard|american express|\bamex\b|apple pay|goo
 const RISKY_PAY = /bank transfer|wire transfer|bitcoin|crypto|usdt|gift ?card|zelle|western union|moneygram|überweisung|vorkasse|virement/i;
 
 // facts: { isShop, legalLinks, contact, seals: [{ name, linked }], text, discounts: [n...] }
-export function shopFlags(facts, ageDays = null) {
+// extra: further soft signs found elsewhere (a known fake-shop kit, borrowed
+// product photos, a network of renamed sibling shops); they count the same.
+export function shopFlags(facts, ageDays = null, extra = []) {
   if (!facts?.isShop) return [];
   const signals = [];
   if (!facts.legalLinks && !facts.contact) signals.push({ kind: 'shop:no-contact', text: 'No contact details, legal notice or returns policy found.' });
@@ -22,6 +24,7 @@ export function shopFlags(facts, ageDays = null) {
   const steep = (facts.discounts ?? []).filter((d) => d >= 70 && d < 100);
   if (steep.length >= 3) signals.push({ kind: 'shop:steep-discounts', text: `Discounts of ${Math.min(...steep)}–${Math.max(...steep)}% across the page.` });
 
+  signals.push(...extra);
   const flags = signals.map((s) => ({ ...s, severity: 'soft' }));
   const young = ageDays !== null && ageDays < 180;
   if (signals.length >= 3 || (signals.length >= 2 && young) || (signals.length >= 2 && ageDays === null && signals.some((s) => s.kind === 'shop:risky-payment'))) {

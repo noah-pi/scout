@@ -107,8 +107,53 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       send({ type: 'copiedAddress', text: String(d.text).slice(0, 100) });
     } else if (d?.__scout === 'notification-prompt') {
       send({ type: 'notificationPrompt' });
+    } else if (d?.__scout === 'wallet-ask' && typeof d.id === 'string') {
+      walletAsk(d);
     }
   });
+
+  // ---- Wallet signing requests ------------------------------------------
+  // main-world.js decoded the request; the worker decides whether to pause
+  // it (risky and on a site you haven't trusted, or any request on a site
+  // the crypto-phishing lists name). A paused request waits for your answer
+  // here, then goes on to your wallet or is rejected as if you'd said no.
+  async function walletAsk(d) {
+    const id = d.id.slice(0, 60);
+    const answer = (value) => window.postMessage({ __scout: 'wallet-answer', id, answer: value }, '*');
+    window.postMessage({ __scout: 'wallet-ack', id }, '*');
+    const decoded = d.decoded && typeof d.decoded === 'object' ? { kind: String(d.decoded.kind ?? '').slice(0, 20), risk: String(d.decoded.risk ?? '').slice(0, 10), text: String(d.decoded.text ?? '').slice(0, 300) } : null;
+    const reply = await Promise.race([
+      send({ type: 'walletRequest', method: String(d.method ?? '').slice(0, 40), decoded }),
+      new Promise((r) => setTimeout(() => r(null), 4000)),
+    ]);
+    const verdict = reply?.ok ? reply.value : null;
+    if (!verdict?.pause) return answer('go');
+    walletCard(verdict, decoded, answer);
+  }
+
+  function walletCard(verdict, decoded, answer) {
+    const title = verdict.listed ? 'This site is on a crypto-phishing list' : 'Read this before your wallet opens';
+    const body = verdict.listed
+      ? `${esc(verdict.listedBy ?? 'A public phishing list')} names ${esc(host)} as a wallet-draining scam.${decoded?.text ? ` ${esc(decoded.text)}` : ''}`
+      : `${esc(decoded?.text ?? 'This request can move what you hold.')} You haven't marked ${esc(host)} as trusted.`;
+    const el = card(
+      'alarm',
+      `<div class="kicker">${MARK} Scout paused a wallet request</div>
+       <h2>${title}</h2>
+       <p>${body}</p>
+       <div class="actions" style="gap:8px">
+         <button type="button" data-go style="background:transparent;color:inherit;border:1px solid currentColor">Show it in my wallet</button>
+         <button type="button" data-cancel>Cancel request</button>
+       </div>`,
+    );
+    const done = (value) => {
+      el.remove();
+      answer(value);
+      send({ type: 'walletAnswer', answer: value, kind: decoded?.kind ?? '', listed: Boolean(verdict.listed) });
+    };
+    el.querySelector('[data-cancel]').onclick = () => done('cancel');
+    el.querySelector('[data-go]').onclick = () => done('go');
+  }
 
   let alarmShown = false;
   function alarm(command) {

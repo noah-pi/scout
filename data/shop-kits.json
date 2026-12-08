@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "about": "Markers of documented fake-shop kits. Plain lowercase substrings matched against the page title or visible text. Each entry names the write-up it comes from.",
+  "kits": [
+    {
+      "id": "sellvia-20k",
+      "name": "the network of 20,000+ .shop stores Malwarebytes documented in March 2026",
+      "where": "title",
+      "pattern": "unrivaled selection only for you",
+      "source": "https://www.malwarebytes.com/blog/scams/2026/03/inside-a-network-of-20000-fake-shops"
+    },
+    {
+      "id": "nordvpn-fashion-10k",
+      "name": "the 10,000-domain fashion-brand clone network NordVPN documented in November 2026",
+      "where": "text",
+      "pattern": "suppotr@",
+      "source": "https://cordcuttersnews.com/beware-online-shoppers-chatgpt-and-other-ai-tools-have-cited-over-10000-fake-shopping-websites-in-a-massive-black-friday-scam/"
+    }
+  ]
+}

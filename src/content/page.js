@@ -3,6 +3,8 @@
 // field or a payment field appears), and extracts the few page fields a model
 // may see. Values typed into fields are never read.
 import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
+import { cardFrameProvider } from '../shared/checkout.js';
+import { hostedCheckout, nameFromPhrase } from '../shared/hosted.js';
 
 (() => {
   const send = (message) => chrome.runtime.sendMessage({ ...message, timeOrigin: performance.timeOrigin }).catch(() => {});
@@ -10,6 +12,15 @@ import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
   window.addEventListener('message', (event) => {
     if (event.source !== window || event.data?.__scout !== 'fingerprint') return;
     send({ type: 'fingerprint', kind: String(event.data.kind) });
+  });
+
+  // Card data leaving the page, card data stashed in storage, and calls to
+  // test blockchain nodes, as main-world.js saw them. Hosts only; the card
+  // number itself never leaves the page's world.
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || event.data?.__scout !== 'money') return;
+    const d = event.data;
+    send({ type: 'moneyEvent', event: { what: String(d.what).slice(0, 20), host: String(d.host ?? '').slice(0, 120), via: String(d.via ?? '').slice(0, 30) } });
   });
 
   const PAYMENT = [
@@ -92,6 +103,7 @@ import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
     if (!fresh.length) return;
     for (const k of fresh) reported[k] = true;
     send({ type: 'stakes', stakes: { ...reported }, page: extract() });
+    if (fresh.includes('payment')) setTimeout(reportCheckout, 0);
   };
 
   const check = () => {
@@ -120,7 +132,7 @@ import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
   let pending = null;
   const schedule = () => {
     if (pending) return;
-    pending = setTimeout(() => { pending = null; check(); }, 500);
+    pending = setTimeout(() => { pending = null; check(); reportCheckout(); reportPayee(); }, 500);
   };
 
   // Shop pages: gather the facts the fake-shop check needs, once the page
@@ -146,6 +158,7 @@ import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
       });
     return {
       isShop,
+      ...shopPrints(),
       legalLinks: links.filter((a) => LEGAL.test(`${text(a)} ${a.getAttribute('href')}`)).length,
       contact: links.some((a) => /^(mailto|tel):/i.test(a.getAttribute('href') ?? '')) || /\b\d{4,5}\s+[A-ZÄÖÜ][a-zäöüß]+/.test(body),
       seals,
@@ -154,8 +167,81 @@ import { LEGAL, SEAL, SEAL_ISSUERS, SHOP } from '../shared/shops.js';
     };
   }
 
+  // Details shops share with their siblings: tracking IDs in the page's
+  // scripts, verification tokens, where product photos load from, and the
+  // name the shop goes by. Used only for the local sibling index.
+  function shopPrints() {
+    const scripts = [...document.scripts].map((el) => el.src || el.textContent || '').join('\n').slice(0, 400_000);
+    const metas = {
+      gsv: [...document.querySelectorAll('meta[name="google-site-verification"]')].map((m) => m.content).slice(0, 3),
+      fbdv: [...document.querySelectorAll('meta[name="facebook-domain-verification"]')].map((m) => m.content).slice(0, 3),
+    };
+    const imageHosts = {};
+    for (const img of [...document.images].slice(0, 300)) {
+      if ((img.naturalWidth || img.width) < 120) continue;
+      try {
+        const h = new URL(img.currentSrc || img.src, location.href).hostname;
+        if (h) imageHosts[h] = (imageHosts[h] ?? 0) + 1;
+      } catch {}
+    }
+    const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join(' ');
+    const brand = document.querySelector('meta[property="og:site_name"]')?.content || ld.match(/"@type"\s*:\s*"(?:Organization|Store|OnlineStore)"[^}]*?"name"\s*:\s*"([^"]{2,60})"/)?.[1] || document.title.split(/\s[|–—-]\s/).at(-1) || '';
+    return { scripts, metas, imageHosts: Object.fromEntries(Object.entries(imageHosts).slice(0, 30)), brand: brand.trim().slice(0, 60), title: document.title.slice(0, 200) };
+  }
+
+  // Checkout integrity: the payment provider's card frames (and whether
+  // they're hidden), and card-number fields drawn by the page itself.
+  const CARD_NUMBER = /card.?num|cc.?num|cardnumber|credit.?card|kartennummer|num[eé]ro de (la )?carte|n[uú]mero de (la )?tarjeta|numero (della )?carta|カード番号/i;
+  const hidden = (el) => {
+    for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return true;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width < 2 || r.height < 2 || r.right < 0 || r.bottom < 0 || r.left > innerWidth * 3;
+  };
+  function checkoutFacts() {
+    const frames = [...document.querySelectorAll('iframe[src]')].map((f) => ({ provider: cardFrameProvider(f.src), hidden: hidden(f) })).filter((f) => f.provider).slice(0, 10);
+    const rawCardInputs = [...document.querySelectorAll('input')].filter((i) => (i.autocomplete === 'cc-number' || CARD_NUMBER.test(describeField(i))) && !hidden(i)).length;
+    return { frames, rawCardInputs };
+  }
+  let lastCheckout = '';
+  const reportCheckout = () => {
+    if (!reported.payment) return;
+    const facts = checkoutFacts();
+    const key = JSON.stringify(facts);
+    if (key === lastCheckout) return;
+    lastCheckout = key;
+    send({ type: 'checkoutFacts', facts });
+  };
+
+  // Hosted checkout pages (Stripe, PayPal and others): the business you're
+  // about to pay, as the page names it.
+  const GENERIC_TITLE = /^(stripe|paypal|checkout|secure checkout|pay|payment|log in to your paypal account|paypal checkout)$/i;
+  function payeeName() {
+    for (const el of document.querySelectorAll('a, button, [aria-label]')) {
+      const name = nameFromPhrase(el.getAttribute('aria-label')) || nameFromPhrase(text(el));
+      if (name) return name;
+    }
+    const named = document.querySelector('[data-testid*="business-name" i], [class*="BusinessName"], [class*="business-name" i], [class*="MerchantName"], [class*="merchant-name" i], [data-testid*="merchant" i]');
+    if (named && text(named)) return text(named);
+    const title = document.title.replace(/^(pay|checkout|subscribe to|purchase)\s+/i, '').split(/\s[|–—-]\s/)[0].trim();
+    return title && !GENERIC_TITLE.test(title) ? title : null;
+  }
+  const hostedProvider = hostedCheckout(location.href);
+  let payeeSent = '';
+  const reportPayee = () => {
+    if (!hostedProvider) return;
+    const payee = payeeName();
+    if (!payee || payee === payeeSent) return;
+    payeeSent = payee;
+    send({ type: 'payee', provider: hostedProvider, payee: payee.slice(0, 80) });
+  };
+
   const start = () => {
     check();
+    reportCheckout();
+    setTimeout(reportPayee, 1200);
     setTimeout(() => {
       const facts = shopFacts();
       if (facts) send({ type: 'shop', facts: { ...facts, text: facts.text.slice(0, 20000) } });

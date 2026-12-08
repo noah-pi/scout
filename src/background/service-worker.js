@@ -9,6 +9,7 @@ import { policyLinks } from '../shared/fineprint.js';
 import { linkFindings } from '../shared/links.js';
 import { auditAll } from '../shared/extensions.js';
 import { shopFlags } from '../shared/shops.js';
+import { installMoney, markFlagged, refreshWalletLists, rememberShop, shopExtras } from './money.js';
 import { validateRules } from '../shared/pagerules.js';
 import { ageInDays } from '../shared/tripwire.js';
 import { originalUrl, summarizeProvenance } from '../shared/provenance.js';
@@ -103,6 +104,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+  refreshWalletLists().catch(() => {});
   chrome.contextMenus.create({ id: 'scout-image', title: 'Check image with Scout', contexts: ['image'] });
   chrome.contextMenus.create({ id: 'scout-link', title: 'Check this link with Scout', contexts: ['link'] });
   chrome.contextMenus.create({ id: 'scout-text', title: 'Is this a scam? Ask Scout', contexts: ['selection'] });
@@ -154,7 +156,9 @@ async function atUrl(state, url, timeOrigin) {
 async function reassess(tabId, state) {
   const domain = state.host ? registrableDomain(state.host) : null;
   const trusted = domain && (await memory.isTrusted(domain, state.registeredAt));
-  const flags = trusted ? [] : state.flags;
+  // Trust clears flags about the site itself. Flags that say a trusted site
+  // has been hijacked (a card skimmer on its checkout) pierce it.
+  const flags = trusted ? state.flags.filter((f) => f.pierceTrust) : state.flags;
   const result = assess({ stakes: state.stakes, flags, dismissals: await memory.dismissals() });
 
   const why = flags.find((f) => f.severity === 'hard');
@@ -683,8 +687,14 @@ const handlers = {
   // once the page already shows at least one warning sign.
   async shop({ facts, timeOrigin }, sender) {
     if (!sender.tab || !facts?.isShop) return;
+    const str = (v, n) => String(v ?? '').slice(0, n);
     const clean = {
       isShop: true,
+      title: str(facts.title, 200),
+      brand: str(facts.brand, 60),
+      scripts: str(facts.scripts, 400_000),
+      metas: { gsv: [facts.metas?.gsv ?? []].flat().slice(0, 3).map((v) => str(v, 100)), fbdv: [facts.metas?.fbdv ?? []].flat().slice(0, 3).map((v) => str(v, 100)) },
+      imageHosts: Object.fromEntries(Object.entries(facts.imageHosts ?? {}).slice(0, 30).map(([h, n]) => [str(h, 120), Math.min(Number(n) || 0, 500)])),
       legalLinks: Number(facts.legalLinks) || 0,
       contact: Boolean(facts.contact),
       seals: (facts.seals ?? []).slice(0, 10).map((s) => ({ name: String(s.name).slice(0, 40), linked: Boolean(s.linked) })),
@@ -694,12 +704,19 @@ const handlers = {
     const tabId = sender.tab.id;
     return updateTab(tabId, async (current) => {
       const state = await atUrl(current, sender.tab.url, timeOrigin);
-      let flags = shopFlags(clean, null);
-      if (flags.length && state.host && !(await memory.isTrusted(registrableDomain(state.host)))) {
+      const trusted = state.host ? await memory.isTrusted(registrableDomain(state.host)) : false;
+      const local = shopFlags(clean, null);
+      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
+      let flags = shopFlags(clean, null, extras.extra);
+      if (flags.length && state.host && !trusted) {
         state.registeredAt ??= await registrationOf(state.host);
-        flags = shopFlags(clean, state.registeredAt ? ageInDays(state.registeredAt) : null);
+        flags = shopFlags(clean, state.registeredAt ? ageInDays(state.registeredAt) : null, extras.extra);
       }
+      flags.push(...extras.flags);
       state.flags = mergeFlags(state.flags.filter((f) => !/^(shop:|fake-shop)/.test(f.kind)), flags);
+      const caught = flags.find((f) => f.severity === 'hard');
+      if (caught && state.host && !trusted) markFlagged(registrableDomain(state.host), caught.kind === 'fake-shop' ? 'fake-shop pattern' : caught.text).catch(() => {});
+      if (state.host) rememberShop(tabId, { host: state.host, brand: clean.brand, signs: flags.filter((f) => f.severity !== 'info').length }).catch(() => {});
       return reassess(tabId, state);
     });
   },
@@ -773,6 +790,7 @@ const handlers = {
 
 const guardHooks = installGuards({ handlers, mergeFlags, reassess, atUrl, getShields });
 installWatch({ handlers });
+installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
