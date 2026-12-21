@@ -64,7 +64,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Feed limit** | Opt in: minutes a day per feed site (YouTube, X, Instagram, Facebook, TikTok, Reddit, Threads, LinkedIn, Bluesky). Past it, the page dims behind a note: five more minutes, or leave. |
 | **Shields tab** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions that can read every site or control the browser. |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
-| **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, IMDb, Rotten Tomatoes and Metacritic on Netflix, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
+| **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -103,21 +103,23 @@ Five extensions Scout replaces. For each: what the original does, according to i
 
 ### Ratings (replaces [RateFlix](https://chromewebstore.google.com/detail/rateflix/dddmgiigenogheihnldadkdooelhepcg))
 
-**The original** (v3.2, last updated October 2022; [source](https://github.com/tanner-rutgers/RateFlix)) adds IMDb, Rotten Tomatoes and Metacritic scores to Netflix's expanded title card, using OMDb. The IMDb score links to the title on IMDb. For shows it guesses the first season's year from Netflix's "N Seasons", and retries without a year when that fails.
+**The original** (v3.2, last updated October 2022; [source](https://github.com/tanner-rutgers/RateFlix)) adds IMDb, Rotten Tomatoes and Metacritic scores to Netflix's expanded title card, using OMDb. For shows it guesses the first season's year from Netflix's "N Seasons", and retries without a year when that fails.
 
-**Scout does the same**, with the same source and the same two tricks.
+**Scout does the same on Netflix**, with the same source and the same two tricks, and with critics only: **Rotten Tomatoes, Metacritic and IndieWire's letter grade**. IMDb is left out by choice.
 
 **Better:**
-- IMDb's vote count beside the score, so a 9.1 from forty people reads as what it is.
-- On the player, when paused, the episode's own IMDb score next to the show's.
-- Each score is tinted good, mixed or poor on that site's own scale, and all three link out.
-- Opt in: the same strip on any page that describes one film or show in schema.org data (Letterboxd, JustWatch, Apple TV, Prime Video and Netflix's public title pages).
+- **Every major streaming service**: Netflix, Prime Video (primevideo.com and Amazon's /gp/video pages, never the store), Disney+, HBO Max, Hulu, Apple TV, Paramount+ and Peacock. On each title's page, for films and shows alike. Where the page has a heading for the title the strip sits under it; where the title is a logo image, as on most services, it floats in the corner with a × to dismiss it. These sites change pages without reloading, so the strip follows you from title to title and leaves on browse and home pages.
+- **IndieWire's grade** (A to F), which no rating extension shows: Scout finds the review through IndieWire's own search and reads the grade the review closes with. The grade links to the review.
+- Each score is tinted good, mixed or poor on that site's own scale, and each links out.
+- On Netflix's player, when paused, the show's or film's scores.
+- Opt in: the same strip on any page that describes one film or show in schema.org data (Letterboxd, JustWatch and others).
 - Each title is looked up once a week at most.
-- Without an OMDb key, Scout still shows the IMDb link and the Rotten Tomatoes and Metacritic scores recorded on Wikidata, with the year they were recorded.
 
-**Setup:** for live IMDb scores, get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) (1,000 lookups a day) and paste it in Settings → Ratings.
+**Setup:** for live Rotten Tomatoes and Metacritic scores, get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) (1,000 lookups a day) and paste it in Settings → Ratings. Without one, Scout uses the scores recorded on Wikidata, with the year they were recorded; they lag the live sites. IndieWire needs no key.
 
-**Limits:** Netflix's markup isn't public and changes. Scout reads the title from several places (the title logo's alt text, the About heading, the player's title), but this could not be tested against live Netflix from the build sandbox; the e2e fixture copies the structure other current extensions target. Wikidata's scores lag the live sites.
+**How a title is found:** from what the page says of itself (its schema.org data, then its Open Graph title, then the tab title, then its main heading), with each service's own words ("Watch…", "| Hulu", "Streaming Online") stripped off. It goes by address and wording, never by the services' class names, which change without notice.
+
+**Limits:** none of the services' live pages could be loaded from the build sandbox, and their markup isn't public. Scout reads only the address and the page's own title, which is why it should survive redesigns, but the wording patterns are from the services' public pages as of late 2026 and the e2e test uses a Hulu-shaped fixture. Browse rows and hover cards are covered on Netflix only. IndieWire doesn't review everything, and a title whose review headline doesn't name it plainly is missed rather than guessed.
 
 ### Page capture (replaces [FireShot](https://chromewebstore.google.com/detail/mcbpblocgmgfnpjjppndjkmgjaogfceg))
 
@@ -285,7 +287,7 @@ Scout runs on its own. What you decide is how much it says.
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
 - autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
-- Ratings: OMDb API (your key) and Wikidata (CC0), queried live, not bundled
+- Ratings: OMDb API (your key), Wikidata (CC0) and IndieWire's site search, queried live, not bundled
 - Honest titles: DeArrow API (sponsor.ajay.app), queried live, not bundled
 - Test images in `tests/fixtures/`: Source Kit samples, Apache-2.0
 - C2PA trust list: c2pa-org/conformance-public

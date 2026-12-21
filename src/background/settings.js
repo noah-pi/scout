@@ -13,10 +13,11 @@ export const DEFAULTS = {
   spoilerCap: 100, // batched spoiler checks per day
   baseURL: '', // for tests; empty means api.anthropic.com
   keyInSession: false, // keep the key only until Chrome closes
-  omdbKey: '', // free key from omdbapi.com, for live IMDb scores
+  omdbKey: '', // free key from omdbapi.com, for live Rotten Tomatoes and Metacritic scores
   omdbBase: '', // for tests; empty means www.omdbapi.com
   wikidataBase: '', // for tests
   wikipediaBase: '', // for tests
+  indiewireBase: '', // for tests
 };
 
 export async function getSettings() {

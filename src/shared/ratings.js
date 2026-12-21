@@ -1,5 +1,6 @@
-// Film and TV ratings: IMDb, Rotten Tomatoes and Metacritic, the three
-// RateFlix shows. Pure functions; the worker does the fetching.
+// Film and TV ratings: Rotten Tomatoes, Metacritic and IndieWire's grade.
+// (RateFlix showed IMDb too; Noah asked for critics, not IMDb.) Pure
+// functions; the worker does the fetching.
 //
 // Two sources. OMDb (the one RateFlix uses) gives all three plus IMDb's vote
 // count, and needs a free key. Without one, Wikidata gives the IMDb link and
@@ -134,9 +135,143 @@ export function formatVotes(n) {
 
 // good / mixed / poor, on each site's own scale.
 export function tone(kind, value) {
+  if (kind === 'indiewire') {
+    const g = String(value)[0];
+    return g === 'A' || value === 'B+' ? 'good' : g === 'B' || g === 'C' ? 'mixed' : 'poor';
+  }
   const n = kind === 'imdb' ? Number(value) * 10 : parseInt(String(value), 10);
   if (!Number.isFinite(n)) return 'mixed';
   if (kind === 'metacritic') return n >= 61 ? 'good' : n >= 40 ? 'mixed' : 'poor';
   if (kind === 'rt') return n >= 60 ? 'good' : 'poor';
   return n >= 70 ? 'good' : n >= 55 ? 'mixed' : 'poor';
 }
+
+// --- Streaming services ------------------------------------------------------
+//
+// Each service's title pages, how its tab titles are worded, and which paths
+// are shows. Scout reads the title from the page's schema.org data first, then
+// its Open Graph title, then the tab title, then the main heading; the
+// patterns below strip the service's own words ("Watch …", "| Hulu") from the
+// last three. Matching is by address and wording, never by the services'
+// class names, which change without notice.
+export const PLATFORMS = [
+  {
+    name: 'Prime Video',
+    hosts: ['primevideo.com', 'amazon.com', 'amazon.co.uk', 'amazon.de', 'amazon.ca', 'amazon.fr', 'amazon.es', 'amazon.it', 'amazon.co.jp', 'amazon.com.au'],
+    // amazon.com hosts Prime Video only under /gp/video/.
+    title: /^\/(?:-\/[a-z]{2}\/)?(?:detail|dp)\/|\/gp\/video\/detail\//i,
+    strip: [/^(?:Prime Video|Amazon\.[a-z.]+):\s*/i, /^Watch\s+/i, /\s*\|\s*Prime Video$/i, /\s*[-|]\s*Prime Video$/i, /\s*-\s*(?:Season\s+\d+|Staffel\s+\d+|Saison\s+\d+)$/i],
+  },
+  {
+    name: 'Disney+',
+    hosts: ['disneyplus.com'],
+    title: /\/(?:browse\/entity-|movies\/|series\/|[a-z-]+\/(?:movies|series)\/)/i,
+    series: /\/series\//i,
+    strip: [/^Watch\s+/i, /\s*\|\s*Disney\+$/i, /\s*\|\s*Full Movie$/i, /\s*\|\s*Disney\+\s*$/i],
+  },
+  {
+    name: 'HBO Max',
+    hosts: ['hbomax.com', 'max.com'],
+    title: /\/(?:show|movie|series|mini-series|feature)\//i,
+    series: /\/(?:show|series|mini-series)\//i,
+    strip: [/^Watch\s+/i, /\s*[•|-]\s*(?:HBO\s*)?Max$/i, /\s*\|\s*Stream on (?:HBO\s*)?Max$/i, /\s*\((?:HBO|Max)\)$/i],
+  },
+  {
+    name: 'Hulu',
+    hosts: ['hulu.com'],
+    title: /^\/(?:series|movie)\//i,
+    series: /^\/series\//i,
+    strip: [/^Watch\s+/i, /\s+Streaming(?: Online)?$/i, /\s*\|\s*Hulu(?:\s*\(Free Trial\))?$/i, /\s+Online$/i, /\s*-\s*Stream.*$/i],
+  },
+  {
+    name: 'Apple TV',
+    hosts: ['tv.apple.com'],
+    title: /\/(?:show|movie)\//i,
+    series: /\/show\//i,
+    strip: [/\s*[-–|]\s*Apple TV\+?(?:\s*\(.*\))?$/i, /^Watch\s+/i],
+  },
+  {
+    name: 'Paramount+',
+    hosts: ['paramountplus.com'],
+    title: /\/(?:shows|movies)\//i,
+    series: /\/shows\//i,
+    strip: [/^Watch\s+/i, /\s*[-|]\s*Paramount\+?$/i, /\s+Online$/i, /\s*[-|]\s*Stream.*$/i],
+  },
+  {
+    name: 'Peacock',
+    hosts: ['peacocktv.com'],
+    title: /\/(?:watch\/asset|stream-tv|stream-movies|movies|tv)\//i,
+    series: /\/(?:stream-tv|tv)\//i,
+    strip: [/^Watch\s+/i, /\s*\|\s*Peacock$/i, /\s*[-|]\s*Peacock$/i, /\s+Online$/i, /\s*\|\s*Stream.*$/i],
+  },
+];
+
+const onHost = (host, h) => host === h || host.endsWith(`.${h}`);
+
+export function platformFor(host) {
+  return PLATFORMS.find((p) => p.hosts.some((h) => onHost(host, h))) ?? null;
+}
+
+// The film or show a streaming page is about, from what the page says of
+// itself, or null on pages that aren't one title's (home, browse, search).
+export function streamingTitle({ host, path, ldName, ldType, ogTitle, docTitle, h1 }) {
+  const p = platformFor(host);
+  if (!p) return null;
+  if (/amazon\./.test(host) && !/\/gp\/video\/detail\/|\/dp\//.test(path)) return null;
+  if (!p.title.test(path) && !ldName) return null;
+  const clean = (s) => {
+    let t = String(s ?? '').trim();
+    // Twice round, since the service's words can come in either order.
+    for (let i = 0; i < 2; i++) for (const re of p.strip) t = t.replace(re, '').trim();
+    return cleanTitle(t);
+  };
+  const title = [ldName, ogTitle, docTitle, h1].map(clean).find((t) => t && t.length <= 120 && !/^(?:Home|Browse|Search|Sign in|Hulu|Disney\+|Max|HBO Max|Peacock|Paramount\+|Prime Video|Apple TV\+?)$/i.test(t));
+  if (!title) return null;
+  const series = ldType ? /TVSeries|TVSeason|TVEpisode/.test(ldType) : p.series ? p.series.test(path) : undefined;
+  return { platform: p.name, title, series };
+}
+
+// --- IndieWire -------------------------------------------------------------
+//
+// IndieWire's critics grade in letters and close each review with
+// "Grade: B+". There's no API; Scout searches the site's WordPress index for
+// the review and reads the grade from its text.
+
+const GRADE = /\bGrade:\s*([A-F][+-]?)(?![A-Za-z])/;
+
+export function parseIndiewireGrade(text) {
+  const m = GRADE.exec(String(text ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' '));
+  return m ? m[1] : null;
+}
+
+const fold = (s) =>
+  String(s ?? '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#8217;|&#8216;|&rsquo;|&lsquo;|&#0?39;|['’‘]/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&#?\w+;/g, ' ')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9&]+/g, ' ')
+    .trim();
+
+// The review among search results: its headline names the title (IndieWire
+// writes "'Title' Review: …"), it says Review, and when the year is known it
+// was published within two years of it. Posts are newest first.
+export function pickIndiewireReview(posts, { title, year }) {
+  const want = fold(title);
+  if (!want) return null;
+  const wantRe = new RegExp(`(^| )${want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`);
+  return (
+    posts.find((p) => {
+      const head = fold(p.title?.rendered ?? p.title);
+      if (!/\breview\b/.test(head) || !wantRe.test(head)) return false;
+      const y = Number(String(p.date ?? '').slice(0, 4));
+      return !year || !y || (y >= year - 1 && y <= year + 2);
+    }) ?? null
+  );
+}
+
+const LETTER = { 'A+': 98, A: 95, 'A-': 91, 'B+': 87, B: 83, 'B-': 80, 'C+': 77, C: 73, 'C-': 70, 'D+': 67, D: 63, 'D-': 60, F: 40, 'F+': 45, 'F-': 35 };
+export const gradeScore = (g) => LETTER[g] ?? null;

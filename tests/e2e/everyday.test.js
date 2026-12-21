@@ -52,10 +52,27 @@ const PATERSON = `<!doctype html><title>Paterson (2016)</title><h1>Paterson</h1>
 const NO_WIKI = `<!doctype html><title>bus driver poet - Google Search</title><div id="rso"><div class="g"><a href="https://www.example.com/poems"><h3>Poems</h3></a></div></div>`;
 const wikiApi = (req) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(req.url.startsWith('/w/rest.php') ? { pages: [{ key: 'Paterson_(film)', title: 'Paterson (film)', description: '2016 film', excerpt: 'A <span>bus</span> driver' }] } : { title: 'Paterson (film)', description: '2016 film by Jim Jarmusch', extract: 'Paterson is a 2016 drama film.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Paterson_(film)' } } }) });
 
+const iwCalls = [];
+function indiewire(req) {
+  const q = new URL(req.url, 'http://x').searchParams.get('search') ?? '';
+  iwCalls.push(q);
+  const posts = /heat/i.test(q)
+    ? [{ title: { rendered: '&#8216;Heat&#8217; Review: Mann&#8217;s Masterpiece Returns' }, date: '1995-12-15T00:00:00', link: 'https://www.indiewire.com/criticism/movies/heat-review/', content: { rendered: '<p>A city of cops and robbers.</p><p><strong>Grade: A</strong></p>' } }]
+    : /paterson/i.test(q)
+      ? [{ title: { rendered: '&#8216;Paterson&#8217; Review: Jim Jarmusch&#8217;s Ode' }, date: '2016-05-16T00:00:00', link: 'https://www.indiewire.com/paterson-review/', content: { rendered: '<p>Grade: A-</p>' } }]
+      : [];
+  return { headers: { 'content-type': 'application/json' }, body: JSON.stringify(posts) };
+}
+
+const HULU = `<!doctype html><title>Hulu</title><body><div id="root"></div><script>
+setTimeout(() => { document.title = 'Watch Paterson Streaming Online | Hulu (Free Trial)'; document.getElementById('root').innerHTML = '<img alt="Paterson" src="data:,">'; }, 300);
+</script></body>`;
+
 let server, browser;
 before(async () => {
-  server = await startServer({ '/w/api.php': wikidata, '/film': PATERSON, '/w/rest.php/v1/search/page': wikiApi, '/api/rest_v1/page/summary/*': wikiApi, '/p': '<!doctype html><title>Pic</title><body style="margin:0"><div id="box" style="margin:100px;width:300px;height:200px;background:#3a6"></div>', '/search': (req) => ({ headers: { 'content-type': 'text/html' }, body: req.url.includes('poet') ? NO_WIKI : RESULTS }), '/soup': BLOG, '/data-soup': DATA_ONLY, '/browse': NETFLIX, '/omdb/': omdb, '/long': LONG, '/short': '<!doctype html><title>Short</title><h1>Short page</h1>' });
+  server = await startServer({ '/wp-json/wp/v2/posts': indiewire, '/movie/paterson-6f1a': HULU, '/hub/home': '<!doctype html><title>Home | Hulu</title>', '/w/api.php': wikidata, '/film': PATERSON, '/w/rest.php/v1/search/page': wikiApi, '/api/rest_v1/page/summary/*': wikiApi, '/p': '<!doctype html><title>Pic</title><body style="margin:0"><div id="box" style="margin:100px;width:300px;height:200px;background:#3a6"></div>', '/search': (req) => ({ headers: { 'content-type': 'text/html' }, body: req.url.includes('poet') ? NO_WIKI : RESULTS }), '/soup': BLOG, '/data-soup': DATA_ONLY, '/browse': NETFLIX, '/omdb/': omdb, '/long': LONG, '/short': '<!doctype html><title>Short</title><h1>Short page</h1>' });
   browser = await launch();
+  await browser.ext.send({ type: 'saveSettings', changes: { indiewireBase: `http://iw.mock:${server.port}` } });
 });
 after(async () => {
   await browser?.close();
@@ -124,15 +141,14 @@ test('a page with only recipe data gets a clean card that scales', async () => {
   await page.close();
 });
 
-test('Netflix title cards get IMDb, Rotten Tomatoes and Metacritic, looked up once', async () => {
+test('Netflix title cards get Rotten Tomatoes, Metacritic and IndieWire, not IMDb, looked up once', async () => {
   await browser.ext.send({ type: 'saveSettings', changes: { omdbKey: 'testkey', omdbBase: `http://omdb.mock:${server.port}/omdb/` } });
   const page = await visit(browser.context, `http://www.netflix.com:${server.port}/browse`, 2500);
-  const text = await page.evaluate(() => document.querySelector('.scout-ratings')?.shadowRoot.textContent);
-  assert.match(text ?? '', /IMDb8\.3742k/);
-  assert.match(text, /RT83%/);
-  assert.match(text, /MC76/);
-  const href = await page.evaluate(() => document.querySelector('.scout-ratings').shadowRoot.querySelector('a').href);
-  assert.equal(href, 'https://www.imdb.com/title/tt0113277/');
+  const text = await page.evaluate(() => document.querySelector('.scout-ratings')?.shadowRoot.querySelector('.strip')?.textContent);
+  assert.match(text ?? '', /^RT83%MC76IWA$/);
+  const hrefs = await page.evaluate(() => [...document.querySelector('.scout-ratings').shadowRoot.querySelectorAll('a')].map((a) => a.href));
+  assert.deepEqual(hrefs, ['https://www.rottentomatoes.com/search?search=Heat', 'https://www.metacritic.com/search/Heat/', 'https://www.indiewire.com/criticism/movies/heat-review/']);
+  assert.equal(iwCalls.filter((q) => /heat/i.test(q)).length, 1);
   assert.equal(omdbCalls.length, 1);
   assert.deepEqual({ t: omdbCalls[0].t, y: omdbCalls[0].y, type: omdbCalls[0].type, apikey: omdbCalls[0].apikey }, { t: 'Heat', y: '1995', type: 'movie', apikey: 'testkey' });
   await page.reload();
@@ -140,6 +156,7 @@ test('Netflix title cards get IMDb, Rotten Tomatoes and Metacritic, looked up on
   assert.equal(omdbCalls.length, 1, 'cached for a week');
   const receipts = (await browser.ext.send({ type: 'panelState', tabId: (await browser.ext.tabState()).tabId })).value.receipts;
   assert.ok(receipts.some((r) => r.service === 'www.omdbapi.com' && /Heat/.test(r.sent)));
+  assert.ok(receipts.some((r) => r.service === 'www.indiewire.com' && /Heat review/.test(r.sent)));
   await page.close();
 });
 
@@ -198,10 +215,8 @@ test('without an OMDb key, Wikidata’s recorded scores show on film pages you o
   await browser.ext.send({ type: 'saveSettings', changes: { omdbKey: '', wikidataBase: `http://wd.mock:${server.port}` } });
   await setEveryday({ ratingsEverywhere: true });
   const page = await visit(browser.context, `http://films.example:${server.port}/film`, 2000);
-  const text = await page.evaluate(() => document.querySelector('h1 + .scout-ratings')?.shadowRoot.textContent);
-  assert.match(text ?? '', /IMDb↗/);
-  assert.match(text, /RT96%2023/);
-  assert.match(text, /MC90/);
+  const text = await page.evaluate(() => document.querySelector('h1 + .scout-ratings')?.shadowRoot.querySelector('.strip')?.textContent);
+  assert.match(text ?? '', /^RT96%2023MC90IWA-$/);
   await page.close();
 });
 
@@ -279,5 +294,20 @@ test('a recording trims and turns into a GIF', async () => {
   assert.match(await page.textContent('#status'), /GIF saved/);
   const [item] = await browser.probe.evaluate(() => chrome.downloads.search({ orderBy: ['-startTime'], limit: 1 }));
   assert.match(item.filename, /example\.com Test clip .*\.gif$/);
+  await page.close();
+});
+
+test('Hulu and the other services: a title page gets the strip, follows in-app navigation, and the home page gets none', async () => {
+  const page = await visit(browser.context, `http://www.hulu.com:${server.port}/movie/paterson-6f1a`, 2500);
+  const text = await page.evaluate(() => document.querySelector('.scout-ratings.float')?.shadowRoot.querySelector('.strip')?.textContent);
+  assert.match(text ?? '', /^RT96%2023MC90IWA-×$/, 'floats, since the title is a logo image');
+  // Leaving for the home page inside the app takes the strip away.
+  await page.evaluate(() => {
+    history.pushState({}, '', '/hub/home');
+    document.title = 'Home | Hulu';
+    document.body.append(document.createElement('div'));
+  });
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator('.scout-ratings').count(), 0);
   await page.close();
 });

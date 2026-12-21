@@ -12,7 +12,7 @@ import { offscreen } from './escalate.js';
 import { logActivity } from './activity.js';
 import { downloadOwn } from './guards.js';
 import { clipName, putClip } from '../shared/clipstore.js';
-import { omdbUrl, parseOmdb, pickWikidata, wikidataRatings } from '../shared/ratings.js';
+import { omdbUrl, parseIndiewireGrade, parseOmdb, pickIndiewireReview, pickWikidata, wikidataRatings } from '../shared/ratings.js';
 import { pdfPlan, tilePlan } from '../shared/capture.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday } from '../shared/everyday.js';
 
@@ -44,13 +44,6 @@ async function fromOmdb(settings, q) {
   return r;
 }
 
-async function episodeFromOmdb(settings, q, imdbID) {
-  const url = new URL(omdbUrl(settings.omdbBase || undefined, settings.omdbKey, { imdbID }));
-  url.searchParams.set('Season', String(q.season));
-  url.searchParams.set('Episode', String(q.episode));
-  return parseOmdb(await getJson(url.href));
-}
-
 async function fromWikidata(settings, q) {
   const base = settings.wikidataBase || 'https://www.wikidata.org';
   const search = await getJson(`${base}/w/api.php?action=wbsearchentities&format=json&origin=*&type=item&limit=7&language=en&uselang=en&search=${encodeURIComponent(q.title)}`);
@@ -58,6 +51,14 @@ async function fromWikidata(settings, q) {
   if (!ids.length) return null;
   const got = await getJson(`${base}/w/api.php?action=wbgetentities&format=json&origin=*&props=claims|labels&languages=en&ids=${ids.join('|')}`);
   return wikidataRatings(pickWikidata(got.entities ?? {}, ids, { year: q.year }));
+}
+
+async function fromIndiewire(settings, { title, year }) {
+  const base = settings.indiewireBase || 'https://www.indiewire.com';
+  const posts = await getJson(`${base}/wp-json/wp/v2/posts?per_page=8&_fields=link,title,date,content&search=${encodeURIComponent(`${title} review`)}`);
+  const post = pickIndiewireReview(Array.isArray(posts) ? posts : [], { title, year });
+  const grade = post && parseIndiewireGrade(post.content?.rendered);
+  return grade ? { value: grade, url: post.link, at: String(post.date ?? '').slice(0, 10) } : null;
 }
 
 async function ratings(q) {
@@ -68,28 +69,28 @@ async function ratings(q) {
     year: Number(q.year) || null,
     series: q.series == null ? undefined : Boolean(q.series),
     imdbID: /^tt\d+$/.test(q.imdbID ?? '') ? q.imdbID : null,
-    season: Number(q.season) || null,
-    episode: Number(q.episode) || null,
   };
   const settings = await getSettings();
   const source = settings.omdbKey ? 'omdb' : 'wikidata';
   const key = `ratings:${source}:${query.imdbID ?? `${title.toLowerCase()}|${query.year ?? ''}|${query.series ?? ''}`}`;
+  const sent = `the title “${title}”${query.year ? ` (${query.year})` : ''}`;
+  const reason = 'Ratings for a film or show you looked at';
   const show = await cached(key, WEEK, async () => {
     const r = source === 'omdb' ? await fromOmdb(settings, query) : await fromWikidata(settings, query);
-    await addReceipt({
-      service: source === 'omdb' ? 'www.omdbapi.com' : 'www.wikidata.org',
-      sent: `the title “${title}”${query.year ? ` (${query.year})` : ''}`,
-      reason: 'Ratings for a film or show you looked at',
-    });
+    await addReceipt({ service: source === 'omdb' ? 'www.omdbapi.com' : 'www.wikidata.org', sent, reason });
     return r;
   }).catch(() => null);
-  if (!show || !query.season || !query.episode || source !== 'omdb' || !show.imdbID) return show;
-  const episode = await cached(`ratings:ep:${show.imdbID}:${query.season}:${query.episode}`, WEEK, async () => {
-    const e = await episodeFromOmdb(settings, query, show.imdbID);
-    await addReceipt({ service: 'www.omdbapi.com', sent: `${show.imdbID}, season ${query.season} episode ${query.episode}`, reason: 'Rating for the episode you’re watching' });
-    return e;
+  // IndieWire grades films and shows from their premiere; the year the
+  // other source found is the better one to match on.
+  const iwTitle = show?.title ?? title;
+  const iwYear = Number(String(show?.year ?? '').slice(0, 4)) || query.year;
+  const indiewire = await cached(`ratings:iw:${iwTitle.toLowerCase()}|${iwYear ?? ''}`, WEEK, async () => {
+    const r = await fromIndiewire(settings, { title: iwTitle, year: iwYear });
+    await addReceipt({ service: 'www.indiewire.com', sent: `a search for “${iwTitle} review”`, reason });
+    return r;
   }).catch(() => null);
-  return { ...show, episode };
+  if (!show && !indiewire) return null;
+  return { ...(show ?? { title }), indiewire };
 }
 
 // --- Wikipedia summary card (opt in) ----------------------------------------

@@ -146,3 +146,37 @@ test('everyday settings are cleaned', () => {
   assert.equal(e.capture.pdf, 'single');
   assert.equal(e.wikiFirst, true);
 });
+
+test('streaming pages name their title, minus the service’s own words', async () => {
+  const { streamingTitle } = await import('../src/shared/ratings.js');
+  const t = (o) => streamingTitle({ path: '/', ...o });
+  assert.deepEqual(t({ host: 'www.hulu.com', path: '/movie/paterson-6f1a', docTitle: 'Watch Paterson Streaming Online | Hulu (Free Trial)' }), { platform: 'Hulu', title: 'Paterson', series: false });
+  assert.deepEqual(t({ host: 'www.hulu.com', path: '/series/shogun-1b2c', ogTitle: 'Watch Shōgun Streaming Online | Hulu' }), { platform: 'Hulu', title: 'Shōgun', series: true });
+  assert.equal(t({ host: 'www.hulu.com', path: '/hub/home', docTitle: 'Hulu' }), null);
+  assert.equal(t({ host: 'tv.apple.com', path: '/us/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx', docTitle: 'Severance - Apple TV+' }).title, 'Severance');
+  assert.equal(t({ host: 'play.hbomax.com', path: '/show/abc', docTitle: 'The Pitt • HBO Max' }).title, 'The Pitt');
+  assert.equal(t({ host: 'www.disneyplus.com', path: '/browse/entity-123', docTitle: 'Watch Andor | Disney+' }).title, 'Andor');
+  assert.equal(t({ host: 'www.paramountplus.com', path: '/shows/landman/', docTitle: 'Watch Landman Online - Paramount+' }).title, 'Landman');
+  assert.equal(t({ host: 'www.peacocktv.com', path: '/watch/asset/tv/the-office/123', docTitle: 'Watch The Office | Peacock' }).title, 'The Office');
+  assert.equal(t({ host: 'www.primevideo.com', path: '/detail/0ABC/', docTitle: 'Prime Video: The Boys - Season 4' }).title, 'The Boys');
+  assert.equal(t({ host: 'www.amazon.com', path: '/gp/video/detail/B0X/', ldName: 'Fallout', ldType: '"TVSeries"' }).series, true);
+  assert.equal(t({ host: 'www.amazon.com', path: '/Instant-Pot/dp/B00FLYWNYQ', docTitle: 'Instant Pot' }), null, 'the store is left alone');
+  assert.equal(t({ host: 'example.com', path: '/movie/x', docTitle: 'x' }), null);
+});
+
+test('IndieWire: the review among search results, and its grade', async () => {
+  const { parseIndiewireGrade, pickIndiewireReview, tone: t } = await import('../src/shared/ratings.js');
+  const posts = [
+    { title: { rendered: '&#8216;Paterson&#8217; Star Adam Driver on Poetry' }, date: '2016-12-20T00:00:00', link: 'a' },
+    { title: { rendered: '&#8216;Paterson&#8217; Review: Jim Jarmusch&#8217;s Gentle Ode' }, date: '2016-05-16T00:00:00', link: 'b', content: { rendered: '<p>…the poems.</p><p><strong>Grade: A-</strong></p><p>Related: Grade: F</p>' } },
+  ];
+  const review = pickIndiewireReview(posts, { title: 'Paterson', year: 2016 });
+  assert.equal(review.link, 'b');
+  assert.equal(parseIndiewireGrade(review.content.rendered), 'A-');
+  assert.equal(pickIndiewireReview(posts, { title: 'Paterson', year: 2024 }), null, 'a different Paterson');
+  assert.equal(pickIndiewireReview(posts, { title: 'Pater' }), null, 'whole words only');
+  assert.equal(parseIndiewireGrade('Grade: Bravo'), null);
+  assert.equal(t('indiewire', 'A-'), 'good');
+  assert.equal(t('indiewire', 'B'), 'mixed');
+  assert.equal(t('indiewire', 'D+'), 'poor');
+});

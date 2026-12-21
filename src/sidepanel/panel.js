@@ -821,8 +821,8 @@ function renderEveryday(state, tab) {
     ...e.recipeOff.map((host) => li('row', el('span', 'grow', `Recipe filter off on ${host}`), linkButton('Turn back on', () => saveEveryday({ recipeOff: e.recipeOff.filter((h) => h !== host) })))),
   );
   $('ratings-source').textContent = state.settings.hasOmdbKey
-    ? 'Live scores from OMDb with your key. Each title is looked up once a week at most.'
-    : 'Scores as recorded on Wikidata (no IMDb score without an OMDb key; add one in Settings). Each title is looked up once a week at most.';
+    ? 'Rotten Tomatoes and Metacritic live from OMDb with your key; IndieWire’s grade from its review. Each title is looked up once a week at most.'
+    : 'Rotten Tomatoes and Metacritic as recorded on Wikidata, which lags (add a free OMDb key in Settings for live scores); IndieWire’s grade from its review. Each title is looked up once a week at most.';
 }
 
 for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
