@@ -11,18 +11,18 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.7)
+## What works now (v0.8)
 
 | Piece | What it does |
 |---|---|
 | **Shield** | Blocks trackers with EasyPrivacy: about 8,200 block rules covering roughly 47,000 domains, plus about 830 allow rules that keep sites from breaking. The rules come from uBlock Origin Lite's conversion to Chrome's rule format. A per-page ledger names the owner of each blocked tracker from DuckDuckGo's Tracker Radar (19,000 companies). It relies on `onRuleMatchedDebug`, which only fires for unpacked extensions. Chrome now and then blocks a request without sending that event, so a second witness listens to `webRequest` for requests that fail as `ERR_BLOCKED_BY_CLIENT`: if no rule-match event follows within a second, Scout asks Chrome which of its rules matched (`testMatchOutcome`) and records that. Blocks by other extensions match none of Scout's rules and aren't counted. When the panel opens, Chrome's own count of blocks on the tab backfills anything still missed. |
 | **Stand-ins** | Some pages wait on the tracker they load (`ga()`, `googletag`, `apstag`) and break when it's blocked. For Google Analytics (analytics.js, ga.js), Google Tag Manager and gtag, Scorecard Research, Chartbeat, Google's ad tag and Amazon's ad tag, Scout serves a do-nothing copy from the extension instead, from uBlock Origin's resources. uBO Lite's own 20 redirect rules for EasyPrivacy and EasyList are kept too. The tracker never loads, and it's counted as blocked. Served with `use_dynamic_url`, so pages can't probe for them by a fixed address. |
 | **Ads** | EasyList, from uBO Lite's DNR build: about 3,200 block rules and 500 allow rules. Counted in the panel next to trackers. |
-| **Clean links** | Strips tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`, `igshid` and about twenty more) from pages you open. |
+| **Clean links** | Takes tracking off every address you open, click, type, paste or copy: ClearURLs' rules for about 200 sites plus Scout's own for share buttons, AMP copies sent to the real page, and gift-article tokens always kept. See [Clean links](#clean-links-replaces-clearurls-and-neat-url) below. |
 | **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. |
 | **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. X and LinkedIn publish no such label. |
 | **Slop filter** | On Google, Bing, DuckDuckGo, Brave Search and Startpage, results from about 1,100 AI-heavy sites (laylavish's CC0 HUGE AI Blocklist) fold to one quiet line; click to show. |
-| **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. Only autoconsent's own named snippets run in the page, never arbitrary code. |
+| **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. A banner no rule knows gets autoconsent's general rule: if it has a "reject all" button (in 18 languages), Scout clicks it. Only autoconsent's own named snippets run in the page, never arbitrary code. |
 | **Global Privacy Control** | Sends `Sec-GPC: 1` on every request and sets `navigator.globalPrivacyControl`. Under CCPA and several other state laws, sites must honor it as an opt-out of sale and sharing. |
 | **Fingerprint watch** | Notes when a page reads canvas, WebGL GPU strings, audio or font probes. It reports and never blocks. Login pages do this routinely for fraud checks, so it never moves the badge. |
 | **Tripwire** | Local lookalike detection (confusable characters, one-letter typos, a brand in a subdomain or a hyphenated name, punycode) against your banks, stores and trusted sites, using the full Public Suffix List. Domain age comes from RDAP, and only once a page shows a password or payment field. |
@@ -65,6 +65,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Shields tab** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions that can read every site or control the browser. |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
+| **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -166,6 +167,117 @@ Five extensions Scout replaces. For each: what the original does, according to i
 
 Chrome allows four suggested shortcuts per extension and skips any already taken by another extension (say, Chrome Capture while it's still installed). Set or change them at `chrome://extensions/shortcuts`.
 
+## Research tools
+
+Five more extensions Scout replaces, in the same pattern: what the original does, what Scout does the same, what it does better, and where it falls short. Where something leaves the browser it gets a receipt, like every other request.
+
+| Tool | Where | Shortcut | What leaves the browser |
+|---|---|---|---|
+| **Cite** | Research → Cite…; Tools → Cite + archive (one click: cite, archive, copy, watch) | (unset) | Nothing, unless the page has a DOI (the DOI to doi.org) or you archive (the page's address to the Internet Archive) |
+| **Archive history** | Research → Archive history; right-click a link → Open archived copy of link | (unset) | The page's address to the Internet Archive |
+| **Dead-page rescue** | Automatic, on a 404, 410, 451, 5xx or a site that doesn't answer | | That address to the Internet Archive, only when the load fails |
+| **Transcript** | Research → Transcript; right-click a video → Transcript of this video | (unset) | Nothing (it reads the page you're on). Key moments: nothing with Gemini Nano; the transcript's text to Claude otherwise, with your key |
+| **Zap an element** | Research → Zap an element; right-click → Zap this element | (unset) | Nothing |
+| **Clean links** | Automatic; right-click a link → Copy clean link; Research → Copy clean link | (unset) | Nothing |
+| **Reject banners no rule knows** | Automatic (Shields → Guards) | | Nothing |
+
+Chrome allows an extension four suggested shortcuts and Scout's capture tools use them, so the research tools' shortcuts start unset. Set them at `chrome://extensions/shortcuts`.
+
+### Cite (replaces [MyBib](https://chromewebstore.google.com/detail/phidhnmbkbkbkbknhldmpmnacgicphkf) and ZoteroBib)
+
+**The originals.** MyBib (v2.1.1, about a million users, updated October 2026) cites the current page in any of 10,000 CSL styles, lets you edit the details first, keeps a bibliography, and exports to Zotero, Mendeley and BibTeX. By its own listing it "may anonymously crowdsource citation data" from users while the browser is idle. [ZoteroBib](https://zbib.org) is the Zotero team's web page for the same job, with no extension: you paste an address, a DOI or an ISBN into their site.
+
+**Scout does the same** for the styles a journalist uses: **Chicago** (notes and bibliography, 18th edition), **APA 7**, **MLA 9**, **BibTeX** (biblatex), **RIS** and a **Markdown** link. The card shows the citation at once; **Edit details** fixes the author, title, site, date or kind and the citation follows as you type. **Add to list** keeps it in the Activity tab's **Citations**, which copies the whole list as a bibliography (sorted the way the style sorts) or downloads it as BibTeX, RIS or CSL JSON for Zotero, Mendeley, EndNote or Pandoc.
+
+**Better:**
+- **The archived link goes in the citation.** **Archive and add link** asks the Internet Archive for a fresh copy and adds its address; the one-click **Cite + archive** does it, copies the result and starts watching the story for silent edits.
+- **AP attribution**, which no citation tool offers because AP has no citation style: the clause you'd write in copy, with AP's month abbreviations ("according to a Sept. 3, 2025, New York Times story by Jane Doe headlined '…'").
+- **Copies keep their italics.** A citation goes to the clipboard as rich text and plain text at once, so a document gets the italic title and a plain field gets no markup.
+- **The publisher's record for papers.** A page with a DOI is looked up at doi.org, whose record (CSL JSON, from Crossref or DataCite) replaces what the page says.
+- **Reads what the page says about itself, in order of trust:** Highwire Press tags (what Google Scholar reads), schema.org JSON-LD, Dublin Core, Open Graph, then the byline and `<time>` on the page. Bylines are split into people ("By Jane Doe and John Roe", "Doe, Jane", "Ludwig van Beethoven") and organizations ("The Associated Press"), and job titles ("Staff Writer") are dropped.
+- **YouTube videos are cited as videos**: channel, title, length, upload date, and the moment you're at if you've started watching.
+- The cited address has its tracking parameters taken off first.
+- Nothing is collected.
+
+**Limits:** eight styles, not 10,000. Titles keep the page's own capitalization; APA's sentence case and Chicago's headline case aren't applied, since doing it by rule gets proper nouns wrong. Books by ISBN aren't looked up.
+
+### Archive history (replaces the [Wayback Machine](https://chromewebstore.google.com/detail/wayback-machine/fpnmgdkabkmnadcjpehmlllkndpkmiak) extension)
+
+**The original** (v3.4.9, about 300,000 users, updated December 2026, from the Internet Archive) saves the page to the Wayback Machine, opens the oldest or newest copy or the calendar of copies, counts copies on its icon, offers an archived copy when a page returns an error, and adds fact-check notices, related books and papers, a site map, a word cloud, Hypothes.is annotations and Twitter search.
+
+**Scout does the same** for the core of it: **Archive history** in Research gives the first archived date, how many different versions the archive holds, and the latest, with **Oldest**, **Newest**, **Every copy** and **Save a copy now**. Right-click a link → **Open archived copy of link** opens the archive's newest copy of a link that has died. A page that fails (404, 410, 451, 5xx, or a site that doesn't answer at all) is looked up, and if there's a copy Scout says so: a bar on the page for an HTTP error, a notification when Chrome shows its own error page, and a line in the panel.
+
+**Better:**
+- **Versions, not captures.** The count is of copies whose content differs (the archive's own content hash), which says how often the page changed. The original counts every capture, including a thousand identical ones.
+- **What changed since the first copy** (Scout's earlier "Since first archived") compares the archive's earliest copy with the page now, paragraph by paragraph, from the same card.
+- **archive.today** too: its list of copies, and its save form (which needs you to solve its CAPTCHA, so Scout opens it rather than posting for you).
+- Lookups happen when you ask, or on every page only if you turn on **Archive history when the panel opens**. The original's icon count sends every address you visit unless you set its private mode.
+- Dead-page rescue skips addresses that were never public: local names, private IPs, sign-in and OAuth pages.
+
+**Not included:** fact-check notices, related books and papers, site maps, word clouds, annotations, Twitter search, and "My Web Archive" (which needs an archive.org account).
+
+**Limits:** the count comes from the endpoint the Wayback Machine's own calendar uses, which isn't documented; if it stops answering, Scout falls back to the documented CDX API for the first and latest copies, without a count. Save Page Now is rate-limited and some sites refuse the archive's crawler; when a fresh copy fails, Scout links the newest existing one and says so.
+
+### Transcript (replaces the YouTube transcript extensions: Glasp's YouTube Summary, YouTube Transcript and others)
+
+**The originals** show a YouTube video's transcript beside it with timestamps, copy it, and send it to ChatGPT, Claude or their own servers for a summary. YouTube now signs its caption files with a token only its own player can make, and tools that fetch the files directly get blank transcripts back ([write-up](https://dev.to/jamhimself/why-your-youtube-transcript-scraper-started-returning-empty-strings-and-how-to-fix-it-in-2026-20ed)).
+
+**Scout does the same**: **Transcript** opens the video's words in the side panel, beside the video. Click a time to play from there. **Follow the video** highlights the line being spoken and keeps it in view (unless you've scrolled away to read). **Copy text** copies it all; **Download** saves text, Markdown, SRT or WebVTT. Languages the video has are in the menu.
+
+**Better:**
+- **It works.** Scout asks YouTube the way its own "Show transcript" button does, from inside the page with your session; if that fails, it reuses the caption file the player itself fetched (turning captions on for a moment if they were off, then back); then the caption file without a token; then the transcript panel on the page.
+- **Quotes for journalists.** Select words → **Copy quote** gives `"the words" (Channel, "Title", 2024-11-02, at 2:05) https://youtu.be/…?t=125`; **Link to this moment** gives just the link.
+- **Auto-generated captions are flagged** (check the audio before quoting), and their rolling, repeated cues are merged so the text reads once.
+- **Key moments are checked.** With Gemini Nano on the device, its summarizer gives the key points for free and nothing leaves the browser. Without it, Claude (your key, a receipt) returns moments with a time and a verbatim quote, and Scout checks each quote against the transcript: the time shown is where the words really are, and a quote that isn't in the transcript is marked so.
+- **Not only YouTube**: any page whose `<video>` or `<audio>` carries captions (news sites' players, conference talks, C-SPAN-style archives) gets the same view.
+- Paragraphs break at pauses, speaker changes (">>") and YouTube's chapters.
+
+**Limits:** a player inside a frame from another site (an embedded Vimeo or YouTube on a news page) needs its own page: open the video there. A video with no captions has no transcript; Scout doesn't transcribe audio. YouTube's inner requests are undocumented and change; the e2e tests can't load youtube.com, so the YouTube path is checked against recorded response shapes, and the web-video path against a local page.
+
+### Zap an element (replaces uBlock Origin's zapper and Zap Element)
+
+**The originals.** uBlock Origin's [element zapper](https://github.com/uBlockOrigin/uBlock-issues/wiki/Element-zapper) removes what you click, for this visit only ("reloading the page brings them back"), and tries to undo scroll locks; its separate element picker makes a permanent filter. uBlock Origin itself no longer runs in Chrome; uBlock Origin Lite brought a zapper back in 2025.
+
+**Scout does the same**: point, click, gone. Esc when done.
+
+**Better:**
+- **Permanent by default.** **Every visit** (on unless you untick it) saves the zap for the site, and Scout hides it from the first moment the page loads, before it can flash on screen. The zapper and the picker are one tool.
+- **Bigger and Smaller** (↑ and ↓) pick the box around what you pointed at, or the piece inside it, so you hide the whole "Recommended for you" rail, not one headline.
+- **Hide all like it** (A) hides every element of the same kind in the same part of the page: all the promo cards in a feed, all the sticky video players.
+- **Scroll comes back.** Zapping a full-screen overlay (a paywall wall, a newsletter modal) also lifts the scroll lock it put on the page.
+- **Selectors that survive.** Scout names what you zapped by its stable parts (ids, `data-testid`, ARIA labels, real class names) and skips generated class names (`css-1x2y3z`, `sc-aBcDe`) that change with every deploy.
+- **Undo** (Z), during the session or later from Shields → Research, where each zap is listed by site, with how it was named. A zap that hasn't matched anything in a month is marked: the site probably redesigned.
+- Right-click → **Zap this element** starts from what you right-clicked.
+- X-ray shows zapped elements again while it's on.
+
+**Limits:** zaps apply to the top page, so an element inside a frame from another site is zapped as the whole frame. A site that renames everything on each visit will outlive its zap; Shields says when that happens.
+
+### Cookie banners (does what Consent-O-Matic does)
+
+**The original**, [Consent-O-Matic](https://github.com/cavi-au/Consent-O-Matic) from Aarhus University, recognizes 200-plus consent platforms (OneTrust, Cookiebot, Usercentrics…) and answers each with the choices you set once: information storage, preferences, performance, content, ads, other.
+
+**Scout already did this** as the Doorman, with DuckDuckGo's autoconsent: about 1,000 site and consent-platform rules that click "reject all", or open the settings and untick every purpose when there's no such button, which is what Consent-O-Matic does with everything off.
+
+**Better, as of this version:** a banner no rule knows now gets autoconsent's general rule. If a box pinned to the page talks about cookies and has a "reject all" button in any of 18 languages, Scout clicks it. The panel says which happened ("Rejected · general rule" or the platform's name), and when a banner couldn't be rejected it points to the zapper. Turn the general rule off in Shields → Guards → **Reject banners no rule knows**.
+
+**Limits:** Scout always rejects; it has no per-purpose choices, since tracking is blocked anyway. The general rule runs in the top page only (autoconsent's choice, for safety) and never clicks "accept".
+
+### Clean links (replaces [ClearURLs](https://github.com/ClearURLs/Addon) and Neat URL)
+
+**The original.** ClearURLs strips tracking parameters with a community list of rules for about 200 sites, unwraps redirect links, and blocks some tracking domains. Google pulled it from the Chrome Web Store in 2021, and its Manifest V2 build stopped running in Chrome with the rest in 2025 and 2026.
+
+**Before this version** Scout stripped 33 common parameters (`utm_*`, `fbclid`, `gclid`…) from pages you opened and unwrapped a dozen redirect services at the moment you clicked.
+
+**Now:**
+- **ClearURLs' own rules** (`data/clearurls.json`, LGPL-3.0, refreshed with the other lists), in three places. Chrome's rules (`rules/clean-urls.json`, built by `scripts/clean-rules.mjs`) clean an address before the request leaves, whether you clicked, typed, pasted or opened it from another app. ClearURLs' pattern rules, which Chrome's rule format can't express (`pd_rd_*`, `utm_*` beyond the common five), run at click time: Scout cleans a link as your pointer goes down on it, so it's ready when the click lands. And **Copy clean link** (right-click a link, or Research) runs the whole list, unwraps redirects, and gives the shortest form: an Amazon product as `amazon.com/dp/ASIN`, a YouTube video as `youtu.be/ID?t=`.
+- **Share buttons.** The links that YouTube, Spotify, Instagram, X, TikTok, LinkedIn, Reddit, Threads and the big newspapers' share buttons copy (`?si=`, `?igsh=`, `?s=20&t=`, `?smid=url-share`) are cleaned on their way to the clipboard. ClearURLs never saw those, because they never pass through a request.
+- **Gift links survive.** The one parameter in a shared news link that matters is never stripped, whatever a rule says: the Times' `unlocked_article_code`, the Post's `pwapi_token`, the Journal's share token, FT and Bloomberg access tokens, The Atlantic's gift id, Medium's friend link.
+- **AMP**: Google's and Bing's AMP caches go to the publisher's own page, and a publisher's own AMP page goes to the real one it names.
+- **Affiliate and referral codes** (Amazon tags, Substack referrals) are kept by default, since they pay the site or the friend who sent the link rather than track you; **Strip affiliate and referral codes too** in Shields → Opt in removes them.
+- Three of ClearURLs' rules are skipped as too broad (`[a-z]?mc`, `__s`, `spm`), and its rules apply to pages you open, not to every request a page makes, which is where ClearURLs broke sites.
+
+**Limits:** ClearURLs' site rules come as regular expressions, and Chrome allows 1,000 of those per extension; Scout uses about 220, one per site plus their exceptions. A site whose pattern Chrome's regex engine can't run is left to the click-time and copy cleaners.
+
 ## Layout
 
 ```
@@ -179,7 +291,11 @@ scripts/build.mjs         rebuilds dist/ from node_modules (offline)
 scripts/rule-canary.mjs   nightly check that page rules still match live sites
 src/shared/             pure logic: ladder, tripwire, trust, tracker naming, checkout, payee, siblings, wallet (unit-tested)
 src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals); money.js (checkout integrity, who gets paid, sibling shops, wallet requests and phishing lists)
-src/content/            recipes.js, wiki.js, ratings.js, snip.js (the area picker, injected on demand); main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
+src/content/            zap.js (the zapper, injected on demand); recipes.js, wiki.js, ratings.js, snip.js (the area picker, injected on demand); main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
+src/background/research.js  research tools: citations and DOI lookups, archive history and dead-page rescue, transcripts, zaps, clean links
+src/transcript/         the transcript view (side panel or tab)
+src/sidepanel/research-tools.js  the panel's research tools
+data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
 src/background/kit.js   everyday tools: ratings and Wikipedia lookups, page capture (debugger protocol), tab recording
 src/capture/            the capture page: screenshot editor, video trim and GIF, screen recorder, joining tab PDFs (bundled to dist/capture.js with gifenc and pdf-lib)
 src/report/             the weekly page
@@ -275,8 +391,9 @@ Scout runs on its own. What you decide is how much it says.
 8. ~~v0.5: a second witness for the ledger, stand-ins, IP-logging links, research mode, WACZ and RFC 3161 evidence, watched stories, rule-rot checks~~
 9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
 10. ~~v0.7: everyday tools (recipe filter, Wikipedia first, ratings, page capture, screenshots and recording)~~
-11. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-12. Trace a quote to its earliest source (a paid Claude search; opt-in)
+11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
+12. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+13. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -287,6 +404,8 @@ Scout runs on its own. What you decide is how much it says.
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
 - autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
+- Clean-link rules: ClearURLs (ClearURLs/rules, LGPL-3.0), in `data/clearurls.json`
+- Citations: doi.org content negotiation (Crossref, DataCite), queried live, not bundled
 - Ratings: OMDb API (your key), Wikidata (CC0) and IndieWire's site search, queried live, not bundled
 - Honest titles: DeArrow API (sponsor.ajay.app), queried live, not bundled
 - Test images in `tests/fixtures/`: Source Kit samples, Apache-2.0

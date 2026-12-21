@@ -107,6 +107,9 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       send({ type: 'copiedAddress', text: String(d.text).slice(0, 100) });
     } else if (d?.__scout === 'notification-prompt') {
       send({ type: 'notificationPrompt' });
+    } else if (d?.__scout === 'share-cleaned') {
+      facts.unwrapped++;
+      report();
     } else if (d?.__scout === 'wallet-ask' && typeof d.id === 'string') {
       walletAsk(d);
     }
@@ -173,18 +176,62 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
   // ---- Wrapped links ------------------------------------------------------
   // Unwrapped at the moment you click, after the page's own mousedown
   // handlers have had their turn at rewriting the link.
+  // Clean links: the worker's cleaner (ClearURLs' rules and Scout's) is
+  // asked as your pointer goes down or a link takes keyboard focus, so the
+  // clean address is ready when the click lands.
+  const cleaned = new Map(); // href -> clean href, or '' when already clean
+  const prepare = (event) => {
+    if (!guards.cleanLinks) return;
+    const a = event.target?.closest?.('a[href]');
+    if (!a || !/^https?:/.test(a.href) || cleaned.has(a.href)) return;
+    const href = a.href;
+    cleaned.set(href, '');
+    send({ type: 'cleanLink', href }).then((res) => res?.ok && res.value?.url && cleaned.set(href, res.value.url));
+  };
+  for (const type of ['pointerdown', 'focusin', 'mouseover']) document.addEventListener(type, prepare, { capture: true, passive: true });
+
   const unwrapLink = (event) => {
-    if (!guards.unwrap) return;
     const a = event.target?.closest?.('a[href]');
     if (!a) return;
-    const target = unwrap(a.href);
-    if (a.hasAttribute('ping')) a.removeAttribute('ping');
-    if (!target) return;
-    a.href = target;
-    facts.unwrapped++;
-    report();
+    if (guards.unwrap) {
+      const target = unwrap(a.href);
+      if (a.hasAttribute('ping')) a.removeAttribute('ping');
+      if (target) {
+        a.href = target;
+        facts.unwrapped++;
+        report();
+      }
+    }
+    const clean = guards.cleanLinks && cleaned.get(a.href);
+    if (clean && clean !== a.href) {
+      a.href = clean;
+      facts.unwrapped++;
+      report();
+    }
   };
   for (const type of ['click', 'auxclick']) document.addEventListener(type, unwrapLink, true);
+
+  // AMP pages on a publisher's own site go to the real page, which the AMP
+  // page names as canonical. Once per address, so a site that sends you back
+  // can't loop.
+  const deAmp = () => {
+    const root = document.documentElement;
+    if (!guards.deAmp || !(root.hasAttribute('amp') || root.hasAttribute('⚡'))) return;
+    const canonical = document.querySelector('link[rel="canonical"]')?.href;
+    if (!canonical || !/^https?:/.test(canonical) || canonical.split('#')[0] === location.href.split('#')[0]) return;
+    const key = `scout-amp:${location.href}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {}
+    facts.unwrapped++;
+    send({ type: 'guardFacts', facts });
+    location.replace(canonical);
+  };
+
+  // Share buttons' copies are cleaned in the page's own world (main-world.js);
+  // it can't read settings, so it's told.
+  const tellMainWorld = () => window.postMessage({ __scoutIn: 'clean-share', on: Boolean(guards.cleanLinks), referral: Boolean(guards.stripAffiliate) }, location.origin);
 
   // ---- Wallet addresses ---------------------------------------------------
   document.addEventListener(
@@ -494,6 +541,8 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const { peek } = await chrome.storage.local.get('peek');
     const under = (d) => d && (host === d || host.endsWith(`.${d}`));
     quiet = (shields?.paused ?? []).some(under) || under(peek?.domain);
+    tellMainWorld();
+    deAmp();
     const settle = () => {
       readDates();
       scanAffiliates();
@@ -513,7 +562,10 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     }).observe(document.body ?? document.documentElement, { childList: true, subtree: true });
   }
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.shields) guards = effectiveGuards(changes.shields.newValue);
+    if (area === 'local' && changes.shields) {
+      guards = effectiveGuards(changes.shields.newValue);
+      tellMainWorld();
+    }
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();

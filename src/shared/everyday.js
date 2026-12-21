@@ -11,7 +11,13 @@ export const EVERYDAY_DEFAULTS = {
   ratings: true,
   ratingsEverywhere: false,
   capture: { pdf: 'single', pageInfo: false, lazyLoad: true, image: 'png', mp4: true },
+  // Research tools.
+  citeStyle: 'chicago-note',
+  citeArchive: true,
+  waybackAuto: false,
 };
+
+const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
 
 const DOMAIN = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
 
@@ -34,5 +40,8 @@ export function cleanEveryday(value = {}) {
       image: v.capture.image === 'jpeg' ? 'jpeg' : 'png',
       mp4: v.capture.mp4 !== false,
     },
+    citeStyle: CITE_STYLES.includes(v.citeStyle) ? v.citeStyle : 'chicago-note',
+    citeArchive: v.citeArchive !== false,
+    waybackAuto: Boolean(v.waybackAuto),
   };
 }

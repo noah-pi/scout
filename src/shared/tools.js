@@ -30,12 +30,17 @@ export const TOOLS = [
   { id: 'fine-print', group: 'understand', icon: 'doc', label: 'Read the fine print', about: 'Privacy policy and terms, quoted', sends: { kind: 'ai', text: 'Policy text to Claude' } },
   { id: 'outlet-lookup', group: 'understand', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding, leaning', sends: { kind: 'out', text: 'Domain to Wikidata' } },
   { id: 'earliest-check', group: 'understand', icon: 'history', label: 'Since first archived', about: 'The earliest copy against the page now', sends: { kind: 'out', text: 'Address to Internet Archive' } },
+  { id: 'archive-open', group: 'understand', icon: 'history', label: 'Archive history', about: 'Every saved copy, and a rescue for dead links', sends: { kind: 'out', text: 'Address to Internet Archive' } },
+  { id: 'transcript-open', group: 'understand', icon: 'film', label: 'Transcript', about: 'Searchable, with timestamps and key moments', sends: { kind: 'ai', text: 'Key moments to Claude, or on device' } },
 
+  { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite…', about: 'Edit the citation, pick a style, add to the list', sends: { kind: 'out', text: 'Only a DOI, if there is one' } },
   { id: 'cite', group: 'keep', icon: 'archive', label: 'Cite + archive', about: 'Copies a citation with an archived link', sends: { kind: 'out', text: 'Address to Internet Archive' } },
   { id: 'evidence', group: 'keep', icon: 'seal', label: 'Save evidence', about: 'HTML, screenshot, WACZ, signed and timestamped', sends: { kind: 'out', text: 'A hash to DigiCert' } },
   { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'Fetched daily for 90 days and compared', sends: { kind: 'out', text: 'Daily fetch, no cookies' } },
 
   { id: 'xray', group: 'fix', icon: 'xray', label: 'X-ray', about: 'Show what Scout blocked, hid or marked', shortcut: 'Alt+Shift+X', sends: local },
+  { id: 'zap-open', group: 'fix', icon: 'zap', label: 'Zap an element', about: 'Click anything to hide it on this site for good', sends: local },
+  { id: 'clean-copy', group: 'fix', icon: 'link', label: 'Copy clean link', about: 'Without tracking parameters', sends: local },
   { id: 'peek', group: 'fix', icon: 'eye', label: 'Without Scout', about: 'Reload as if Scout were off, for five minutes', sends: local },
 ];
 
@@ -67,6 +72,9 @@ export const ICONS = {
   heart: '<path d="M8 13.5S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.5-6 7.5z"/>',
   puzzle: '<path d="M3 4h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3H9a1.5 1.5 0 1 0-3 0H3z"/>',
   chrome: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.4"/><path d="M8 5.6h5.6M5.9 9.2 3.1 4.4M10.1 9.2l-2.8 4.8"/>',
+  quote: '<path d="M3 9.5h3.5V13H3zM3 9.5C3 6.5 4.2 4.6 6.5 3.5M9.5 9.5H13V13H9.5zM9.5 9.5c0-3 1.2-4.9 3.5-6"/>',
+  zap: '<path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/>',
+  link: '<path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.2 6.8a2.8 2.8 0 0 0-4 0L3 9a2.8 2.8 0 0 0 4 4l.9-.9"/>',
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
 };
 

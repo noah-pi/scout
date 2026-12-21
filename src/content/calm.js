@@ -199,3 +199,40 @@ async function start() {
 }
 
 start();
+
+// ---- Zapped elements (research tools) -------------------------------------
+// What you zapped on this site, hidden by CSS from the first moment, like the
+// calm rules. A zap that hid a page-covering overlay also lifts the scroll
+// lock that came with it. The page reports which zaps matched, so one that
+// stopped matching after a redesign shows its age in Shields.
+const zapSite = host.replace(/^www\./, '');
+let zapStyle = null;
+function applyZaps(zaps) {
+  const list = zaps?.[zapSite] ?? [];
+  zapStyle ??= css('');
+  const lines = list.map((z) => `${z.selector} { display: none !important; }`);
+  if (list.some((z) => z.unlock)) lines.push('html, body { overflow: auto !important; overflow-y: auto !important; height: auto !important; }');
+  zapStyle.textContent = lines.join('\n');
+  if (!list.length) return;
+  setTimeout(() => {
+    const seen = list.filter((z) => {
+      try {
+        return document.querySelector(z.selector);
+      } catch {
+        return false;
+      }
+    }).map((z) => z.selector);
+    chrome.runtime.sendMessage({ type: 'zapSeen', selectors: seen }).catch(() => {});
+  }, 4000);
+}
+chrome.storage.local.get('zaps').then(({ zaps }) => applyZaps(zaps));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.zaps) applyZaps(changes.zaps.newValue);
+});
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type !== 'xray' || !zapStyle) return;
+  zapStyle.disabled = Boolean(message.on);
+});
+// Right-click → Zap this element starts from what you right-clicked. The
+// zapper runs in this same isolated world, so it can read this.
+addEventListener('contextmenu', (event) => (globalThis.__scoutContextTarget = event.composedPath()[0]), true);

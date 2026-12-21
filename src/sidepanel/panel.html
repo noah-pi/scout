@@ -51,6 +51,28 @@
       <div class="card" id="fine-print-result" hidden></div>
       <div class="card" id="outlet" hidden></div>
       <div class="card" id="earliest" hidden></div>
+      <!-- research-tools: the citation card and archive history land here -->
+      <div id="research-section">
+        <div class="card" id="cite-card" hidden>
+          <div class="cite-head"><select id="cite-style" aria-label="Citation style"></select><span class="grow"></span><span class="footnote" id="cite-source"></span></div>
+          <div class="cite-preview" id="cite-preview" aria-live="polite"></div>
+          <details class="cite-edit">
+            <summary>Edit details</summary>
+            <label>Authors<input id="cite-authors" placeholder="Jane Doe; John Roe" spellcheck="false"></label>
+            <label>Title<input id="cite-title"></label>
+            <label>Site or journal<input id="cite-container"></label>
+            <label>Published<input id="cite-issued" placeholder="2025-03-03"></label>
+            <label>Kind<select id="cite-type"><option value="article-newspaper">News story</option><option value="article-magazine">Magazine article</option><option value="post-weblog">Blog post</option><option value="article-journal">Journal article</option><option value="webpage">Web page</option><option value="video">Video</option><option value="report">Report</option></select></label>
+          </details>
+          <div class="actions">
+            <button type="button" class="btn primary small" id="cite-copy">Copy</button>
+            <button type="button" class="btn tonal small" id="cite-archive">Archive and add link</button>
+            <button type="button" class="btn tonal small" id="cite-add">Add to list</button>
+          </div>
+        </div>
+        <div class="card" id="archive-card" hidden></div>
+      </div>
+      <!-- /research-tools -->
     </section>
 
     <section id="recipe-section" hidden>
@@ -100,9 +122,11 @@
         <li class="label-row" id="wiki-row" hidden><span class="n">Wikipedia</span><span class="v">Moved to the top</span></li>
         <li class="label-row" id="calm-status" hidden><span class="n">Calm</span><span class="v"></span></li>
         <li class="label-row" id="affiliates" hidden><span class="n">Affiliate links</span><span class="v"></span></li>
-        <li class="label-row" id="unwrapped" hidden><span class="n">Links unwrapped</span><span class="v"></span></li>
+        <li class="label-row" id="unwrapped" hidden><span class="n">Links cleaned</span><span class="v"></span></li>
         <li class="label-row" id="email" hidden><span class="n">Tracked emails</span><span class="v"></span></li>
         <li class="label-row" id="farbled" hidden><span class="n">Fingerprint defense</span><span class="v ok">On</span></li>
+        <li class="label-row" id="zapped-row" hidden><span class="n">Zapped</span><span class="v"></span></li>
+        <li class="label-row" id="rescue-row" hidden><span class="n">Archived copy</span><span class="v"></span></li>
         <li class="label-row" id="research-row" hidden><span class="n">Research mode</span><span class="v ok">On</span></li>
       </ul>
     </section>
@@ -136,7 +160,26 @@
       <button type="button" role="radio" aria-checked="false" data-filter="warnings">Warnings</button>
       <button type="button" role="radio" aria-checked="false" data-filter="sent">Sent out</button>
       <button type="button" role="radio" aria-checked="false" data-filter="watched">Watched</button>
+      <button type="button" role="radio" aria-checked="false" data-filter="citations">Citations</button>
     </div>
+    <!-- research-tools -->
+    <section id="citations-section" data-log="citations">
+      <div class="activity-head">
+        <h3 class="group-title">Citations</h3>
+        <span class="grow"></span>
+        <select id="cites-style" aria-label="Style for the list"></select>
+      </div>
+      <ul class="group" id="cites-list"></ul>
+      <div class="more-tools" id="cites-tools">
+        <button type="button" class="btn tonal small" id="cites-copy">Copy all</button>
+        <button type="button" class="btn outline small" id="cites-bib">BibTeX</button>
+        <button type="button" class="btn outline small" id="cites-ris">RIS</button>
+        <button type="button" class="btn outline small" id="cites-csl">CSL JSON</button>
+        <button type="button" class="btn link" id="cites-clear">Clear</button>
+      </div>
+      <p class="footnote">Pages you add from Tools → Cite. Copy all gives a bibliography in the chosen style, sorted as the style sorts; the files open in Zotero, Mendeley, EndNote and Pandoc.</p>
+    </section>
+    <!-- /research-tools -->
     <section id="watched-section" data-log="watched">
       <div class="activity-head">
         <h3 class="group-title">Watched stories</h3>
@@ -270,6 +313,19 @@
       <p class="footnote">Full-page captures use Chrome's debugging protocol, so Chrome shows a “Scout started debugging this browser” bar for a moment. Shortcuts: Alt+Shift+S full-page PDF, Alt+Shift+C area, Alt+Shift+R record. Change them at chrome://extensions/shortcuts.</p>
     </section>
 
+    <!-- research-tools -->
+    <section class="sub-page" data-sub="research" data-title="Research" data-icon="quote" hidden>
+      <ul class="group">
+        <li class="row"><span class="grow">Citation style</span><select id="ev-citeStyle" aria-label="Default citation style"></select></li>
+        <li><label class="row switch"><span>Archive pages you cite<small>Asks the Internet Archive for a fresh copy and puts its link in the citation. Sends the page's address there.</small></span><input type="checkbox" role="switch" id="ev-citeArchive"></label></li>
+        <li><label class="row switch"><span>Archive history when the panel opens<small>First archived, how many versions, last copy. Sends each page's address to the Internet Archive as you open the panel on it.</small></span><input type="checkbox" role="switch" id="ev-waybackAuto"></label></li>
+      </ul>
+      <h3 class="group-title">Zapped elements</h3>
+      <ul class="group" id="zap-list"></ul>
+      <p class="footnote">Zapped elements stay hidden on every visit. One that hasn't matched in a month probably went in a redesign; remove it or zap the new one. Shortcuts for the zapper, the transcript and Copy clean link are unset; set them at chrome://extensions/shortcuts.</p>
+    </section>
+    <!-- /research-tools -->
+
     <section class="sub-page" data-sub="privacy" data-title="Privacy" data-icon="eye" hidden>
       <ul class="group">
         <li><label class="row switch"><span>Research mode<small>For reading up on people who may check who visits. Fingerprint defense on every site, sites forgotten when you close them, no Referer sent to other sites, no link prefetching, and WebRTC kept from revealing your real IP behind a VPN.</small></span><input type="checkbox" role="switch" id="research"></label></li>
@@ -335,7 +391,7 @@
   </main>
 
   <!-- One status line, visible from every tab. -->
-  <div class="status" role="status"><p id="tool-status"></p><p id="capture-status"></p></div>
+  <div class="status" role="status"><p id="tool-status"></p><p id="capture-status"></p><p id="research-tool-status"></p></div>
 
   <script type="module" src="panel.js"></script>
 </body>

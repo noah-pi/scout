@@ -516,3 +516,17 @@ input[role='switch']:focus-visible, .btn:focus-visible { border-radius: 999px; }
   *, *::before, *::after { transition: none !important; }
   .btn[aria-busy='true']::after { animation-duration: 1.6s !important; }
 }
+
+/* research-tools */
+.cite-head { display: flex; align-items: center; gap: 8px; }
+.cite-head .footnote { margin: 0; }
+.cite-preview { font-size: 13px; line-height: 1.5; user-select: text; overflow-wrap: anywhere; }
+.cite-preview pre { margin: 0; white-space: pre-wrap; font: 11.5px/1.5 var(--mono); }
+.cite-edit summary { cursor: pointer; font-size: 12.5px; color: var(--blue); }
+.cite-edit label { display: grid; gap: 3px; margin-top: 8px; font-size: 12px; color: var(--text-dim); }
+.cite-edit input, .cite-edit select { width: 100%; max-width: none; padding: 6px 8px; border: 1px solid var(--outline); border-radius: var(--r-sm); background: var(--surface); }
+.cite-row .grow { font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+#archive-card .links { font-size: 12.5px; }
+#zap-list small { display: block; font-family: var(--mono); overflow-wrap: anywhere; }
+#zap-list small.warn { font-family: inherit; color: var(--warn); }
+/* /research-tools */

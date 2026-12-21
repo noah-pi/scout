@@ -1,0 +1,30 @@
+/* The transcript view, in the side panel beside the video or in its own tab.
+   Uses the panel's tokens (panel.css); these are only its own pieces. */
+body { padding: 0 14px 40px; }
+.t-head { display: flex; align-items: center; gap: 8px; padding: 10px 0 4px; position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.grow { flex: 1; }
+.t-main { display: grid; gap: 10px; max-width: 760px; margin: 0 auto; }
+.t-video h2 { margin: 6px 0 2px; font-size: 16px; line-height: 1.3; letter-spacing: -.2px; }
+.t-meta { margin: 0; font-size: 12px; color: var(--text-dim); }
+.t-warn { margin: 6px 0 0; font-size: 12px; color: var(--warn); }
+.t-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.t-follow { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); }
+.t-tools { display: grid; gap: 8px; position: sticky; top: 40px; background: var(--bg); padding: 4px 0 8px; z-index: 2; border-bottom: 1px solid var(--border); }
+.t-tools input[type="search"] { width: 100%; }
+.t-count { font-size: 11.5px; color: var(--text-faint); min-height: 1em; }
+.t-text { font-size: 14px; line-height: 1.6; outline: none; }
+.t-text p { margin: 0 0 12px; }
+.t-text h3 { margin: 18px 0 6px; font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-faint); }
+.t-stamp { all: unset; cursor: pointer; margin-right: 6px; padding: 0 4px; border-radius: 5px; font: 600 11px/1.6 var(--mono); color: var(--accent); vertical-align: 1px; }
+.t-stamp:hover, .t-stamp:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.t-speaker { font-weight: 700; margin-right: 4px; }
+.t-line { border-radius: 3px; transition: background .2s; }
+.t-line.now { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+mark { background: color-mix(in srgb, var(--warn) 30%, transparent); color: inherit; border-radius: 2px; }
+mark.here { background: color-mix(in srgb, var(--warn) 60%, transparent); }
+.t-quote { position: fixed; z-index: 5; display: flex; gap: 6px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 10px 24px -10px rgba(0,0,0,.3); }
+#summary ul { padding-left: 0; list-style: none; }
+#summary li { display: flex; gap: 6px; align-items: baseline; }
+#summary li + li { margin-top: 8px; }
+#summary q { display: block; color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+#summary .unverified { color: var(--warn); font-size: 11px; }

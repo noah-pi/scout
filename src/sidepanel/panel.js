@@ -1,6 +1,9 @@
 import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
 import { keys, openSub, setLabel } from './layout.js';
+import { installResearchPanel } from './research-tools.js';
+
+let researchPanel = null; // set at the end, once the helpers below exist
 
 const $ = (id) => document.getElementById(id);
 const dollars = (usd) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`);
@@ -86,6 +89,7 @@ async function render() {
   renderBanners(state, site);
   renderTools(state, tab);
   renderEveryday(state, tab);
+  researchPanel?.render(state, tab);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
@@ -238,7 +242,7 @@ function renderBlocked(tab, blocked) {
   if (tab.consent)
     value(
       $('consent'),
-      `${tab.consent.failed ? 'Couldn’t reject' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${tab.consent.cmp}`,
+      `${tab.consent.failed ? 'Couldn’t reject · zap it from Tools' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${/^HEURISTIC/.test(tab.consent.cmp) ? 'general rule' : tab.consent.cmp}`,
       tab.consent.failed ? 'warn' : '',
     );
   $('slop').hidden = !tab.slopHidden;
@@ -568,7 +572,7 @@ try {
 showTab(tabs.some((b) => b.dataset.tab === saved) ? saved : 'page');
 
 // Tools whose answer is a card on This page take you there to read it.
-for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check']) $(id).addEventListener('click', () => showTab('page'));
+for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check', 'cite', 'cite-open', 'archive-open']) $(id).addEventListener('click', () => showTab('page'));
 $('investigate-here').onclick = () => $('investigate').click();
 
 // Opening the panel is seeing what waited: the icon's blue dot clears.
@@ -577,7 +581,7 @@ seen();
 document.addEventListener('visibilitychange', seen);
 
 // Log filter: everything, or one kind of record.
-const LOG_FILTERS = { all: ['watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'] };
+const LOG_FILTERS = { all: ['citations', 'watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'], citations: ['citations'] };
 let logFilter = 'all';
 $('log-filter').onclick = (e) => {
   const b = e.target.closest('[data-filter]');
@@ -661,13 +665,6 @@ $('peek').onclick = async (e) => busy(e.currentTarget, async () => {
   toolStatus('Reloaded without Scout\'s blocking or marks. Restore from the banner; it also ends when you leave the site, or after five minutes.');
 }, 'tool-status');
 $('outlet-lookup').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'outlet', tabId: await activeTabId() }), 'tool-status');
-$('cite').onclick = async (e) => busy(e.currentTarget, async () => {
-  toolStatus('Asking the Internet Archive for a fresh copy. This can take half a minute.');
-  const { text, archived, watching } = await ask({ type: 'cite', tabId: await activeTabId() });
-  await navigator.clipboard.writeText(text);
-  const watch = watching ? ' Scout is watching it for edits.' : '';
-  toolStatus(archived ? `Copied, with the archived copy: ${text}${watch}` : `Copied (the archive didn't answer, so no archived link): ${text}${watch}`);
-}, 'tool-status');
 $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
   const tabId = await activeTabId();
   const { watching, tab } = await ask({ type: 'panelState', tabId });
@@ -742,6 +739,12 @@ const GUARDS = {
     ['notifications', 'Hold back notification prompts', 'Only prompts that arrive before you\'ve clicked anything.'],
     ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and others that replay your clicks and typing.'],
     ['ipLoggers', 'Stop IP-logging links', 'Grabify, IPLogger and others that record who opens a link. You can still open one.'],
+    // research-tools
+    ['cleanLinks', 'Clean links', 'Takes tracking off links you click, type or paste (ClearURLs\' rules) and off links share buttons copy. Gift and friend links keep their token.'],
+    ['deAmp', 'Skip AMP pages', 'Google\'s and Bing\'s AMP copies, and publishers\' own AMP pages, go to the real page.'],
+    ['bannerHeuristic', 'Reject banners no rule knows', 'When no site rule matches a cookie banner, Scout clicks its \u201creject all\u201d button if it has one (18 languages).'],
+    ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404, a gone site or a server error, sends that address to the Internet Archive to look for a copy.'],
+    // /research-tools
     ['walletPause', 'Pause risky wallet requests', 'Permits, unlimited approvals and similar signatures wait for you on sites you haven\'t trusted. Sites on the crypto-phishing lists are always paused.'],
   ],
   visible: [
@@ -758,6 +761,7 @@ const GUARDS = {
     ['forgetOnClose', 'Forget sites when you close them', 'Cookies and storage cleared a minute after a site\'s last tab closes. Trusted sites are kept. You\'ll be signed out elsewhere.'],
     ['honestTitles', 'Honest YouTube titles', 'Crowd-sourced titles from DeArrow. Sends a 4-character hash prefix per video, never the video ID.'],
     ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site\'s domain to Wikidata.'],
+    ['stripAffiliate', 'Strip affiliate and referral codes too', 'Amazon tags, Substack referrals and the like, when you click or copy a link. They pay the site or a friend rather than track you.'],
     ['feedLimit', 'Daily feed limit', 'Minutes a day on each feed site (YouTube, X, Instagram, TikTok, Reddit…). 0 is off.', 'number'],
   ],
 };
@@ -1003,3 +1007,6 @@ $('cap-list-form').onsubmit = async (event) => {
     captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn't capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
   }, 'capture-status');
 };
+
+// --- Research tools: citations, archive history, transcript, zapper, clean links
+researchPanel = installResearchPanel({ ask, $, el, li, linkButton, busy, activeTabId, card, saveEveryday });

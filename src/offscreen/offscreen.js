@@ -194,7 +194,29 @@ async function recStatus() {
   return recording ? { started: recording.started } : null;
 }
 
-const ops = { claude, nanoAvailability, nanoPrompt, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
+// Transcript key points with Chrome's on-device Summarizer (Gemini Nano).
+// A long transcript is summarized in pieces that fit the model's input
+// quota, then the pieces' points are summarized together.
+async function nanoSummarize({ text, context = '' }) {
+  if (typeof Summarizer === 'undefined') return null;
+  const ready = await Summarizer.availability().catch(() => 'unavailable');
+  if (ready !== 'available') return null;
+  const make = (length) => Summarizer.create({ type: 'key-points', format: 'plain-text', length, sharedContext: context.slice(0, 500) });
+  const summarizer = await make('long');
+  try {
+    const quota = Math.max(2000, (summarizer.inputQuota ?? 4000) * 3 - 500);
+    const pieces = [];
+    for (let i = 0; i < text.length && pieces.length < 12; i += quota) pieces.push(text.slice(i, i + quota));
+    const points = [];
+    for (const piece of pieces) points.push(await summarizer.summarize(piece));
+    if (points.length === 1) return { points: points[0], pieces: 1 };
+    return { points: await summarizer.summarize(points.join('\n')), pieces: points.length };
+  } finally {
+    summarizer.destroy?.();
+  }
+}
+
+const ops = { claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;
