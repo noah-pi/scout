@@ -31,6 +31,8 @@ test('a capture tool clicked in the panel runs on the page and opens the editor'
   // Opened as a tab, the panel stays open and waits for the result.
   await browser.probe.evaluate(() => document.getElementById('cap-visible').click());
   await browser.probe.waitForFunction(() => /Opened in a new tab/.test(document.getElementById('capture-status').textContent), null, { timeout: 15000 });
+  // Playwright learns of the new tab, and its address, a beat after Chrome opens it.
+  for (let i = 0; i < 50 && editors().length < before + 1; i++) await browser.probe.waitForTimeout(100);
   assert.equal(editors().length, before + 1);
   assert.ok(!browser.probe.isClosed(), 'a panel opened as a tab does not close itself');
 });
