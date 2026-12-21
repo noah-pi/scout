@@ -11,6 +11,25 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
+### On a managed Chrome: the work copy
+
+Some employers' policies refuse any extension that asks for certain permissions ("Scout is blocked by the administrator"). Since v0.7 Scout asks for two more than before: `debugger` (full-page captures) and `tabCapture` (tab recording). The work copy leaves the first out and makes the second optional:
+
+1. `node scripts/work.mjs` writes it to `scout-work/`. It needs only Node, no `npm install`.
+2. `chrome://extensions` → **Developer mode** → **Load unpacked** → pick `scout-work`.
+3. After each `git pull`, run step 1 again and press reload on Scout's card.
+
+It has the same ID as the full copy, so it takes its place and keeps its settings and memory. Don't remove the old one first; removing erases them. What changes:
+
+| | Full copy | Work copy |
+|---|---|---|
+| Page PDF | Chrome's printer: selectable text, links, tagged | **Picture PDF**: the page as a picture, with working links. For selectable text use Chrome's Print → Save as PDF |
+| Full image, tall elements | One shot | Scrolls and joins screenshots, about half a second per screenful; keep the tab in front |
+| All tabs, Links to PDF | In the background | Each tab comes to the front in turn |
+| Record | Records the tab at once | Chrome asks once to allow it. If you decline, or the policy does, pick the tab in Chrome's share window |
+
+Everything else is the same. Why two different treatments: Chrome installs an extension whose blocked permission is [only optional, and declines it when asked](https://support.google.com/chrome/a/answer/9867568), but `debugger` [can't be optional](https://developer.chrome.com/docs/extensions/reference/api/permissions). If the work copy is refused too, the policy blocks something else Scout needs; `chrome://policy` lists it under `ExtensionSettings` → `blocked_permissions`.
+
 ## What works now (v0.9)
 
 | Piece | What it does |
@@ -295,6 +314,7 @@ data/entities.json      tracker domain → owning company (generated)
 dist/                   bundled dependencies: autoconsent, tldts (generated, committed)
 scripts/update-lists.mjs  refreshes rules/ and data/ from upstream (needs network)
 local-config.json       your own keys (OMDb), gitignored; see local-config.example.json
+scripts/work.mjs          makes the work copy for a managed Chrome (offline)
 scripts/build.mjs         rebuilds dist/ from node_modules (offline)
 scripts/rule-canary.mjs   nightly check that page rules still match live sites
 src/shared/             pure logic: ladder, tripwire, trust, tracker naming, checkout, payee, siblings, wallet (unit-tested)
@@ -305,6 +325,7 @@ src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
 data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
 src/background/kit.js   everyday tools: ratings and Wikipedia lookups, page capture (debugger protocol), tab recording
+src/background/scrollshot.js  page capture without the debugger: scroll, shoot, join
 src/capture/            the capture page: screenshot editor, video trim and GIF, screen recorder, joining tab PDFs (bundled to dist/capture.js with gifenc and pdf-lib)
 src/report/             the weekly page
 src/stop/               the stop page for IP-logging links

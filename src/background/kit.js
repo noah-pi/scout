@@ -5,7 +5,10 @@
 //   Page capture    (FireShot)           full-page PDF and image, here
 //   Screenshots and recording (Chrome Capture)  here, src/capture/, src/offscreen/
 // The worker side: lookups with receipts, captures through the debugger
-// protocol, and tab recording through the offscreen document.
+// protocol, and tab recording through the offscreen document. The work copy
+// (scripts/work.mjs) has neither the debugger nor, until you allow it, tab
+// recording; captures then scroll and join (scrollshot.js), and recording
+// goes through Chrome's own picker.
 import { addReceipt, cached, updateTab } from './store.js';
 import { getSettings } from './settings.js';
 import { offscreen } from './escalate.js';
@@ -14,6 +17,7 @@ import { downloadOwn } from './guards.js';
 import { clipName, putClip } from '../shared/clipstore.js';
 import { omdbUrl, parseIndiewireGrade, parseOmdb, pickIndiewireReview, pickWikidata, wikidataRatings } from '../shared/ratings.js';
 import { pdfPlan, tilePlan } from '../shared/capture.js';
+import { scrollImage, scrollPdf } from './scrollshot.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday } from '../shared/everyday.js';
 
 export { EVERYDAY_DEFAULTS, cleanEveryday };
@@ -136,6 +140,9 @@ function capturable(tab) {
   }
 }
 
+// Absent when the manifest doesn't ask for the permission.
+const hasDebugger = () => Boolean(chrome.debugger);
+
 async function withDebugger(tabId, fn) {
   const target = { tabId };
   try {
@@ -162,10 +169,10 @@ async function preload(tabId) {
       const step = Math.max(400, innerHeight * 0.9);
       const end = Math.min(el.scrollHeight, 60000);
       for (let y = step; y < end; y += step) {
-        el.scrollTo(0, y);
+        el.scrollTo({ top: y, behavior: 'instant' }); // whatever the page's own scroll-behavior
         await new Promise((r) => setTimeout(r, 90));
       }
-      el.scrollTo(0, 0);
+      el.scrollTo({ top: 0, behavior: 'instant' });
       // Images that started loading on the way down.
       await Promise.race([
         Promise.all([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => i.addEventListener('load', r, { once: true }) || i.addEventListener('error', r, { once: true })))),
@@ -177,7 +184,7 @@ async function preload(tabId) {
   return result ?? 0;
 }
 
-const restoreScroll = (tabId, y) => chrome.scripting.executeScript({ target: { tabId }, func: (top) => (document.scrollingElement ?? document.documentElement).scrollTo(0, top), args: [y] }).catch(() => {});
+const restoreScroll = (tabId, y) => chrome.scripting.executeScript({ target: { tabId }, func: (top) => (document.scrollingElement ?? document.documentElement).scrollTo({ top, behavior: 'instant' }), args: [y] }).catch(() => {});
 
 // Printing to PDF lays the page out again at the paper's size, which breaks
 // two things a screen capture shouldn't change: anything sized to the window
@@ -241,6 +248,7 @@ async function pagePdf(tabId, options) {
   capturable(tab);
   const scrollY = options.lazyLoad ? await preload(tabId) : null;
   try {
+    if (!hasDebugger()) return { ...(await scrollPdf(tabId, { layout: options.pdf, pageInfo: options.pageInfo, title: tab.title ?? '', url: tab.url })), tab };
     return await withDebugger(tabId, async (send) => {
       const metrics = await send('Page.getLayoutMetrics');
       await pinForPrint(tabId, send, metrics);
@@ -280,6 +288,7 @@ async function pageImage(tabId, options, clip = null) {
   capturable(tab);
   const scrollY = options.lazyLoad && !clip ? await preload(tabId) : null;
   try {
+    if (!hasDebugger()) return { ...(await scrollImage(tabId, { format: options.image === 'jpeg' ? 'jpeg' : 'png', clip })), tab };
     return await withDebugger(tabId, async (send) => {
       const metrics = await send('Page.getLayoutMetrics');
       const [{ result: dpr }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => devicePixelRatio });
@@ -395,6 +404,9 @@ async function captureTabs({ windowId, urls }) {
   const results = [];
   let tabs;
   const opened = [];
+  // Without the debugger only the tab in front can be captured, so each one
+  // comes forward in turn, and then the one you were on.
+  const front = hasDebugger() ? null : (await chrome.tabs.query({ windowId, active: true }))[0];
   if (urls?.length) {
     // A list of addresses: each opens in a background tab, is captured once
     // it has loaded, and closes again.
@@ -413,6 +425,7 @@ async function captureTabs({ windowId, urls }) {
     for (const tab of tabs) {
       try {
         if (tab.discarded) await chrome.tabs.reload(tab.id).then(() => waitLoaded(tab.id));
+        if (!hasDebugger()) await chrome.tabs.update(tab.id, { active: true });
         const { blob } = await pagePdf(tab.id, { ...options, lazyLoad: false });
         results.push(await putClip({ blob, kind: 'pdf', url: tab.url, title: tab.title ?? '' }));
       } catch (error) {
@@ -420,6 +433,7 @@ async function captureTabs({ windowId, urls }) {
       }
     }
   } finally {
+    if (front) await chrome.tabs.update(front.id, { active: true }).catch(() => {});
     for (const id of opened) chrome.tabs.remove(id).catch(() => {});
   }
   const ids = results.filter((r) => !r.startsWith('error:'));
@@ -450,6 +464,10 @@ async function recordTab({ tabId, streamId }) {
   capturable(tab);
   const status = await offscreen('recStatus');
   if (status) return stopRecording();
+  if (!streamId && !chrome.tabCapture) {
+    await openRecorder(tab);
+    return { recording: false, picker: true };
+  }
   const options = (await everyday()).capture;
   const id = streamId ?? (await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }));
   const started = await offscreen('recStart', { streamId: id, mp4: options.mp4, meta: { tabId, url: tab.url, title: tab.title ?? '' } });
@@ -459,6 +477,10 @@ async function recordTab({ tabId, streamId }) {
   showRecBar(tabId, started.started ?? Date.now());
   return { recording: true, ...started };
 }
+
+// Chrome's own share window, which needs no permission. The page says to
+// pick this tab.
+const openRecorder = (tab) => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record=tab'), index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId });
 
 async function stopRecording() {
   const id = await offscreen('recStop').catch(() => null);

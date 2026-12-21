@@ -6,6 +6,7 @@
 //   #<id>[,<id>…]   screenshots or a recording, from the capture store
 //   #merge=<ids>    PDFs of several tabs, to join
 //   #record         screen, window or tab recording
+//   #record=tab     the same, when this copy can't record a tab directly
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { PDFDocument } from 'pdf-lib';
 import { clipName, getClip, putClip } from '../shared/clipstore.js';
@@ -514,8 +515,9 @@ async function openVideo(clip) {
 
 // --- Screen recording ----------------------------------------------------------
 
-function openRecorder() {
+function openRecorder(pickTab = false) {
   show('record-view');
+  $('rec-pick-tab').hidden = !pickTab;
   let rec = null;
   let timer = null;
   $('rec-start').onclick = async () => {
@@ -599,7 +601,7 @@ async function openMerge(ids) {
 
 async function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
-  if (hash === 'record') return openRecorder();
+  if (hash === 'record' || hash === 'record=tab') return openRecorder(hash === 'record=tab');
   if (hash.startsWith('merge=')) return openMerge(hash.slice(6).split(',').filter(Boolean));
   const clips = (await Promise.all(hash.split(',').filter(Boolean).map((id) => getClip(id).catch(() => null)))).filter(Boolean);
   if (!clips.length) return show('empty-view');

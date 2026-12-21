@@ -2,8 +2,12 @@
 // (from the tool registry), the Capture menu and strip, and the Settings home
 // list (from the sub-pages in panel.html). Imported before panel.js runs, so
 // every button panel.js binds to already exists.
-import { TOOLS, TOOL_GROUPS, icon } from '../shared/tools.js';
+import { TOOL_GROUPS, icon, toolsFor } from '../shared/tools.js';
 import { RANGER } from '../shared/mark.js';
+
+const manifest = chrome.runtime.getManifest();
+const TOOLS = toolsFor(manifest);
+const workCopy = !manifest.permissions.includes('debugger');
 
 const $ = (id) => document.getElementById(id);
 const html = (s) => {
@@ -30,6 +34,10 @@ for (const t of capture) {
   captureSection.querySelector(t.tile ? '.tiles' : '.more-tools').append(b);
 }
 captureSection.append(html(`<p class="footnote">The panel steps aside while a capture runs, so the page is clear. Also on the toolbar icon's right-click menu, the page's right-click menu, and ${keys('Alt+Shift+')}S, C and R. Captures stay on this device.</p>`));
+if (workCopy) {
+  captureSection.append(html(`<p class="footnote" id="work-note">Work copy: made without Chrome's debugger permission. Full-page captures scroll the page and join screenshots, so PDFs are pictures. For a PDF with selectable text, use Chrome's Print (${mac ? '⌘P' : 'Ctrl+P'}) and Save as PDF.</p>`));
+  $('debugger-note').textContent = "This is the work copy, made without Chrome's debugger permission. Full-page captures scroll through the page and join screenshots, so keep the tab in front until they finish.";
+}
 groups.append(captureSection);
 
 const rest = html('<div id="tools"></div>');

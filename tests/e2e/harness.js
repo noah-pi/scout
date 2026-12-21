@@ -35,13 +35,14 @@ export function startServer(routes) {
   return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => server.close() })));
 }
 
-export async function launch() {
+export async function launch({ extension = EXTENSION, ...options } = {}) {
   const context = await chromium.launchPersistentContext('', {
     headless: true,
     // Full Chromium in new headless mode; the default headless shell can't load extensions.
     channel: 'chromium',
     executablePath: process.env.SCOUT_CHROMIUM || undefined,
-    args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--host-resolver-rules=MAP * 127.0.0.1'],
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1'],
+    ...options,
   });
   let [worker] = context.serviceWorkers();
   worker ??= await context.waitForEvent('serviceworker');
