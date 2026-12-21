@@ -13,6 +13,10 @@ export const DEFAULTS = {
   spoilerCap: 100, // batched spoiler checks per day
   baseURL: '', // for tests; empty means api.anthropic.com
   keyInSession: false, // keep the key only until Chrome closes
+  omdbKey: '', // free key from omdbapi.com, for live IMDb scores
+  omdbBase: '', // for tests; empty means www.omdbapi.com
+  wikidataBase: '', // for tests
+  wikipediaBase: '', // for tests
 };
 
 export async function getSettings() {
@@ -30,6 +34,7 @@ export async function saveSettings(changes) {
   next.spoilerCap = Math.max(0, Math.floor(Number(next.spoilerCap) || 0));
   next.cloud = Boolean(next.cloud);
   next.keyInSession = Boolean(next.keyInSession);
+  next.omdbKey = String(next.omdbKey ?? '').trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
   if (next.keyInSession) {
     // The key lives in session storage (memory only) and leaves disk.
     await chrome.storage.session.set({ apiKey: next.apiKey });
@@ -43,8 +48,8 @@ export async function saveSettings(changes) {
 
 // What the panel may see: everything except the key itself.
 export async function publicSettings() {
-  const { apiKey, ...rest } = await getSettings();
-  return { ...rest, hasKey: Boolean(apiKey) };
+  const { apiKey, omdbKey, ...rest } = await getSettings();
+  return { ...rest, hasKey: Boolean(apiKey), hasOmdbKey: Boolean(omdbKey) };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

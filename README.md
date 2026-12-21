@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.6)
+## What works now (v0.7)
 
 | Piece | What it does |
 |---|---|
@@ -64,7 +64,105 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Feed limit** | Opt in: minutes a day per feed site (YouTube, X, Instagram, Facebook, TikTok, Reddit, Threads, LinkedIn, Bluesky). Past it, the page dims behind a note: five more minutes, or leave. |
 | **Shields tab** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions that can read every site or control the browser. |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
+| **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, IMDb, Rotten Tomatoes and Metacritic on Netflix, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
+
+## Everyday tools
+
+Five extensions Scout replaces. For each: what the original does, according to its own listing and code; what Scout does the same; what Scout does better; and where it falls short. Everything here runs locally except the rating and Wikipedia lookups, which get receipts like every other request.
+
+### Recipe filter (replaces [Recipe Filter](https://chromewebstore.google.com/detail/recipe-filter/ahlcdjbkdaegmljnnncfnhiioiadakae))
+
+**The original** (v1.0, about 40,000 users; [source](https://github.com/sean-public/RecipeFilter)) checks a page for a dozen recipe-plugin class names (`.wprm-recipe-container`, `.tasty-recipes`, `.mv-recipe-card`, schema.org `itemtype`…), copies the first match to the top of the page with everything else dimmed, and scrolls to it. **close recipe**, a click outside, or Esc dismisses it; **disable on this site** remembers the site; an options page lists the disabled sites.
+
+**Scout does the same**, with the same list plus Mediavine Create, Zip Recipes and Cooked. Close, click outside, Esc and **Turn off on this site** behave as before; the sites you turned off are listed in Shields → Everyday, each with **Turn back on**.
+
+**Better:**
+- Pages that only describe their recipe in schema.org data (most big publishers) get a clean card built from that data, which the original couldn't see.
+- The clean card scales servings (fractions print as a cook would write them: 1¼ cups, not 1.25), ticks off ingredients, marks the step you're on, and shows prep, cook and total time.
+- **Keep screen on** holds a wake lock while you cook. **Copy ingredients** gives you a shopping list. **Print** prints only the recipe.
+- A roundup with several recipes is left alone; the original would pull out whichever came first.
+- Closed it by mistake? **Show recipe** in the panel brings it back.
+- Ads and video players inside a copied card are dropped.
+
+**Limits:** a site using a recipe plugin Scout doesn't know, and no schema.org data, gets nothing, as with the original. Choose the site's card or Scout's clean card as the default in Shields.
+
+### Wikipedia first (replaces [Make Wikipedia #1](https://chromewebstore.google.com/detail/make-wikipedia-1/bkhihbgghfihanjfbbbbggfckopmgaic))
+
+**The original** (Stephen LaPorte's, from 2013, and a fixed copy republished in November 2025 after a Google change broke the older one; both Google only, in English) moves the Wikipedia result to the top of Google's results.
+
+**Scout does the same** on Google, and on Bing, DuckDuckGo, Brave Search and Startpage. It moves the result's whole block, so sitelinks and snippets come with it, and leaves ads and the side panel alone.
+
+**Better:**
+- Any language's Wikipedia, or the one you set (`en`, `de`…) when several appear.
+- **Then lift**: your own sites, in order, after Wikipedia (Britannica, a dictionary, MDN, the Stanford Encyclopedia of Philosophy).
+- Opt in: when page one has no Wikipedia result at all, a Wikipedia card with the best-matching article's summary appears at the top. This sends your search to Wikipedia, with a receipt.
+- Results that render late (DuckDuckGo, Brave) are caught as they arrive.
+
+**Limits:** Google's markup changes. Scout finds results by their title links and the block around them rather than by Google's class names, which survives most redesigns, and the e2e test pins the shape it expects.
+
+### Ratings (replaces [RateFlix](https://chromewebstore.google.com/detail/rateflix/dddmgiigenogheihnldadkdooelhepcg))
+
+**The original** (v3.2, last updated October 2022; [source](https://github.com/tanner-rutgers/RateFlix)) adds IMDb, Rotten Tomatoes and Metacritic scores to Netflix's expanded title card, using OMDb. The IMDb score links to the title on IMDb. For shows it guesses the first season's year from Netflix's "N Seasons", and retries without a year when that fails.
+
+**Scout does the same**, with the same source and the same two tricks.
+
+**Better:**
+- IMDb's vote count beside the score, so a 9.1 from forty people reads as what it is.
+- On the player, when paused, the episode's own IMDb score next to the show's.
+- Each score is tinted good, mixed or poor on that site's own scale, and all three link out.
+- Opt in: the same strip on any page that describes one film or show in schema.org data (Letterboxd, JustWatch, Apple TV, Prime Video and Netflix's public title pages).
+- Each title is looked up once a week at most.
+- Without an OMDb key, Scout still shows the IMDb link and the Rotten Tomatoes and Metacritic scores recorded on Wikidata, with the year they were recorded.
+
+**Setup:** for live IMDb scores, get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) (1,000 lookups a day) and paste it in Settings → Ratings.
+
+**Limits:** Netflix's markup isn't public and changes. Scout reads the title from several places (the title logo's alt text, the About heading, the player's title), but this could not be tested against live Netflix from the build sandbox; the e2e fixture copies the structure other current extensions target. Wikidata's scores lag the live sites.
+
+### Page capture (replaces [FireShot](https://chromewebstore.google.com/detail/mcbpblocgmgfnpjjppndjkmgjaogfceg))
+
+**The original** (v2.1, about 4.9 stars from 53,000 ratings) captures the full page, the visible part or a selection, and saves PDF (with working links), PNG or JPEG. It captures all tabs, or a list of addresses, in one go, and can copy, print or attach the capture to Gmail. **FireShot Pro** adds searchable text in PDFs, one long page or split pages, all tabs in one PDF, element capture, an editor (crop, text, arrows, blur) and page info (address, title, time).
+
+**Scout does all of the free version and most of Pro:**
+- **Full page PDF** (Alt+Shift+S, or right-click → Capture with Scout): a real PDF from Chrome's own printer, so the text is searchable and selectable, links work, and it's tagged for screen readers. Saved straight to `Downloads/Scout captures/`.
+- **One long page** by default, as long as Acrobat allows (200 inches), or **Letter** or **A4** pages scaled to keep the on-screen layout.
+- Printing normally reflows a page. Scout pins anything sized to the window (a full-screen hero would otherwise fill a 200-inch page) and turns fixed headers into ones that appear once, then puts the page back exactly as it was.
+- **Load the whole page first** scrolls through once so lazy images appear, then returns you to where you were.
+- **Add page info**: title, date, address and page numbers in the margins.
+- **Full page image**: PNG or JPEG in tiles a GPU can hold, stitched together; a page taller than a browser can make into one image (32,767 pixels) is saved in parts.
+- **Area or element** (Alt+Shift+C): drag a rectangle, or click an element to capture all of it, even the parts below the window.
+- **All tabs to PDF**, or **Links to PDF** for a pasted list of up to 50 addresses, joined into one PDF (each also available on its own).
+- Images open in the editor (below) for cropping, annotation, redaction, copying, printing and saving as PNG, JPG or PDF.
+
+**Not included:** uploads to ImageShack, Flickr or FTP, sending to OneNote, and the Gmail attachment. Save, then attach.
+
+**Limits:** full-page captures go through Chrome's debugging protocol, so Chrome shows a "Scout started debugging this browser" bar while it works. Pages that scroll inside an inner box, not the window, capture only what's visible of that box. Chrome doesn't let extensions capture its own pages or the Web Store.
+
+### Screenshots and recording (replaces [Chrome Capture](https://chromewebstore.google.com/detail/ggaabchcecdbomdcnbahdfddfikjmphe))
+
+**The original** (v3.3.9, about 300,000 users) takes screenshots of an area, the visible part or the whole page; records the tab, a window or the desktop as GIF, WebM or MP4; edits with text, arrows, drawing, resizing and rotation; and shares by download, clipboard or Google Drive. **Premium** adds unlimited recording length, 24 fps GIFs, boomerang loops, playback speed and frame editing. It collects "user activity" by its own privacy disclosure.
+
+**Scout does the same, with no limits and nothing collected:**
+- **Visible part**, **Area or element** and **Full page image** open in the capture editor: arrow, box, highlight, pen and text in six colors and three weights; crop; undo and redo; **Copy**, **PNG**, **JPG**, **PDF**, **Print**. Keys: A, B, H, P, T, C; Ctrl+Z and Ctrl+Shift+Z; Ctrl+C copies the picture.
+- **Blur** pixelates in blocks too coarse to read text back; **Redact** is a solid black box that can't be undone in the saved file. Chrome Capture has neither.
+- **Stamp address and time** adds the page's address and the capture time under the picture.
+- **Record tab** (Alt+Shift+R, again to stop) records the tab with its sound, which keeps playing for you. **Record screen** records a screen, a window or a tab through Chrome's picker, with optional microphone narration mixed in. No time limit.
+- Recordings open with **Save as recorded** (MP4 when Chrome can, otherwise WebM), **Save trimmed**, and **Make GIF**: 5 to 24 frames a second, 320 pixels to full width, half to double speed, and boomerang.
+
+**Not included:** Google Drive upload and share links, drawing while recording, and frame-by-frame editing.
+
+**Limits:** Chrome lets an extension record a tab only after you've invoked it on that tab: the keyboard shortcut and the right-click menu always work; if the panel's button is refused, Scout opens the screen recorder to pick the tab there. **Save trimmed** replays the stretch in real time to re-record it. Captures wait in the extension's own storage for a day, then are cleared.
+
+### Shortcuts
+
+| Keys | Does |
+|---|---|
+| Alt+Shift+S | Full page as PDF |
+| Alt+Shift+C | Screenshot an area or an element |
+| Alt+Shift+R | Start or stop recording the tab |
+| (unset) | Screenshot the visible part |
+
+Chrome allows four suggested shortcuts per extension and skips any already taken by another extension (say, Chrome Capture while it's still installed). Set or change them at `chrome://extensions/shortcuts`.
 
 ## Layout
 
@@ -79,7 +177,9 @@ scripts/build.mjs         rebuilds dist/ from node_modules (offline)
 scripts/rule-canary.mjs   nightly check that page rules still match live sites
 src/shared/             pure logic: ladder, tripwire, trust, tracker naming, checkout, payee, siblings, wallet (unit-tested)
 src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals); money.js (checkout integrity, who gets paid, sibling shops, wallet requests and phishing lists)
-src/content/            main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
+src/content/            recipes.js, wiki.js, ratings.js, snip.js (the area picker, injected on demand); main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
+src/background/kit.js   everyday tools: ratings and Wikipedia lookups, page capture (debugger protocol), tab recording
+src/capture/            the capture page: screenshot editor, video trim and GIF, screen recorder, joining tab PDFs (bundled to dist/capture.js with gifenc and pdf-lib)
 src/report/             the weekly page
 src/stop/               the stop page for IP-logging links
 src/offscreen/          model calls: Anthropic SDK and Chrome's Prompt API
@@ -172,8 +272,9 @@ Scout runs on its own. What you decide is how much it says.
 7. ~~Guards (clipboard, wallet, downloads, session recorders, links, notifications), page marks, x-ray, modes, activity and weekly page, evidence, citations, outlet card, opt-in fingerprint defense, forget-on-close, honest titles, feed limits~~
 8. ~~v0.5: a second witness for the ledger, stand-ins, IP-logging links, research mode, WACZ and RFC 3161 evidence, watched stories, rule-rot checks~~
 9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
-10. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-11. Trace a quote to its earliest source (a paid Claude search; opt-in)
+10. ~~v0.7: everyday tools (recipe filter, Wikipedia first, ratings, page capture, screenshots and recording)~~
+11. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+12. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -182,7 +283,9 @@ Scout runs on its own. What you decide is how much it says.
 - EasyList rules: GPLv3 / CC BY-SA 3.0, via uBlock Origin Lite
 - Stand-in scripts in `web_accessible_resources/`: GPLv3 (uBlock Origin, Raymond Hill)
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
-- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0
+- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
+- Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
+- Ratings: OMDb API (your key) and Wikidata (CC0), queried live, not bundled
 - Honest titles: DeArrow API (sponsor.ajay.app), queried live, not bundled
 - Test images in `tests/fixtures/`: Source Kit samples, Apache-2.0
 - C2PA trust list: c2pa-org/conformance-public

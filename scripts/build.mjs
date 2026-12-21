@@ -17,6 +17,13 @@ await Promise.all([
   build({ ...shared, entryPoints: ['src/content/main-world.js'], outfile: 'dist/main-world.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/feeds.js'], outfile: 'dist/feeds.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/farble.js'], outfile: 'dist/farble.js', format: 'iife' }),
+  // Everyday tools: recipe filter, Wikipedia first, ratings, the area picker.
+  build({ ...shared, entryPoints: ['src/content/recipes.js'], outfile: 'dist/recipes.js', format: 'iife' }),
+  build({ ...shared, entryPoints: ['src/content/wiki.js'], outfile: 'dist/wiki.js', format: 'iife' }),
+  build({ ...shared, entryPoints: ['src/content/ratings.js'], outfile: 'dist/ratings.js', format: 'iife' }),
+  build({ ...shared, entryPoints: ['src/content/snip.js'], outfile: 'dist/snip.js', format: 'iife' }),
+  // The capture page, with gifenc and pdf-lib, which load nowhere else.
+  build({ ...shared, entryPoints: ['src/capture/capture.js'], outfile: 'dist/capture.js', format: 'esm' }),
   // Service-worker side of autoconsent: the main-world snippets and rule filter.
   build({ ...shared, entryPoints: ['src/background/consent-lib.js'], outfile: 'dist/consent-lib.js', format: 'esm' }),
   // C2PA reading, loaded only by the offscreen document.

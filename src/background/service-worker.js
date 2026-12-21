@@ -23,6 +23,7 @@ import { installWatch } from './watch.js';
 import { installRot, ruleRot } from './rot.js';
 import { count, logActivity } from './activity.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
+import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -111,7 +112,8 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (!tab?.id) return;
+  // Capture menu items are handled in kit.js and leave the panel closed.
+  if (!tab?.id || /^scout-(capture|record)/.test(String(info.menuItemId))) return;
   // Opening the panel needs the click's user gesture, so it comes first.
   chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
   if (info.menuItemId === 'scout-image' && info.srcUrl) handlers.checkImage({ tabId: tab.id, url: info.srcUrl }).catch(() => {});
@@ -212,7 +214,7 @@ function maybeEscalate(tabId, state) {
 }
 
 // Shields: on/off switches and sites where blocking is paused.
-const SHIELD_DEFAULTS = { slop: true, paused: [], calm: {}, aiLabels: true, mode: 'balanced', guards: {}, farble: [], research: false };
+const SHIELD_DEFAULTS = { slop: true, paused: [], calm: {}, aiLabels: true, mode: 'balanced', guards: {}, farble: [], research: false, everyday: EVERYDAY_DEFAULTS };
 const PAUSE_RULE_BASE = 10_000;
 
 function pauseRules(domain, id) {
@@ -224,7 +226,7 @@ function pauseRules(domain, id) {
 
 async function getShields() {
   const { shields } = await chrome.storage.local.get('shields');
-  return { ...SHIELD_DEFAULTS, ...shields };
+  return { ...SHIELD_DEFAULTS, ...shields, everyday: cleanEveryday(shields?.everyday) };
 }
 
 // A paused site gets two high-priority rules: allowAllRequests for its
@@ -507,6 +509,7 @@ const handlers = {
       peek: (await chrome.storage.local.get('peek')).peek ?? null,
       xray: ((await chrome.storage.session.get('xrayTabs')).xrayTabs ?? []).includes(tabId),
       version: chrome.runtime.getManifest().version,
+      recording: (await chrome.storage.session.get('recording')).recording ?? null,
       watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) : false,
     };
   },
@@ -667,6 +670,7 @@ const handlers = {
         .map(([k, v]) => [k, k === 'feedLimit' ? Math.max(0, Math.min(600, Number(v) || 0)) : k === 'toasts' ? (['off', 'first', 'always'].includes(v) ? v : 'first') : Boolean(v)]),
     );
     next.farble = [...new Set((next.farble ?? []).map(String).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d)))].slice(0, 200);
+    next.everyday = cleanEveryday(next.everyday);
     await chrome.storage.local.set({ shields: next });
     await syncPauseRules(next.paused);
     return next;
@@ -792,6 +796,7 @@ const guardHooks = installGuards({ handlers, mergeFlags, reassess, atUrl, getShi
 installWatch({ handlers });
 installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
+installKit({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });

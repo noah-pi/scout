@@ -422,3 +422,15 @@ small.secondary.warn { color: var(--warn); }
 #watched-list a:hover { text-decoration: underline; }
 #watched-list details { margin-top: 6px; font-size: 12px; }
 #watched-list details p { margin: 4px 0; }
+
+/* Everyday: short text fields in a row, and the capture list. */
+.row input:not([type]), .row input[type='text'] {
+  min-width: 0; width: 46%; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); font: 12px var(--mono);
+}
+.row input.short { width: 64px; }
+.row .grow small { display: block; }
+form.form textarea {
+  border: 0; padding: 11px 14px; background: transparent; outline: none; resize: vertical;
+  font: 12px/1.5 var(--mono); color: var(--text);
+}

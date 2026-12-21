@@ -6,6 +6,7 @@ import { Anthropic } from '../../dist/anthropic.js';
 import { Context, Reader, createC2pa, jsQR } from '../../dist/c2pa.js';
 import { sniffMetadata } from '../shared/provenance.js';
 import { snapshotFromDocument } from '../shared/edits.js';
+import { putClip } from '../shared/clipstore.js';
 
 function describe(error) {
   if (error instanceof Anthropic.AuthenticationError) return { kind: 'auth', message: 'The API key was rejected.' };
@@ -135,7 +136,65 @@ async function storySnapshot({ url }) {
   return { ...snapshotFromDocument(doc, url), finalUrl: res.url, at: Date.now() };
 }
 
-const ops = { claude, nanoAvailability, nanoPrompt, readImage, fetchText, storySnapshot };
+// Tab recording. The worker gets a stream ID for the tab (tabCapture) and
+// this document records it, because a service worker can't hold a media
+// stream. The tab's sound keeps playing while it's captured.
+let recording = null;
+
+function pickMime(preferMp4) {
+  const options = preferMp4
+    ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  return options.find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
+}
+
+async function recStart({ streamId, mp4, audio = true, meta = {} }) {
+  if (recording) throw new Error('Already recording.');
+  const source = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: audio ? { mandatory: source } : false,
+    video: { mandatory: { ...source, maxWidth: 3840, maxHeight: 2160, maxFrameRate: 30 } },
+  });
+  let ctx = null;
+  if (stream.getAudioTracks().length) {
+    ctx = new AudioContext();
+    ctx.createMediaStreamSource(stream).connect(ctx.destination);
+  }
+  const mimeType = pickMime(mp4);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise((resolve) => {
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      ctx?.close();
+      const blob = new Blob(chunks, { type: recorder.mimeType || mimeType });
+      const id = await putClip({ blob, kind: 'video', mime: blob.type, duration: (Date.now() - started) / 1000, ...meta });
+      recording = null;
+      chrome.runtime.sendMessage({ type: 'recordingSaved', id, tabId: meta.tabId }).catch(() => {});
+      resolve(id);
+    };
+  });
+  // The tab closed or navigated somewhere capture can't follow.
+  stream.getVideoTracks()[0].addEventListener('ended', () => recorder.state !== 'inactive' && recorder.stop());
+  const started = Date.now();
+  recorder.start(1000);
+  recording = { recorder, done, started };
+  return { mime: recorder.mimeType || mimeType, started };
+}
+
+async function recStop() {
+  if (!recording) return null;
+  const { recorder, done } = recording;
+  if (recorder.state !== 'inactive') recorder.stop();
+  return done;
+}
+
+async function recStatus() {
+  return recording ? { started: recording.started } : null;
+}
+
+const ops = { claude, nanoAvailability, nanoPrompt, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;

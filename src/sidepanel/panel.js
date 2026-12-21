@@ -84,6 +84,7 @@ async function render() {
   const { tab, blocked, receipts, chrome: protection, settings, spend, nano, shields, site, trusted, extensions, pageRules } = state;
   renderBanners(state, site);
   renderTools(state, tab);
+  renderEveryday(state, tab);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
@@ -311,6 +312,7 @@ function fillSettings(settings) {
   form.dailyCap.value = settings.dailyCap;
   form.spoilerCap.value = settings.spoilerCap;
   form.apiKey.placeholder = settings.hasKey ? 'API key saved · paste a new one to replace it' : 'Anthropic API key';
+  form.omdbKey.placeholder = settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
 }
 
 // Settings save as they change, the way system settings do. The key saves
@@ -326,8 +328,10 @@ async function saveSettings(form) {
     spoilerCap: form.spoilerCap.value,
   };
   if (form.apiKey.value.trim()) changes.apiKey = form.apiKey.value.trim();
+  if (form.omdbKey.value.trim()) changes.omdbKey = form.omdbKey.value.trim();
   await ask({ type: 'saveSettings', changes });
   form.apiKey.value = '';
+  form.omdbKey.value = '';
   settingsFilled = false;
   $('saved').textContent = changes.apiKey ? 'Key saved.' : 'Saved.';
   clearTimeout(savedTimer);
@@ -787,3 +791,102 @@ async function renderActivity() {
 }
 $('open-report').onclick = () => ask({ type: 'openReport' });
 $('clear-activity').onclick = () => ask({ type: 'clearActivity' }).then(renderActivity);
+
+// --- Everyday tools: recipes, Wikipedia first, ratings, capture ---------------
+
+let lastEveryday = null;
+const saveEveryday = (changes) => ask({ type: 'saveShields', changes: { everyday: { ...lastEveryday, ...changes } } }).then(render);
+
+function renderEveryday(state, tab) {
+  const e = state.shields.everyday;
+  lastEveryday = e;
+  const web = /^(https?|file):/.test(tab.url ?? '');
+  $('capture-section').hidden = !web;
+  $('recipe-section').hidden = !tab.recipe;
+  if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
+  $('wiki-row').hidden = !tab.wikiLifted;
+  const recording = state.recording;
+  $('rec-tab').textContent = recording ? 'Stop recording' : 'Record tab';
+  $('rec-tab').classList.toggle('danger', Boolean(recording));
+
+  for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
+  for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).checked = e.capture[key];
+  $('ev-pdf').value = e.capture.pdf;
+  $('ev-image').value = e.capture.image;
+  $('ev-recipeView').value = e.recipeView;
+  if (document.activeElement !== $('ev-wikiLang')) $('ev-wikiLang').value = e.wikiLang;
+  if (document.activeElement !== $('ev-liftSites')) $('ev-liftSites').value = e.liftSites.join(', ');
+  $('recipe-off').hidden = !e.recipeOff.length;
+  $('recipe-off').replaceChildren(
+    ...e.recipeOff.map((host) => li('row', el('span', 'grow', `Recipe filter off on ${host}`), linkButton('Turn back on', () => saveEveryday({ recipeOff: e.recipeOff.filter((h) => h !== host) })))),
+  );
+  $('ratings-source').textContent = state.settings.hasOmdbKey
+    ? 'Live scores from OMDb with your key. Each title is looked up once a week at most.'
+    : 'Scores as recorded on Wikidata (no IMDb score without an OMDb key; add one in Settings). Each title is looked up once a week at most.';
+}
+
+for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
+for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, [key]: e.target.checked } });
+$('ev-pdf').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, pdf: e.target.value } });
+$('ev-image').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, image: e.target.value } });
+$('ev-recipeView').onchange = (e) => saveEveryday({ recipeView: e.target.value });
+$('ev-wikiLang').onchange = (e) => saveEveryday({ wikiLang: e.target.value.trim() });
+$('ev-liftSites').onchange = (e) => saveEveryday({ liftSites: e.target.value.split(/[\s,]+/).filter(Boolean) });
+
+$('show-recipe').onclick = async () => ask({ type: 'showRecipe', tabId: await activeTabId() }).catch(() => {});
+
+const captureStatus = (text) => ($('capture-status').textContent = text);
+const capture = (mode, before, after) => async (e) =>
+  busy(e.currentTarget, async () => {
+    if (before) captureStatus(before);
+    const result = await ask({ type: 'capture', tabId: await activeTabId(), mode });
+    captureStatus(result?.cancelled ? '' : after?.(result) ?? '');
+  }, 'capture-status');
+$('cap-pdf').onclick = capture('pdf', 'Loading the whole page, then saving it as a PDF…', (r) => `Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}.`);
+$('cap-full').onclick = capture('full', 'Loading the whole page, then capturing it…', () => 'Opened in a new tab to edit and save.');
+$('cap-visible').onclick = capture('visible', '', () => 'Opened in a new tab to edit and save.');
+$('cap-area').onclick = capture('area', 'Drag on the page to pick an area, or click an element. Esc cancels.', () => 'Opened in a new tab to edit and save.');
+$('rec-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
+$('rec-tab').onclick = async (e) =>
+  busy(e.currentTarget, async () => {
+    const tabId = await activeTabId();
+    const { recording } = await ask({ type: 'panelState', tabId });
+    if (recording) {
+      await ask({ type: 'stopRecording' });
+      return captureStatus('Stopped. The recording opens in a new tab.');
+    }
+    // The stream ID is asked for here, from your click, which Chrome
+    // accepts; the worker tries on its own if this is refused.
+    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
+    try {
+      await ask({ type: 'recordTab', tabId, ...(streamId ? { streamId } : {}) });
+      captureStatus('Recording this tab, with its sound. Press Stop recording or Alt+Shift+R to finish.');
+    } catch (error) {
+      captureStatus(`Chrome wouldn't let Scout record this tab directly (${error.message}). Opening the screen recorder instead: pick the tab there.`);
+      chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
+    }
+  }, 'capture-status');
+$('cap-tabs').onclick = async (e) =>
+  busy(e.currentTarget, async () => {
+    captureStatus('Saving each tab in this window as a PDF…');
+    const { windowId } = await chrome.tabs.get(await activeTabId());
+    const r = await ask({ type: 'captureTabs', windowId });
+    captureStatus(`Captured ${plural(r.captured, 'tab')}${r.failed.length ? `; couldn't capture ${r.failed.length}` : ''}. The joined PDF opens in a new tab.`);
+  }, 'capture-status');
+$('cap-list-open').onclick = (e) => {
+  const open = $('cap-list-form').hidden;
+  $('cap-list-form').hidden = !open;
+  e.currentTarget.setAttribute('aria-expanded', String(open));
+};
+$('cap-list-form').onsubmit = async (event) => {
+  event.preventDefault();
+  const urls = event.currentTarget.urls.value.split(/\s+/).filter((u) => /^https?:\/\//.test(u));
+  if (!urls.length) return captureStatus('Paste addresses that start with http:// or https://.');
+  const button = event.currentTarget.querySelector('button');
+  busy(button, async () => {
+    captureStatus(`Opening and capturing ${plural(urls.length, 'page')}, one at a time…`);
+    const { windowId } = await chrome.tabs.get(await activeTabId());
+    const r = await ask({ type: 'captureTabs', windowId, urls });
+    captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn't capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
+  }, 'capture-status');
+};

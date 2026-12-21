@@ -82,6 +82,7 @@
         <li class="label-row" id="fingerprinting" hidden><span class="n">Fingerprinting</span><span class="v dim"></span></li>
         <li class="label-row" id="consent" hidden><span class="n">Cookie banner</span><span class="v"></span></li>
         <li class="label-row" id="slop" hidden><span class="n">AI-heavy results</span><span class="v"></span></li>
+        <li class="label-row" id="wiki-row" hidden><span class="n">Wikipedia</span><span class="v">Moved to the top</span></li>
         <li class="label-row" id="calm-status" hidden><span class="n">Calm</span><span class="v"></span></li>
         <li class="label-row" id="affiliates" hidden><span class="n">Affiliate links</span><span class="v"></span></li>
         <li class="label-row" id="unwrapped" hidden><span class="n">Links unwrapped</span><span class="v"></span></li>
@@ -104,6 +105,32 @@
       </div>
       <div class="card" id="earliest" hidden></div>
       <p class="footnote" id="tool-status" role="status"></p>
+    </section>
+
+    <section id="recipe-section" hidden>
+      <h3 class="group-title">Recipe</h3>
+      <ul class="group">
+        <li class="row buttons"><span class="grow" id="recipe-name"></span><button type="button" class="btn secondary small" id="show-recipe">Show recipe</button></li>
+      </ul>
+    </section>
+
+    <section id="capture-section" aria-labelledby="capture-head">
+      <h3 class="group-title" id="capture-head">Capture</h3>
+      <div class="tools">
+        <button type="button" class="btn secondary small" id="cap-pdf" title="Alt+Shift+S">Full page PDF</button>
+        <button type="button" class="btn secondary small" id="cap-full">Full page image</button>
+        <button type="button" class="btn secondary small" id="cap-visible">Visible part</button>
+        <button type="button" class="btn secondary small" id="cap-area" title="Alt+Shift+C">Area or element</button>
+        <button type="button" class="btn secondary small" id="rec-tab" title="Alt+Shift+R">Record tab</button>
+        <button type="button" class="btn secondary small" id="rec-screen">Record screen</button>
+        <button type="button" class="btn secondary small" id="cap-tabs">All tabs to PDF</button>
+        <button type="button" class="btn secondary small" id="cap-list-open" aria-expanded="false" aria-controls="cap-list-form">Links to PDF</button>
+      </div>
+      <form id="cap-list-form" class="group form" hidden>
+        <textarea name="urls" rows="4" placeholder="One address per line (up to 50)" aria-label="Addresses to capture"></textarea>
+        <button type="submit" class="btn secondary small">Capture each as PDF</button>
+      </form>
+      <p class="footnote" id="capture-status" role="status"></p>
     </section>
 
     <div class="footer-actions">
@@ -189,6 +216,34 @@
     </section>
 
     <section>
+      <h3 class="group-title">Everyday</h3>
+      <ul class="group">
+        <li><label class="row switch"><span>Wikipedia first<small>Lifts the Wikipedia result to the top on Google, Bing, DuckDuckGo, Brave Search and Startpage.</small></span><input type="checkbox" role="switch" id="ev-wikiFirst"></label></li>
+        <li class="row"><span class="grow">Prefer Wikipedia in<small>A language code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
+        <li class="row"><span class="grow">Then lift<small>Other sites to move up after Wikipedia, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
+        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia, with a receipt.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+      </ul>
+      <ul class="group">
+        <li><label class="row switch"><span>Recipe filter<small>On a food blog, the recipe card comes first. Close it to read the page.</small></span><input type="checkbox" role="switch" id="ev-recipes"></label></li>
+        <li class="row"><span class="grow">Show recipes as</span><select id="ev-recipeView" aria-label="Recipe view"><option value="card">The site's own card</option><option value="clean">Scout's clean card</option></select></li>
+      </ul>
+      <ul class="group" id="recipe-off"></ul>
+      <ul class="group">
+        <li><label class="row switch"><span>Ratings on Netflix<small>IMDb, Rotten Tomatoes and Metacritic on the title card and the player.</small></span><input type="checkbox" role="switch" id="ev-ratings"></label></li>
+        <li><label class="row switch"><span>Ratings on other film pages<small>Any page that describes one film or show: Letterboxd, JustWatch, Prime Video, Apple TV and others.</small></span><input type="checkbox" role="switch" id="ev-ratingsEverywhere"></label></li>
+      </ul>
+      <p class="footnote" id="ratings-source"></p>
+      <ul class="group">
+        <li class="row"><span class="grow">Full-page PDF</span><select id="ev-pdf" aria-label="PDF layout"><option value="single">One long page</option><option value="letter">Letter pages</option><option value="a4">A4 pages</option></select></li>
+        <li><label class="row switch"><span>Add page info to PDFs<small>Title, date, address and page numbers in the margins.</small></span><input type="checkbox" role="switch" id="ev-pageInfo"></label></li>
+        <li><label class="row switch"><span>Load the whole page first<small>Scrolls through once so lazy images appear in the capture.</small></span><input type="checkbox" role="switch" id="ev-lazyLoad"></label></li>
+        <li class="row"><span class="grow">Full-page images as</span><select id="ev-image" aria-label="Image format"><option value="png">PNG</option><option value="jpeg">JPEG (smaller)</option></select></li>
+        <li><label class="row switch"><span>Record as MP4 when Chrome can<small>Otherwise WebM. Either can be made into a GIF.</small></span><input type="checkbox" role="switch" id="ev-mp4"></label></li>
+      </ul>
+      <p class="footnote">Full-page captures use Chrome's debugging protocol, so Chrome shows a “Scout started debugging this browser” bar for a moment. Shortcuts: Alt+Shift+S full-page PDF, Alt+Shift+C area, Alt+Shift+R record; change them at chrome://extensions/shortcuts.</p>
+    </section>
+
+    <section>
       <h3 class="group-title">Spoilers</h3>
       <ul class="group">
         <li><label class="row switch"><span>Spoiler shield<small id="spoiler-status" class="secondary"></small></span><input type="checkbox" role="switch" id="spoiler-enabled"></label></li>
@@ -258,6 +313,14 @@
           <li class="row"><span class="grow">Critical reasoning</span><select name="deepModel" aria-label="Critical-reasoning model"></select></li>
         </ul>
         <p class="footnote">Routine: page checks, spoilers, fine print. Critical: Investigate and thread analysis.</p>
+      </section>
+
+      <section>
+        <h3 class="group-title">Ratings</h3>
+        <ul class="group">
+          <li class="row field"><input type="password" name="omdbKey" autocomplete="off" spellcheck="false" aria-label="OMDb API key"></li>
+        </ul>
+        <p class="footnote">A free key from <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> (1,000 lookups a day) gives live IMDb scores and vote counts. Without one, Scout uses the scores recorded on Wikidata.</p>
       </section>
 
       <section>
