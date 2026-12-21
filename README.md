@@ -116,7 +116,14 @@ Five extensions Scout replaces. For each: what the original does, according to i
 - Opt in: the same strip on any page that describes one film or show in schema.org data (Letterboxd, JustWatch and others).
 - Each title is looked up once a week at most.
 
-**Setup:** for live Rotten Tomatoes and Metacritic scores, get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) (1,000 lookups a day) and paste it in Settings → Ratings. Without one, Scout uses the scores recorded on Wikidata, with the year they were recorded; they lag the live sites. IndieWire needs no key.
+**Setup:** for live Rotten Tomatoes and Metacritic scores, get a free key at [omdbapi.com](https://www.omdbapi.com/apikey.aspx) (1,000 lookups a day). Either paste it in Settings → Ratings, or keep it in a file:
+
+```
+cp local-config.example.json local-config.json   # in Scout's folder
+# put your key in local-config.json, then reload Scout at chrome://extensions
+```
+
+`local-config.json` is gitignored, so it stays on your machine and survives `git pull`. A key typed into Settings wins over the file's; **Clear saved key** there goes back to the file. The file is read once each time Scout's worker starts. Without any key, Scout uses the scores recorded on Wikidata, with the year they were recorded; they lag the live sites. IndieWire needs no key.
 
 **How a title is found:** from what the page says of itself (its schema.org data, then its Open Graph title, then the tab title, then its main heading), with each service's own words ("Watch…", "| Hulu", "Streaming Online") stripped off. It goes by address and wording, never by the services' class names, which change without notice.
 
@@ -287,6 +294,7 @@ web_accessible_resources/  stand-in scripts from uBlock Origin (GPLv3)
 data/entities.json      tracker domain → owning company (generated)
 dist/                   bundled dependencies: autoconsent, tldts (generated, committed)
 scripts/update-lists.mjs  refreshes rules/ and data/ from upstream (needs network)
+local-config.json       your own keys (OMDb), gitignored; see local-config.example.json
 scripts/build.mjs         rebuilds dist/ from node_modules (offline)
 scripts/rule-canary.mjs   nightly check that page rules still match live sites
 src/shared/             pure logic: ladder, tripwire, trust, tracker naming, checkout, payee, siblings, wallet (unit-tested)
