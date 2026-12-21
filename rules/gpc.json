@@ -1,7 +1,7 @@
 [
   {
     "id": 1,
-    "priority": 1,
+    "priority": 4,
     "action": {
       "type": "modifyHeaders",
       "requestHeaders": [{ "header": "Sec-GPC", "operation": "set", "value": "1" }]

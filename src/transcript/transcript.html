@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transcript · Scout</title>
+  <link rel="stylesheet" href="../sidepanel/panel.css">
+  <link rel="stylesheet" href="transcript.css">
+</head>
+<body>
+  <header class="t-head">
+    <button type="button" class="btn link" id="back">← Scout</button>
+    <span class="grow"></span>
+    <button type="button" class="btn link" id="pop" title="Open in a tab, for reading at length">Open in a tab</button>
+  </header>
+
+  <main class="t-main">
+    <section class="t-video">
+      <h2 id="title">Reading the transcript…</h2>
+      <p class="t-meta" id="meta"></p>
+      <p class="t-warn" id="auto" hidden>Auto-generated captions. Check a quote against the audio before you use it.</p>
+      <div class="t-row">
+        <select id="lang" aria-label="Language" hidden></select>
+        <label class="t-follow"><input type="checkbox" id="follow" checked> Follow the video</label>
+      </div>
+    </section>
+
+    <section class="t-tools">
+      <input type="search" id="search" placeholder="Search the transcript" aria-label="Search the transcript" autocomplete="off">
+      <span class="t-count" id="count" aria-live="polite"></span>
+      <div class="tools">
+        <button type="button" class="btn secondary small" id="copy">Copy text</button>
+        <button type="button" class="btn secondary small" id="moments">Key moments</button>
+        <select id="export" class="btn secondary small" aria-label="Download as">
+          <option value="">Download…</option>
+          <option value="txt">Text (.txt)</option>
+          <option value="md">Markdown with links (.md)</option>
+          <option value="srt">Subtitles (.srt)</option>
+          <option value="vtt">WebVTT (.vtt)</option>
+        </select>
+        <label class="t-follow"><input type="checkbox" id="times" checked> Times in copies</label>
+      </div>
+    </section>
+
+    <div class="card" id="summary" hidden></div>
+    <p class="footnote" id="status" role="status"></p>
+    <article id="text" class="t-text" tabindex="0"></article>
+  </main>
+
+  <div class="t-quote" id="quote" hidden>
+    <button type="button" class="btn small" id="quote-copy">Copy quote</button>
+    <button type="button" class="btn secondary small" id="quote-link">Link to this moment</button>
+  </div>
+
+  <script type="module" src="transcript.js"></script>
+</body>
+</html>

@@ -11,6 +11,8 @@ export const MODES = {
     emailMarks: false,
     darkPatternMarks: false,
     badgeCount: false,
+    unreadDot: false,
+    desktopAlerts: true,
   },
   balanced: {
     label: 'Balanced',
@@ -21,6 +23,8 @@ export const MODES = {
     emailMarks: true,
     darkPatternMarks: true,
     badgeCount: false,
+    unreadDot: true,
+    desktopAlerts: true,
   },
   watchful: {
     label: 'Watchful',
@@ -31,6 +35,8 @@ export const MODES = {
     emailMarks: true,
     darkPatternMarks: true,
     badgeCount: true,
+    unreadDot: true,
+    desktopAlerts: true,
   },
 };
 
@@ -44,6 +50,11 @@ export const PROTECTIVE = {
   replayBlock: true,
   ipLoggers: true,
   walletPause: true,
+  // Research tools.
+  cleanLinks: true,
+  deAmp: true,
+  bannerHeuristic: true,
+  waybackRescue: true,
 };
 
 // Research mode: for reading up on people who may check who visits. It turns
@@ -58,6 +69,7 @@ export const OPT_IN = {
   honestTitles: false,
   feedLimit: 0, // minutes a day per feed site; 0 is off
   outletAuto: false,
+  stripAffiliate: false,
 };
 
 export const GUARD_KEYS = [...Object.keys(PROTECTIVE), ...Object.keys(MODES.balanced).filter((k) => !['label', 'about'].includes(k)), ...Object.keys(OPT_IN)];

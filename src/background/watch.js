@@ -5,6 +5,7 @@
 import { compareSnapshots, describeChanges } from '../shared/edits.js';
 import { addReceipt, updateTab } from './store.js';
 import { logActivity } from './activity.js';
+import { notify } from './alerts.js';
 import { offscreen } from './escalate.js';
 
 const DAY = 86_400_000;
@@ -120,12 +121,11 @@ async function runCheck(force) {
         entry.changes = [...(entry.changes ?? []), { at: entry.checkedAt, changes: cmp.changes, stealth: cmp.stealth, sentence }].slice(-30);
         if (snap.headline) entry.title = snap.headline;
         logActivity({ kind: 'edit', host: entry.host, tone: cmp.stealth ? 'bad' : 'info', text: `A story you watch changed: “${entry.title.slice(0, 70)}”. ${sentence}` });
-        chrome.notifications.create(`scout-edit-${entry.checkedAt}`, {
-          type: 'basic',
-          iconUrl: 'icons/icon-128.png',
+        notify({
+          kind: 'edit',
           title: cmp.stealth ? 'A story you cited changed without saying so' : 'A story you cited changed',
           message: `${entry.title.slice(0, 90)}\n${sentence}`,
-          contextMessage: entry.host,
+          context: entry.host,
         });
       }
       entry.last = snap;

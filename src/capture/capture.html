@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scout capture</title>
+  <link rel="stylesheet" href="capture.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M7.4 14.4C4.6 14.8 3.2 18 3.6 23.4 5.4 22.2 6.8 19.6 8.4 17.4Z"/><path d="M6.2 17.2a8.2 4.3 0 1 0 16.4 0a8.2 4.3 0 1 0-16.4 0Z"/><path d="M18 15.6 22 8.4C22.7 7.2 24.6 6.8 25.8 7.8L26.6 8.6 24 17.6Z"/><path d="M23.57 8.22A3.7 2 40 1 0 29.23 12.98A3.7 2 40 1 0 23.57 8.22Z"/><path d="M23.6 8 24.4 5.2 25.8 7.4Z"/><path d="M7.6 18.6 10.2 19.4 9.9 24 10.6 29H8.4L7.7 24.2Z"/><path d="M10.6 19.8 13.2 20.2 12.8 24.4 13.6 29H11.4L10.6 24.6Z"/><path d="M19.2 19.8 21.8 19.4 21.7 24.4 22.2 29H20L19.4 24.6Z"/><path d="M21.4 19 23.8 18.2 25.6 22.2 23.8 25.6 22.2 24.8 23.3 22.6Z"/><path d="M14.6 14H18.2L17.8 19.8 19.2 21.8 19 22.8 15.8 22.6 16 19.8Z"/><path d="M13.8 8.4C14.6 7.6 16.8 7.6 17.6 8.6L18.4 14.4H13.4Z"/><path d="M16.6 9.2 21.4 12.2 20.8 13.4 16 11.2Z"/><path d="M14.05 6.1a1.65 1.65 0 1 0 3.3 0a1.65 1.65 0 1 0-3.3 0Z"/><path d="M12.6 4.5a3.1 .8 0 1 0 6.2 0a3.1 .8 0 1 0-6.2 0Z"/><path d="M14.1 4.5C14.1 2.8 14.8 2.1 15.7 2.1 16.6 2.1 17.3 2.8 17.3 4.5Z"/></svg>
+      Scout capture
+    </h1>
+    <span class="source mono" id="source"></span>
+    <span class="grow"></span>
+    <span class="status" id="status" role="status"></span>
+  </header>
+
+  <!-- Image: annotate, crop, redact, then save or copy. -->
+  <section id="image-view" hidden>
+    <div class="toolbar" role="toolbar" aria-label="Edit">
+      <div class="tools" id="tools">
+        <button type="button" data-tool="arrow" aria-pressed="true" title="Arrow (A)">Arrow</button>
+        <button type="button" data-tool="box" title="Box (B)">Box</button>
+        <button type="button" data-tool="highlight" title="Highlight (H)">Highlight</button>
+        <button type="button" data-tool="pen" title="Pen (P)">Pen</button>
+        <button type="button" data-tool="text" title="Text (T)">Text</button>
+        <button type="button" data-tool="blur" title="Blur: pixelates an area">Blur</button>
+        <button type="button" data-tool="redact" title="Redact: a solid black box, unrecoverable">Redact</button>
+        <button type="button" data-tool="crop" title="Crop (C)">Crop</button>
+      </div>
+      <div class="swatches" id="swatches" aria-label="Color">
+        <button type="button" data-color="#e5484d" aria-pressed="true" title="Red"></button>
+        <button type="button" data-color="#f5a524" title="Amber"></button>
+        <button type="button" data-color="#2e9e66" title="Green"></button>
+        <button type="button" data-color="#3d6bd8" title="Blue"></button>
+        <button type="button" data-color="#111111" title="Black"></button>
+        <button type="button" data-color="#ffffff" title="White"></button>
+      </div>
+      <select id="width" aria-label="Line width"><option value="2">Thin</option><option value="4" selected>Medium</option><option value="8">Thick</option></select>
+      <button type="button" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button type="button" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <span class="grow"></span>
+      <label class="check"><input type="checkbox" id="stamp"> Stamp address and time</label>
+      <button type="button" id="copy-image" class="primary">Copy</button>
+      <button type="button" id="save-png">PNG</button>
+      <button type="button" id="save-jpg">JPG</button>
+      <button type="button" id="save-pdf">PDF</button>
+      <button type="button" id="print">Print</button>
+    </div>
+    <p class="note" id="image-note" hidden></p>
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="crop" id="crop" hidden><div class="crop-actions"><button type="button" id="crop-apply" class="primary">Crop</button><button type="button" id="crop-cancel">Cancel</button></div></div>
+      <input type="text" id="text-input" class="text-input" hidden aria-label="Text">
+    </div>
+    <div class="parts" id="parts" hidden></div>
+  </section>
+
+  <!-- Video: trim, then save as recorded, as a smaller re-encode, or as GIF. -->
+  <section id="video-view" hidden>
+    <div class="video-wrap"><video id="video" controls playsinline></video></div>
+    <div class="panel-row">
+      <div class="group">
+        <h3>Trim</h3>
+        <label>From <input type="number" id="trim-start" min="0" step="0.1" value="0"> s</label>
+        <button type="button" id="mark-start">Set to now</button>
+        <label>To <input type="number" id="trim-end" min="0" step="0.1" value="0"> s</label>
+        <button type="button" id="mark-end">Set to now</button>
+      </div>
+      <div class="group">
+        <h3>Video</h3>
+        <button type="button" id="save-video" class="primary">Save as recorded</button>
+        <button type="button" id="save-trimmed">Save trimmed</button>
+      </div>
+      <div class="group">
+        <h3>GIF</h3>
+        <label>Frames <select id="gif-fps"><option>5</option><option selected>10</option><option>15</option><option>24</option></select> /s</label>
+        <label>Width <select id="gif-width"><option value="320">320</option><option value="480" selected>480</option><option value="640">640</option><option value="800">800</option><option value="0">Full</option></select></label>
+        <label>Speed <select id="gif-speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        <label class="check"><input type="checkbox" id="gif-boomerang"> Boomerang</label>
+        <button type="button" id="save-gif" class="primary">Make GIF</button>
+      </div>
+    </div>
+    <progress id="progress" max="1" value="0" hidden></progress>
+  </section>
+
+  <!-- Screen or window recording. -->
+  <section id="record-view" hidden>
+    <div class="record">
+      <h2>Record your screen, a window or a tab</h2>
+      <p>Chrome asks what to share. Scout records it here; nothing leaves this computer.</p>
+      <label class="check"><input type="checkbox" id="rec-mic"> Narrate with the microphone</label>
+      <label class="check"><input type="checkbox" id="rec-audio" checked> Include the shared tab's or system sound</label>
+      <div class="rec-actions">
+        <button type="button" id="rec-start" class="primary">Choose what to record</button>
+        <button type="button" id="rec-stop" hidden>Stop</button>
+        <span class="mono" id="rec-time"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Several tabs as PDFs, joined into one. -->
+  <section id="merge-view" hidden>
+    <div class="record">
+      <h2 id="merge-title">Joining PDFs…</h2>
+      <ul class="files" id="merge-list"></ul>
+      <div class="rec-actions"><button type="button" id="merge-save" class="primary" disabled>Save as one PDF</button></div>
+    </div>
+  </section>
+
+  <section id="empty-view" hidden>
+    <div class="record">
+      <h2>Nothing to show</h2>
+      <p>This capture was cleared. Captures are kept for a day.</p>
+    </div>
+  </section>
+
+  <script type="module" src="../../dist/capture.js"></script>
+</body>
+</html>

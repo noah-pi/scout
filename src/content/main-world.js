@@ -24,6 +24,7 @@
 import { addressKind, commandIn } from '../shared/guards.js';
 import { cardTyped, carriesCard, isTestnetRpc } from '../shared/checkout.js';
 import { decodeWalletRequest } from '../shared/wallet.js';
+import { shareCleanText } from '../shared/cleanurl.js';
 
 (() => {
   try {
@@ -72,12 +73,30 @@ import { decodeWalletRequest } from '../shared/wallet.js';
     return false;
   };
 
+  // Share buttons copy a link with their tracking on it (?si=, ?igsh=,
+  // ?utm_source=share). The copy is cleaned on its way to the clipboard,
+  // unless the clean-links guard is off (guard.js says which).
+  let cleanShare = true;
+  let shareReferral = false;
+  window.addEventListener('message', (event) => {
+    if (event.source === window && event.data?.__scoutIn === 'clean-share') {
+      cleanShare = Boolean(event.data.on);
+      shareReferral = Boolean(event.data.referral);
+    }
+  });
+  const tidyCopy = (text) => {
+    if (!cleanShare || typeof text !== 'string') return text;
+    const out = shareCleanText(text, { referral: shareReferral });
+    if (out !== text) post({ kind: 'share-cleaned' });
+    return out;
+  };
+
   const clip = globalThis.Clipboard?.prototype;
   if (clip?.writeText) {
     const writeText = clip.writeText;
     clip.writeText = function (text) {
       if (screen(text, 'writeText')) return Promise.resolve();
-      return writeText.call(this, text);
+      return writeText.call(this, tidyCopy(text));
     };
   }
   if (clip?.write) {
@@ -96,7 +115,7 @@ import { decodeWalletRequest } from '../shared/wallet.js';
   const setData = DataTransfer.prototype.setData;
   DataTransfer.prototype.setData = function (type, data) {
     if (/^text(\/plain)?$/i.test(type) && screen(data, 'copy-event')) return undefined;
-    return setData.call(this, type, data);
+    return setData.call(this, type, /^text(\/plain|\/uri-list)?$/i.test(type) ? tidyCopy(data) : data);
   };
   const execCommand = Document.prototype.execCommand;
   Document.prototype.execCommand = function (command, ...rest) {

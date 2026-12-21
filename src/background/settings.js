@@ -13,23 +13,52 @@ export const DEFAULTS = {
   spoilerCap: 100, // batched spoiler checks per day
   baseURL: '', // for tests; empty means api.anthropic.com
   keyInSession: false, // keep the key only until Chrome closes
+  omdbKey: '', // free key from omdbapi.com, for live Rotten Tomatoes and Metacritic scores
+  omdbBase: '', // for tests; empty means www.omdbapi.com
+  wikidataBase: '', // for tests
+  wikipediaBase: '', // for tests
+  indiewireBase: '', // for tests
 };
+
+// Keys kept in a file beside the extension instead of in Settings:
+// local-config.json at the extension's root, gitignored so it never leaves
+// your machine. See local-config.example.json. A key typed into Settings
+// wins over the file's.
+let localConfig = null;
+export function readLocalConfig() {
+  localConfig ??= fetch(chrome.runtime.getURL('local-config.json'))
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((c) => (c && typeof c === 'object' ? c : {}))
+    .catch(() => ({}));
+  return localConfig;
+}
 
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
   const merged = { ...DEFAULTS, ...settings };
   if (merged.keyInSession) merged.apiKey = (await chrome.storage.session.get('apiKey')).apiKey ?? '';
+  merged.omdbKeySource = merged.omdbKey ? 'settings' : '';
+  if (!merged.omdbKey) {
+    const fileKey = String((await readLocalConfig()).omdbKey ?? '').trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+    if (fileKey) Object.assign(merged, { omdbKey: fileKey, omdbKeySource: 'file' });
+  }
   return merged;
 }
 
 export async function saveSettings(changes) {
-  const next = { ...(await getSettings()), ...changes };
+  const { settings: stored } = await chrome.storage.local.get('settings');
+  // The file's key stays in the file: only a key typed into Settings is stored.
+  const current = await getSettings();
+  if (current.omdbKeySource === 'file') current.omdbKey = stored?.omdbKey ?? '';
+  delete current.omdbKeySource;
+  const next = { ...current, ...changes };
   if (!MODELS.includes(next.quickModel)) next.quickModel = DEFAULTS.quickModel;
   if (!MODELS.includes(next.deepModel)) next.deepModel = DEFAULTS.deepModel;
   next.dailyCap = Math.max(0, Math.floor(Number(next.dailyCap) || 0));
   next.spoilerCap = Math.max(0, Math.floor(Number(next.spoilerCap) || 0));
   next.cloud = Boolean(next.cloud);
   next.keyInSession = Boolean(next.keyInSession);
+  next.omdbKey = String(next.omdbKey ?? '').trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
   if (next.keyInSession) {
     // The key lives in session storage (memory only) and leaves disk.
     await chrome.storage.session.set({ apiKey: next.apiKey });
@@ -43,8 +72,9 @@ export async function saveSettings(changes) {
 
 // What the panel may see: everything except the key itself.
 export async function publicSettings() {
-  const { apiKey, ...rest } = await getSettings();
-  return { ...rest, hasKey: Boolean(apiKey) };
+  const { apiKey, omdbKey, ...rest } = await getSettings();
+  // omdbKeySource ('settings' or 'file') stays in, so the panel can say where the key came from.
+  return { ...rest, hasKey: Boolean(apiKey), hasOmdbKey: Boolean(omdbKey) };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

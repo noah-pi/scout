@@ -9,13 +9,16 @@
 //   data/entities.json            domain → owning company (DuckDuckGo Tracker Radar, CC BY-NC-SA 4.0)
 //   data/ai-sites.json            AI-heavy sites for the search slop filter (laylavish HUGE AI Blocklist, CC0)
 //   data/c2pa-trust.pem           the official C2PA trust list (c2pa-org/conformance-public)
+//   data/clearurls.json           ClearURLs' tracking-parameter rules (LGPL-3.0); rules/clean-urls.json is built from it
 import { readdirSync, writeFileSync } from 'node:fs';
+import { buildCleanRules } from './clean-rules.mjs';
 
 const UBOL = 'https://raw.githubusercontent.com/uBlockOrigin/uBOL-home/main/chromium/rulesets/main';
 const EASYPRIVACY = `${UBOL}/easyprivacy.json`;
 const EASYLIST = `${UBOL}/easylist.json`;
 const C2PA_TRUST = 'https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem';
 const AI_SITES = 'https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt';
+const CLEARURLS = 'https://gitlab.com/ClearURLs/rules/-/raw/master/data.min.json';
 const ENTITY_MAP = 'https://raw.githubusercontent.com/duckduckgo/tracker-radar/main/build-data/generated/entity_map.json';
 
 const out = (path) => new URL(`../${path}`, import.meta.url);
@@ -89,4 +92,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const entities = compactEntities(await json(ENTITY_MAP));
   writeFileSync(out('data/entities.json'), JSON.stringify(entities) + '\n');
   console.log(`entities: ${entities.length} companies, ${entities.reduce((n, [, d]) => n + d.length, 0)} domains`);
+
+  const clearurls = await json(CLEARURLS);
+  writeFileSync(out('data/clearurls.json'), JSON.stringify(clearurls) + '\n');
+  const clean = buildCleanRules(clearurls);
+  writeFileSync(out('rules/clean-urls.json'), `${JSON.stringify(clean.rules, null, 2)}\n`);
+  console.log(`clean links: ${Object.keys(clearurls.providers ?? {}).length} ClearURLs sites, ${clean.rules.length} Chrome rules (${clean.regexCount} regex)`);
 }

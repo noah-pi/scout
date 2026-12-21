@@ -1,6 +1,6 @@
 {
   "name": "scout",
-  "version": "0.6.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
     "@contentauth/c2pa-web": "0.15.4",
     "@duckduckgo/autoconsent": "16.55.0",
     "esbuild": "0.28.2",
+    "gifenc": "^1.0.3",
+    "pdf-lib": "^1.17.1",
     "playwright": "1.56.1",
     "tldts": "7.4.18"
   },

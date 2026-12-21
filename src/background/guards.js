@@ -25,6 +25,14 @@ let guards = effectiveGuards({});
 const ownNames = new Map(); // download URL -> the filename Scout chose
 export const currentGuards = () => guards;
 
+// Scout's own downloads (evidence, captures). Chrome drops the name given to
+// downloads.download once any extension listens for filenames, as the
+// download check does, so the name is handed over there too.
+export function downloadOwn(url, filename) {
+  ownNames.set(url, filename);
+  return chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false });
+}
+
 // Reading settings is all a worker wake needs: Chrome keeps dynamic rules and
 // registered scripts itself, so those are written only on install and when
 // a setting changes. A lighter start loses fewer early events.

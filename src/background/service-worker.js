@@ -21,8 +21,11 @@ import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
 import { currentGuards, installGuards, researchStatus } from './guards.js';
 import { installWatch } from './watch.js';
 import { installRot, ruleRot } from './rot.js';
-import { count, logActivity } from './activity.js';
+import { count, logActivity, onLog } from './activity.js';
+import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, onRepaint, unreadBadge } from './alerts.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
+import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
+import { installResearch } from './research.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -70,6 +73,7 @@ const BADGE = {
 };
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+installAlerts();
 
 // Page rules (calm layer, AI labels) refresh daily from the public repo.
 // One request, no personal data; the result is validated before use.
@@ -111,7 +115,8 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (!tab?.id) return;
+  // Capture menu items are handled in kit.js and leave the panel closed.
+  if (!tab?.id || /^scout-(capture|record)/.test(String(info.menuItemId))) return;
   // Opening the panel needs the click's user gesture, so it comes first.
   chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
   if (info.menuItemId === 'scout-image' && info.srcUrl) handlers.checkImage({ tabId: tab.id, url: info.srcUrl }).catch(() => {});
@@ -167,6 +172,9 @@ async function reassess(tabId, state) {
     logActivity({ kind: 'warning', host: state.host, tone: 'bad', text: `Warned you: ${why?.text ?? 'this page looks dangerous.'}` });
     count(['guards', 'warnings']);
   }
+  // A stop in a tab you aren't looking at gets a native notification.
+  if (result.level === 'stop' && state.level !== 'stop' && state.host && !(await isInView(tabId)))
+    notify({ kind: 'stop', title: `Scout stopped ${state.host}`, message: why?.text ?? 'This page looks dangerous.', context: 'In a tab you weren’t looking at', tabId });
   state.level = result.level;
   state.escalate = result.escalate;
   state.trusted = Boolean(trusted);
@@ -174,17 +182,24 @@ async function reassess(tabId, state) {
   return state;
 }
 
-// Notes and stops always show. In Watchful mode a quiet page shows how many
-// requests Scout blocked, in gray.
-function setBadge(tabId, state) {
-  let badge = BADGE[state.level];
-  if (state.level === 'quiet' && currentGuards().badgeCount) {
+// Notes and stops always show. A quiet tab shows a blue dot while the Log
+// holds warnings you haven't seen, or, in Watchful mode, how many requests
+// Scout blocked, in gray.
+async function setBadge(tabId, state) {
+  let badge = BADGE[state.level] ?? BADGE.quiet;
+  if (state.level === 'quiet' || !state.level) {
     const n = Object.values(state.trackers ?? {}).reduce((a, t) => a + t.blocked, 0) + (state.ads ?? 0);
-    if (n) badge = { text: n > 999 ? '999+' : String(n), color: '#6E6E73' };
+    if (await hasUnread()) badge = unreadBadge;
+    else if (currentGuards().badgeCount && n) badge = { text: n > 999 ? '999+' : String(n), color: '#6E6E73' };
   }
   chrome.action.setBadgeText({ tabId, text: badge.text }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color }).catch(() => {});
 }
+onRepaint(async (tabId) => setBadge(tabId, await getTab(tabId)));
+// Warnings, and edits to stories you watch, wait in the Log as unread.
+onLog((entries) => {
+  if (entries.some((e) => e.tone === 'bad' || e.kind === 'edit')) markUnread().catch(() => {});
+});
 
 // Replaces flags of the same kind, so a re-check updates its note in place.
 function mergeFlags(flags, added) {
@@ -212,7 +227,7 @@ function maybeEscalate(tabId, state) {
 }
 
 // Shields: on/off switches and sites where blocking is paused.
-const SHIELD_DEFAULTS = { slop: true, paused: [], calm: {}, aiLabels: true, mode: 'balanced', guards: {}, farble: [], research: false };
+const SHIELD_DEFAULTS = { slop: true, paused: [], calm: {}, aiLabels: true, mode: 'balanced', guards: {}, farble: [], research: false, everyday: EVERYDAY_DEFAULTS };
 const PAUSE_RULE_BASE = 10_000;
 
 function pauseRules(domain, id) {
@@ -224,7 +239,7 @@ function pauseRules(domain, id) {
 
 async function getShields() {
   const { shields } = await chrome.storage.local.get('shields');
-  return { ...SHIELD_DEFAULTS, ...shields };
+  return { ...SHIELD_DEFAULTS, ...shields, everyday: cleanEveryday(shields?.everyday) };
 }
 
 // A paused site gets two high-priority rules: allowAllRequests for its
@@ -454,7 +469,9 @@ const handlers = {
         const paused = (await getShields()).paused.includes(registrableDomain(new URL(sender.tab.url).hostname));
         return replyTo({
           type: 'initResp',
-          config: paused ? { ...CONSENT_CONFIG, enabled: false } : CONSENT_CONFIG,
+          // The general rule (autoconsent's heuristic) clicks "reject all" on
+          // banners no site rule knows; top frame only, by autoconsent's design.
+          config: paused ? { ...CONSENT_CONFIG, enabled: false } : { ...CONSENT_CONFIG, heuristicMode: currentGuards().bannerHeuristic === false ? 'off' : 'reject' },
           rules: { autoconsent: [], compact: filterCompactRules(await loadConsentRules(), { url: message.url, mainFrame: frameId === 0 }) },
         });
       }
@@ -484,6 +501,9 @@ const handlers = {
     }
   },
 
+  // The panel was opened: whatever waited in the Log has been seen.
+  seen: () => clearUnread(),
+
   async panelState({ tabId }) {
     const tab = await getTab(tabId);
     const blocked = tab.committedAt ? await blockedSince(tabId, tab.committedAt) : null;
@@ -507,6 +527,7 @@ const handlers = {
       peek: (await chrome.storage.local.get('peek')).peek ?? null,
       xray: ((await chrome.storage.session.get('xrayTabs')).xrayTabs ?? []).includes(tabId),
       version: chrome.runtime.getManifest().version,
+      recording: (await chrome.storage.session.get('recording')).recording ?? null,
       watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) : false,
     };
   },
@@ -667,6 +688,7 @@ const handlers = {
         .map(([k, v]) => [k, k === 'feedLimit' ? Math.max(0, Math.min(600, Number(v) || 0)) : k === 'toasts' ? (['off', 'first', 'always'].includes(v) ? v : 'first') : Boolean(v)]),
     );
     next.farble = [...new Set((next.farble ?? []).map(String).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d)))].slice(0, 200);
+    next.everyday = cleanEveryday(next.everyday);
     await chrome.storage.local.set({ shields: next });
     await syncPauseRules(next.paused);
     return next;
@@ -792,6 +814,9 @@ const guardHooks = installGuards({ handlers, mergeFlags, reassess, atUrl, getShi
 installWatch({ handlers });
 installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
+installKit({ handlers });
+// After installGuards: its one-click cite is replaced by research.js's.
+installResearch({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });
