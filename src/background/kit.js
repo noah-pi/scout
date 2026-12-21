@@ -456,6 +456,7 @@ async function recordTab({ tabId, streamId }) {
   await chrome.storage.session.set({ recording: { tabId, started: started.started, mime: started.mime } });
   chrome.action.setBadgeText({ tabId, text: 'REC' }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ tabId, color: '#b3261e' }).catch(() => {});
+  showRecBar(tabId, started.started ?? Date.now());
   return { recording: true, ...started };
 }
 
@@ -467,10 +468,63 @@ async function stopRecording() {
 async function recordingSaved({ id, tabId }) {
   await chrome.storage.session.remove('recording');
   if (tabId) chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+  if (tabId) hideRecBar(tabId);
   const tab = tabId ? await chrome.tabs.get(tabId).catch(() => null) : null;
   if (id) await openEditor(tab, id);
   logActivity({ kind: 'capture', text: 'Recorded a tab.' });
 }
+
+// While a tab records, a small bar on the page shows the time and a Stop
+// button, so the panel can stay closed. It sits in a closed shadow root and
+// is drawn into the recording; its × hides it (Alt+Shift+R still stops).
+function showRecBar(tabId, started) {
+  chrome.scripting.executeScript({ target: { tabId }, files: ['dist/recbar.js'] })
+    .then(() => chrome.tabs.sendMessage(tabId, { type: 'recBar', show: true, started }, { frameId: 0 }))
+    .catch(() => {});
+}
+
+function hideRecBar(tabId) {
+  chrome.tabs.sendMessage(tabId, { type: 'recBar', show: false }, { frameId: 0 }).catch(() => {});
+}
+
+// The panel hands page tools over and closes, because a capture, an area
+// pick or a zap needs the page clear and full width. The worker then runs
+// the tool and reports through Chrome's own notifications.
+const HANDOFF = {
+  pdf: (tabId) => capture({ tabId, mode: 'pdf' }),
+  full: (tabId) => capture({ tabId, mode: 'full' }),
+  visible: (tabId) => capture({ tabId, mode: 'visible' }),
+  area: (tabId) => capture({ tabId, mode: 'area' }),
+  record: (tabId, { streamId }) => recordTab({ tabId, ...(streamId ? { streamId } : {}) }),
+};
+
+async function handoff({ tool, tabId, windowId, streamId }, handlers) {
+  if (windowId != null) await chrome.sidePanel.close?.({ windowId }).catch(() => {});
+  // Let the page take back the panel's width before measuring it.
+  await new Promise((r) => setTimeout(r, 350));
+  const run = HANDOFF[tool] ?? (tool === 'zap' ? () => handlers.zapStart({ tabId }) : null);
+  if (!run) throw new Error(`Unknown tool ${tool}.`);
+  try {
+    const r = await run(tabId, { streamId });
+    if (r?.saved) notify(`Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}`);
+    return r ?? true;
+  } catch (error) {
+    if (tool === 'record') chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
+    notify(tool === 'record' ? `Chrome wouldn't let Scout record this tab directly (${error.message}). Pick the tab in the screen recorder instead.` : error.message);
+    throw error;
+  }
+}
+
+// The toolbar icon's own right-click menu: the capture tools without
+// opening anything. Chrome allows six items here.
+const ACTION_MENU = [
+  ['scout-act-pdf', 'Save page as PDF', 'pdf'],
+  ['scout-act-full', 'Capture full page', 'full'],
+  ['scout-act-area', 'Capture an area', 'area'],
+  ['scout-act-visible', 'Capture what\'s on screen', 'visible'],
+  ['scout-act-record', 'Record this tab (again to stop)', 'record'],
+  ['scout-act-zap', 'Zap an element', 'zap'],
+];
 
 export function installKit({ handlers }) {
   Object.assign(handlers, {
@@ -492,6 +546,7 @@ export function installKit({ handlers }) {
       return handlers.saveShields({ changes: { everyday: { ...cleanEveryday(shields?.everyday), recipeView: view } } });
     },
     capture: (message) => capture(message),
+    handoff: (message) => handoff(message, handlers),
     // The capture page saves through here, so its files keep their names.
     saveCapture: ({ url, filename }, sender) => {
       if (!sender.url?.startsWith(chrome.runtime.getURL('src/capture/')) || !/^blob:chrome-extension:/.test(url)) throw new Error('Not a capture.');
@@ -521,6 +576,18 @@ export function installKit({ handlers }) {
     chrome.contextMenus.create({ id: 'scout-capture-area', parentId: 'scout-capture', title: 'Area or element', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'scout-capture-visible', parentId: 'scout-capture', title: 'Visible part', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'scout-record-tab', parentId: 'scout-capture', title: 'Record this tab (again to stop)', contexts: ['page'] });
+    for (const [id, title] of ACTION_MENU) chrome.contextMenus.create({ id, title, contexts: ['action'] });
+  });
+  // A recorded tab that navigates gets its bar back on the new page.
+  chrome.tabs.onUpdated.addListener(async (tabId, change) => {
+    if (change.status !== 'complete') return;
+    const { recording } = await chrome.storage.session.get('recording');
+    if (recording?.tabId === tabId) showRecBar(tabId, recording.started ?? Date.now());
+  });
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    const item = ACTION_MENU.find(([id]) => id === info.menuItemId);
+    if (!item || !tab?.id) return;
+    handoff({ tool: item[2], tabId: tab.id }, handlers).catch(() => {});
   });
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (!tab?.id || !String(info.menuItemId).startsWith('scout-capture-') && info.menuItemId !== 'scout-record-tab') return;

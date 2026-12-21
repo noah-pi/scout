@@ -29,7 +29,7 @@ for (const t of capture) {
     : html(`<button type="button" class="btn outline small" id="${t.id}" title="${esc(t.about)} · ${esc(t.sends.text)}" data-search="${esc(`${t.label} ${t.about} capture`)}"><span class="label">${esc(t.label)}</span></button>`);
   captureSection.querySelector(t.tile ? '.tiles' : '.more-tools').append(b);
 }
-captureSection.append(html('<p class="footnote">Captures stay on this device. They save to Downloads or open in a new tab to edit.</p>'));
+captureSection.append(html(`<p class="footnote">The panel steps aside while a capture runs, so the page is clear. Also on the toolbar icon's right-click menu, the page's right-click menu, and ${keys('Alt+Shift+')}S, C and R. Captures stay on this device.</p>`));
 groups.append(captureSection);
 
 const rest = html('<div id="tools"></div>');

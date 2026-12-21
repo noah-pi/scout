@@ -118,7 +118,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
             row.append(text, linkButton('Remove', async () => ask({ type: 'citeRemove', url: c.url }).then(renderCitations)));
             return row;
           })
-        : [li('row empty', 'Nothing yet. Research → Cite… → Add to list.')]),
+        : [li('row empty', 'Nothing yet. Tools → Cite… → Add to list.')]),
     );
     $('cites-tools').hidden = !list.length;
   }
@@ -180,8 +180,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   };
   $('zap-open').onclick = (e) =>
     busy(e.currentTarget, async () => {
-      await ask({ type: 'zapStart', tabId: await activeTabId() });
-      status('Point at what to hide and click. ↑ and ↓ change how much; Esc when done.');
+      if (await globalThis.scoutPageTool('zap')) status('Point at what to hide and click. ↑ and ↓ change how much; Esc when done.');
     }, 'research-tool-status');
   $('clean-copy').onclick = (e) =>
     busy(e.currentTarget, async () => {

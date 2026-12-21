@@ -176,7 +176,8 @@ function renderChecks(tab, receipts, site) {
       ].filter(Boolean)
     : [];
   $('checks').hidden = !checks.length;
-  $('checks').replaceChildren(...checks.map((c) => el('span', '', c)));
+  // A plain chip reads as a finding, so the row says these are checks that ran.
+  $('checks').replaceChildren(...(checks.length ? [el('span', 'lead', 'Checked')] : []), ...checks.map((c) => el('span', '', `✓ ${c}`)));
   const sent = pageReceipts(tab, receipts, site);
   $('page-receipts').replaceChildren(
     ...(sent.length
@@ -954,16 +955,30 @@ $('ev-liftSites').onchange = (e) => saveEveryday({ liftSites: e.target.value.spl
 $('show-recipe').onclick = async () => ask({ type: 'showRecipe', tabId: await activeTabId() }).catch(() => {});
 
 const captureStatus = (text) => ($('capture-status').textContent = text);
-const capture = (mode, before, after) => async (e) =>
+// Page tools need the page clear and full width, so the panel hands them to
+// the worker and closes. Chrome's own notification reports a saved PDF or a
+// failure; the editor opens in a new tab for images. Opened as a tab (as in
+// tests), the panel stays and shows the result instead.
+export async function pageTool(tool, extra = {}) {
+  const [tabId, win, self] = await Promise.all([activeTabId(), chrome.windows.getCurrent(), chrome.tabs.getCurrent()]);
+  const done = ask({ type: 'handoff', tool, tabId, windowId: self ? null : win.id, ...extra });
+  if (!self) {
+    done.catch(() => {});
+    setTimeout(() => window.close(), 60);
+    return null;
+  }
+  return done;
+}
+globalThis.scoutPageTool = pageTool;
+const capture = (mode, after) => async (e) =>
   busy(e.currentTarget, async () => {
-    if (before) captureStatus(before);
-    const result = await ask({ type: 'capture', tabId: await activeTabId(), mode });
-    captureStatus(result?.cancelled ? '' : after?.(result) ?? '');
+    const result = await pageTool(mode);
+    if (result) captureStatus(result.cancelled ? '' : after?.(result) ?? '');
   }, 'capture-status');
-$('cap-pdf').onclick = capture('pdf', 'Loading the whole page, then saving it as a PDF…', (r) => `Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}.`);
-$('cap-full').onclick = capture('full', 'Loading the whole page, then capturing it…', () => 'Opened in a new tab to edit and save.');
-$('cap-visible').onclick = capture('visible', '', () => 'Opened in a new tab to edit and save.');
-$('cap-area').onclick = capture('area', 'Drag on the page to pick an area, or click an element. Esc cancels.', () => 'Opened in a new tab to edit and save.');
+$('cap-pdf').onclick = capture('pdf', (r) => `Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}.`);
+$('cap-full').onclick = capture('full', () => 'Opened in a new tab to edit and save.');
+$('cap-visible').onclick = capture('visible', () => 'Opened in a new tab to edit and save.');
+$('cap-area').onclick = capture('area', () => 'Opened in a new tab to edit and save.');
 $('rec-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
 $('rec-tab').onclick = async (e) =>
   busy(e.currentTarget, async () => {
@@ -974,15 +989,11 @@ $('rec-tab').onclick = async (e) =>
       return captureStatus('Stopped. The recording opens in a new tab.');
     }
     // The stream ID is asked for here, from your click, which Chrome
-    // accepts; the worker tries on its own if this is refused.
+    // accepts; the worker tries on its own if this is refused. The panel then
+    // closes so the tab records at full width; a bar on the page has Stop.
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
-    try {
-      await ask({ type: 'recordTab', tabId, ...(streamId ? { streamId } : {}) });
-      captureStatus('Recording this tab, with its sound. Press Stop recording or Alt+Shift+R to finish.');
-    } catch (error) {
-      captureStatus(`Chrome wouldn't let Scout record this tab directly (${error.message}). Opening the screen recorder instead: pick the tab there.`);
-      chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
-    }
+    const r = await pageTool('record', streamId ? { streamId } : {});
+    if (r) captureStatus('Recording this tab, with its sound. Press Stop on the page, or Alt+Shift+R, to finish.');
   }, 'capture-status');
 $('cap-tabs').onclick = async (e) =>
   busy(e.currentTarget, async () => {
