@@ -1,0 +1,38 @@
+// Settings for the everyday tools (Shields → Everyday), and how they're
+// cleaned before saving. Pure, so the unit tests can load it.
+export const EVERYDAY_DEFAULTS = {
+  wikiFirst: true,
+  wikiLang: '',
+  liftSites: [],
+  wikiCard: false,
+  recipes: true,
+  recipeOff: [],
+  recipeView: 'card',
+  ratings: true,
+  ratingsEverywhere: false,
+  capture: { pdf: 'single', pageInfo: false, lazyLoad: true, image: 'png', mp4: true },
+};
+
+const DOMAIN = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+export function cleanEveryday(value = {}) {
+  const v = { ...EVERYDAY_DEFAULTS, ...value, capture: { ...EVERYDAY_DEFAULTS.capture, ...(value.capture ?? {}) } };
+  return {
+    wikiFirst: Boolean(v.wikiFirst),
+    wikiLang: /^[a-z]{2,3}(-[a-z]+)?$/i.test(v.wikiLang) ? v.wikiLang.toLowerCase() : '',
+    liftSites: [...new Set((v.liftSites ?? []).map((s) => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).filter((s) => DOMAIN.test(s)))].slice(0, 20),
+    wikiCard: Boolean(v.wikiCard),
+    recipes: Boolean(v.recipes),
+    recipeOff: [...new Set((v.recipeOff ?? []).map(String).filter((s) => DOMAIN.test(s)))].slice(0, 500),
+    recipeView: v.recipeView === 'clean' ? 'clean' : 'card',
+    ratings: Boolean(v.ratings),
+    ratingsEverywhere: Boolean(v.ratingsEverywhere),
+    capture: {
+      pdf: ['single', 'letter', 'a4'].includes(v.capture.pdf) ? v.capture.pdf : 'single',
+      pageInfo: Boolean(v.capture.pageInfo),
+      lazyLoad: v.capture.lazyLoad !== false,
+      image: v.capture.image === 'jpeg' ? 'jpeg' : 'png',
+      mp4: v.capture.mp4 !== false,
+    },
+  };
+}

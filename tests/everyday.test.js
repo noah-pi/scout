@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { formatQuantity, normalizeRecipe, parseDuration, parseQuantity, pickRecipe, scaleIngredient } from '../src/shared/recipes.js';
 import { cleanTitle, firstYearGuess, isSeriesText, omdbUrl, parseOmdb, pickWikidata, tone, wikidataRatings } from '../src/shared/ratings.js';
 import { MAX_PAGE_PX, pdfPlan, tilePlan } from '../src/shared/capture.js';
-import { cleanEveryday } from '../src/background/kit.js';
+import { cleanEveryday } from '../src/shared/everyday.js';
 
 const RECIPE = {
   '@context': 'https://schema.org',
