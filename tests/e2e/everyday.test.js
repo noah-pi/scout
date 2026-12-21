@@ -181,8 +181,7 @@ test('a full-page image opens in the editor at the page’s full height', async 
   const res = await browser.ext.send({ type: 'capture', tabId, mode: 'full' });
   assert.ok(res.ok, res.error);
   const editor = await opened;
-  await editor.waitForLoadState();
-  await editor.waitForTimeout(800);
+  await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent));
   const size = await editor.evaluate(() => [document.getElementById('canvas').width, document.getElementById('canvas').height]);
   assert.equal(size[1], height);
   // Draw a box and save as PNG.
@@ -243,7 +242,7 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   await page.mouse.up();
   assert.ok((await pending).ok);
   let editor = await opened;
-  await editor.waitForFunction(() => document.getElementById('canvas').width > 0);
+  await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150
   assert.deepEqual(await editor.evaluate(() => [canvas.width, canvas.height]), [200, 100]);
   await editor.close();
 
@@ -253,7 +252,7 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   await page.mouse.click(250, 200);
   assert.ok((await pending).ok);
   editor = await opened;
-  await editor.waitForFunction(() => document.getElementById('canvas').width > 0);
+  await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150
   assert.deepEqual(await editor.evaluate(() => [canvas.width, canvas.height]), [300, 200], 'the whole green box');
   await editor.check('#stamp');
   await editor.click('#save-png');
