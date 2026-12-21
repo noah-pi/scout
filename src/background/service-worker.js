@@ -24,6 +24,7 @@ import { installRot, ruleRot } from './rot.js';
 import { count, logActivity } from './activity.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
+import { installResearch } from './research.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -456,7 +457,9 @@ const handlers = {
         const paused = (await getShields()).paused.includes(registrableDomain(new URL(sender.tab.url).hostname));
         return replyTo({
           type: 'initResp',
-          config: paused ? { ...CONSENT_CONFIG, enabled: false } : CONSENT_CONFIG,
+          // The general rule (autoconsent's heuristic) clicks "reject all" on
+          // banners no site rule knows; top frame only, by autoconsent's design.
+          config: paused ? { ...CONSENT_CONFIG, enabled: false } : { ...CONSENT_CONFIG, heuristicMode: currentGuards().bannerHeuristic === false ? 'off' : 'reject' },
           rules: { autoconsent: [], compact: filterCompactRules(await loadConsentRules(), { url: message.url, mainFrame: frameId === 0 }) },
         });
       }
@@ -797,6 +800,8 @@ installWatch({ handlers });
 installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
 installKit({ handlers });
+// After installGuards: its one-click cite is replaced by research.js's.
+installResearch({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });

@@ -23,10 +23,13 @@ test('the ledger rulesets only block, and allow rules live apart', () => {
   }
 });
 
+// Chrome allows 1,000 regex rules across an extension's static rulesets.
+// Clean links uses one per ClearURLs site (about 220) and its exceptions;
+// the dynamic IP-logger rules count against a separate limit.
 test('regex rules stay well under Chrome\'s limit', () => {
   const manifest = read('../manifest.json');
   const regex = manifest.declarative_net_request.rule_resources.flatMap(({ path }) => read(`../${path}`)).filter((r) => r.condition.regexFilter);
-  assert.ok(regex.length <= 10, `${regex.length} regex rules`);
+  assert.ok(regex.length <= 400, `${regex.length} regex rules`);
   assert.ok(regex.every((r) => r.condition.regexFilter.length < 2000));
 });
 
