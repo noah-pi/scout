@@ -312,7 +312,8 @@ function fillSettings(settings) {
   form.dailyCap.value = settings.dailyCap;
   form.spoilerCap.value = settings.spoilerCap;
   form.apiKey.placeholder = settings.hasKey ? 'API key saved · paste a new one to replace it' : 'Anthropic API key';
-  form.omdbKey.placeholder = settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
+  $('omdb-clear').hidden = settings.omdbKeySource !== 'settings';
+  form.omdbKey.placeholder = settings.omdbKeySource === 'file' ? 'Using the key in local-config.json · paste one to override it' : settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
 }
 
 // Settings save as they change, the way system settings do. The key saves
@@ -889,4 +890,10 @@ $('cap-list-form').onsubmit = async (event) => {
     const r = await ask({ type: 'captureTabs', windowId, urls });
     captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn't capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
   }, 'capture-status');
+};
+
+$('omdb-clear').onclick = async () => {
+  await ask({ type: 'saveSettings', changes: { omdbKey: '' } });
+  settingsFilled = false;
+  render();
 };

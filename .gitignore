@@ -6,3 +6,6 @@ _metadata/
 research_notes/
 reports/
 !data/c2pa-trust.pem
+
+# Your own keys, read by Scout at runtime; never committed.
+local-config.json
