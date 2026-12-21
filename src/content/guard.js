@@ -4,6 +4,7 @@
 // the page only where it matters, and how much it says follows your mode:
 // a mark on a paid link, a date on an old story, a note on a tracked email,
 // a warning beside a swapped wallet address or a poisoned clipboard.
+import { rangerSvg } from '../shared/mark.js';
 import { ADDON, SCARCITY, SHAMING, addressKind, affiliateNetwork, dateNote, emailTracker, gmailOriginal, parseDate, replayVendor, unwrap } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
 import { SHOP } from '../shared/shops.js';
@@ -51,12 +52,11 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     root.innerHTML = `<style>
       :host { all: initial; }
       * { box-sizing: border-box; font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
-      .card { position: fixed; z-index: 2; background: #fff; color: #1d1d1f; border: 1px solid #e6e6eb; border-radius: 14px;
-        box-shadow: 0 10px 30px -12px rgba(0,0,0,.28); padding: 12px 14px; font-size: 13px; line-height: 1.45; pointer-events: auto; }
+      .card { position: fixed; z-index: 2; background: #fff; color: #1f1f1f; border: 0; border-radius: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 8px 24px -6px rgba(0,0,0,.22); padding: 12px 14px; font-size: 13px; line-height: 1.45; pointer-events: auto; }
       .kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #78787d; }
-      .kicker svg { width: 13px; height: 13px; }
-      .kicker svg path { fill: none; stroke: #1f6b45; stroke-width: 1.8; stroke-linecap: round; }
-      .kicker svg circle { fill: #1f6b45; }
+      .kicker svg { width: 16px; height: 16px; }
+      .kicker svg path { fill: currentColor; }
       .row { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; }
       .row .n { color: #6e6e73; }
       .row .v { font-family: Menlo, ui-monospace, monospace; font-size: 12px; }
@@ -68,7 +68,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       .alarm p, .warn p { margin: 0; color: #1d1d1f; }
       .alarm code { font-family: Menlo, ui-monospace, monospace; font-size: 11.5px; color: #6e6e73; word-break: break-all; }
       .actions { display: flex; justify-content: flex-end; margin-top: 10px; }
-      button { appearance: none; border: 0; border-radius: 10px; padding: 8px 14px; font: 700 12.5px/1 inherit; background: #1d1d1f; color: #f6f6f8; cursor: pointer; }
+      button { appearance: none; border: 0; border-radius: 999px; padding: 8px 16px; font: 500 13px/1 inherit; background: #0b57d0; color: #fff; cursor: pointer; }
       .warn { width: 300px; border-color: rgba(192,53,39,.55); background: #fff7f6; }
       .box { position: absolute; border: 2px dashed var(--tone); border-radius: 4px; pointer-events: none; }
       .box span { position: absolute; top: -2px; left: -2px; padding: 3px 7px; border-radius: 4px 0 6px 0; background: var(--tone); color: #fff;
@@ -79,13 +79,13 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         .alarm, .warn { background: #1f1213; }
         .alarm p, .warn p { color: #e8e8ec; }
         .row .n { color: #a9a9b2; }
-        button { background: #e8e8ec; color: #0d0d0f; }
+        button { background: #a8c7fa; color: #062e6f; }
       }
     </style>`;
     (document.body ?? document.documentElement).append(layer);
     return root;
   }
-  const MARK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.9 4.1A8.4 8.4 0 1 0 18.4 10"/><circle cx="10" cy="10" r="3.2"/></svg>';
+  const MARK = rangerSvg('');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   function card(className, html) {

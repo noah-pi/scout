@@ -11,6 +11,8 @@ export const MODES = {
     emailMarks: false,
     darkPatternMarks: false,
     badgeCount: false,
+    unreadDot: false,
+    desktopAlerts: true,
   },
   balanced: {
     label: 'Balanced',
@@ -21,6 +23,8 @@ export const MODES = {
     emailMarks: true,
     darkPatternMarks: true,
     badgeCount: false,
+    unreadDot: true,
+    desktopAlerts: true,
   },
   watchful: {
     label: 'Watchful',
@@ -31,6 +35,8 @@ export const MODES = {
     emailMarks: true,
     darkPatternMarks: true,
     badgeCount: true,
+    unreadDot: true,
+    desktopAlerts: true,
   },
 };
 

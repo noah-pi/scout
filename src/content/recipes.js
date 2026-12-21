@@ -10,7 +10,9 @@
 // clean card built from that data; the clean card scales servings, ticks off
 // ingredients, keeps the screen awake while you cook, copies the shopping
 // list and prints just the recipe. Closed recipes come back from the panel.
+import { rangerNode } from '../shared/mark.js';
 import { CARD_SELECTORS, formatMinutes, formatQuantity, pickRecipe, scaleIngredient } from '../shared/recipes.js';
+import { UI } from './ui.js';
 
 const HOST_ID = 'scout-recipe';
 let shown = null;
@@ -51,14 +53,13 @@ const CSS = `
   .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 9px 10px; border-bottom: 1px solid rgba(120,120,125,.25);
     background: #f6f7f6; font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #2b2d2c; }
   .mark { width: 14px; height: 14px; flex: none; }
-  .mark path { fill: none; stroke: #2e9e66; stroke-width: 1.8; stroke-linecap: round; }
-  .mark circle { fill: #2e9e66; }
+  .mark path { fill: currentColor; }
   .title { letter-spacing: .6px; text-transform: uppercase; font-size: 10.5px; color: #6b6d6c; margin-right: auto; }
   button { all: initial; cursor: pointer; font: 600 12px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     color: #2b2d2c; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(120,120,125,.35); background: #fff; }
-  button:hover { border-color: #2e9e66; }
-  button:focus-visible { outline: 2px solid #2e9e66; outline-offset: 2px; }
-  button[aria-pressed="true"] { background: #2e9e66; border-color: #2e9e66; color: #fff; }
+  button:hover { border-color: ${UI.blue}; }
+  button:focus-visible { outline: 2px solid ${UI.blue}; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: ${UI.blue}; border-color: ${UI.blue}; color: #fff; }
   .clean { padding: 18px 20px 22px; background: #fff; color: #1d1f1e;
     font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
   h2 { font: 700 24px/1.2 Georgia, 'Times New Roman', serif; margin: 0 0 6px; }
@@ -74,11 +75,11 @@ const CSS = `
   ul, ol { margin: 0; padding: 0 0 0 4px; list-style: none; }
   li { margin: 0 0 6px; }
   .ing label { display: flex; gap: 9px; align-items: baseline; cursor: pointer; }
-  .ing input { accent-color: #2e9e66; }
+  .ing input { accent-color: ${UI.blue}; }
   .ing input:checked + span { color: #9a9c9b; text-decoration: line-through; }
   ol { counter-reset: step; }
   ol li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-  ol li::before { content: counter(step); font-weight: 700; color: #2e9e66; }
+  ol li::before { content: counter(step); font-weight: 700; color: ${UI.blue}; }
   ol li.on { background: rgba(46,158,102,.1); }
   .foot { margin-top: 14px; font-size: 12px; color: #8a8c8b; }
   @media (prefers-color-scheme: dark) {
@@ -89,18 +90,7 @@ const CSS = `
     .facts { border-color: #2c2e2d; }
   }`;
 
-const SVG = 'http://www.w3.org/2000/svg';
-function mark() {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 20 20');
-  svg.setAttribute('class', 'mark');
-  const p = document.createElementNS(SVG, 'path');
-  p.setAttribute('d', 'M15.9 4.1A8.4 8.4 0 1 0 18.4 10');
-  const c = document.createElementNS(SVG, 'circle');
-  for (const [k, v] of [['cx', 10], ['cy', 10], ['r', 3.2]]) c.setAttribute(k, v);
-  svg.append(p, c);
-  return svg;
-}
+const mark = () => rangerNode('mark');
 
 function h(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);

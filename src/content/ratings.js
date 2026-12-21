@@ -15,6 +15,7 @@
 // however often you pass it.
 import { cleanTitle, firstYearGuess, isSeriesText, platformFor, streamingTitle, tone } from '../shared/ratings.js';
 import { findOfType } from '../shared/recipes.js';
+import { UI } from './ui.js';
 
 const STRIP = 'scout-ratings';
 const onNetflix = /(^|\.)netflix\.com$/.test(location.hostname);
@@ -25,7 +26,7 @@ const CSS = `
   a, span.s { all: initial; display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; cursor: pointer;
     font: inherit; color: #f2f2f2; background: rgba(20,20,20,.78); border: 1px solid rgba(255,255,255,.22); white-space: nowrap; }
   a:hover { border-color: rgba(255,255,255,.6); }
-  a:focus-visible { outline: 2px solid #2e9e66; outline-offset: 2px; }
+  a:focus-visible { outline: 2px solid ${UI.blue}; outline-offset: 2px; }
   b { all: initial; font: 800 10.5px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: .4px; color: #c9c9c9; }
   i { all: initial; font: 500 11px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #a9a9a9; }
   .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }

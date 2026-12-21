@@ -16,8 +16,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
 h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; }
 .mark { width: 18px; height: 18px; }
-.mark path { fill: none; stroke: var(--green); stroke-width: 1.8; stroke-linecap: round; }
-.mark circle { fill: var(--green); }
+.mark { fill: var(--text); }
 .source { color: var(--text-dim); max-width: 50vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status { color: var(--text-dim); font-size: 12px; }
 button, select, input[type=number] { font: 600 12px/1 var(--sans); color: var(--text); background: var(--fill); border: 1px solid transparent; border-radius: 8px; min-height: 30px; padding: 0 11px; cursor: pointer; }

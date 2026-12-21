@@ -15,10 +15,16 @@ export function logActivity({ kind, text, host = '', tone = 'info' }) {
   flushTimer ??= setTimeout(flush, 300);
 }
 
+const listeners = [];
+export function onLog(fn) {
+  listeners.push(fn);
+}
+
 async function flush() {
   flushTimer = null;
   const batch = pending;
   pending = [];
+  for (const fn of listeners) fn(batch);
   const { activity = [] } = await chrome.storage.local.get('activity');
   await chrome.storage.local.set({ activity: [...batch.reverse(), ...activity].slice(0, ACTIVITY_CAP) });
 }

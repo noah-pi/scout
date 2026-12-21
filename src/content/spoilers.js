@@ -50,7 +50,7 @@ function style() {
     .${HIDDEN} > .scout-spoiler-label u { font: inherit; font-size: 9.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase;
       text-decoration: none; color: #c7c7cc !important; text-shadow: none !important; }
     .${HIDDEN} > .scout-spoiler-label b { font: inherit; color: #f5f5f7 !important; text-shadow: none !important; overflow: hidden; text-overflow: ellipsis; }
-    .${HIDDEN} > .scout-spoiler-label i { font: inherit; font-style: normal; font-weight: 700; color: #7ed6a4 !important; text-shadow: none !important; }
+    .${HIDDEN} > .scout-spoiler-label i { font: inherit; font-style: normal; font-weight: 700; color: #a8c7fa !important; text-shadow: none !important; }
   `;
   (document.head ?? document.documentElement).append(css);
 }

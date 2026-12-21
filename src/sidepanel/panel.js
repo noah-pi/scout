@@ -1,5 +1,6 @@
 import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
+import { keys, openSub, setLabel } from './layout.js';
 
 const $ = (id) => document.getElementById(id);
 const dollars = (usd) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`);
@@ -35,7 +36,7 @@ const TONE = { bad: 'bad', tampered: 'bad', mixed: 'mixed', ai: 'mixed', ok: 'go
 // stays neutral gray: green is for a site you chose to trust.
 const RING = '<circle cx="12" cy="12" r="9"/>';
 const LEVEL = {
-  quiet: { verdict: 'Nothing found', glyph: '<path d="M18.4 5.6A9 9 0 1 0 21 12"/><circle class="fill" cx="12" cy="12" r="3.4"/>' },
+  quiet: { verdict: 'Nothing found', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
   note: { verdict: 'Worth a look', glyph: `${RING}<path d="M12 7.5v5.2"/><circle class="fill" cx="12" cy="16.3" r="1.1"/>` },
   stop: { verdict: 'Stop and check', glyph: `${RING}<path d="M9 9l6 6M15 9l-6 6"/>` },
   trusted: { verdict: 'You trust this site', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
@@ -97,10 +98,9 @@ async function render() {
   $('glyph').innerHTML = LEVEL[level].glyph;
   $('lede').textContent = lede(level, tab);
   $('host').textContent = tab.host ?? '';
-  $('page-actions').hidden = !tab.host;
-  // Ink marks the one thing to do; on a quiet page there isn't one.
-  $('investigate').classList.toggle('primary', level === 'note' || level === 'stop');
-  $('investigate').classList.toggle('secondary', !(level === 'note' || level === 'stop'));
+  // On a page worth a look, the deeper check is offered right in the verdict.
+  $('page-actions').hidden = !(tab.host && (level === 'note' || level === 'stop'));
+  renderChecks(tab, receipts, site);
   $('trust').hidden = !tab.host;
   $('trust').textContent = tab.trusted ? 'Stop trusting this site' : level === 'stop' ? 'Trust anyway' : 'Trust this site';
   $('trust').classList.toggle('danger', level === 'stop');
@@ -143,15 +143,67 @@ async function render() {
   $('nano-download').hidden = nano !== 'downloadable';
   fillSettings(settings);
 
-  $('receipts').replaceChildren(
-    ...(receipts.length
-      ? receipts.map((r) => {
-          const row = li(`row receipt${r.dryRun ? ' dry' : ''}`, el('span', 'what', r.service), el('span', 'when', time(r.at)), el('span', 'sent', r.sent));
-          if (r.usd) row.querySelector('.when').textContent += ` · ${dollars(r.usd)}`;
-          return row;
-        })
-      : [empty('Nothing has left this browser yet.')]),
+  $('receipts').replaceChildren(...(receipts.length ? receipts.map(receiptRow) : [empty('Nothing has left this browser yet.')]));
+  renderSummaries(state);
+}
+
+function receiptRow(r) {
+  const row = li(`row receipt${r.dryRun ? ' dry' : ''}`, el('span', 'what', r.service), el('span', 'when', time(r.at)), el('span', 'sent', r.sent));
+  if (r.reason) row.append(el('span', 'why', r.reason));
+  if (r.usd) row.querySelector('.when').textContent += ` · ${dollars(r.usd)}`;
+  return row;
+}
+
+// What Scout checked here, and what left the browser because of this page.
+// A quiet verdict with its work shown is one you can audit.
+function pageReceipts(tab, receipts, site) {
+  if (!site || !tab.committedAt) return [];
+  return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent}`.includes(site));
+}
+function renderChecks(tab, receipts, site) {
+  const checks = tab.host
+    ? [
+        'Lookalike domain',
+        Object.values(tab.stakes ?? {}).some(Boolean) && 'Sensitive fields',
+        tab.registeredAt && 'Domain age',
+        tab.checkout && 'Checkout',
+        tab.census && 'Thread accounts',
+        tab.consent && 'Cookie banner',
+      ].filter(Boolean)
+    : [];
+  $('checks').hidden = !checks.length;
+  $('checks').replaceChildren(...checks.map((c) => el('span', '', c)));
+  const sent = pageReceipts(tab, receipts, site);
+  $('page-receipts').replaceChildren(
+    ...(sent.length
+      ? sent.map(receiptRow)
+      : [li('row left-none', Object.assign(el('span'), { innerHTML: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="7.5" rx="1"/><path d="M1 13h14"/></svg>' }), el('span', 'grow', tab.host ? 'Nothing has left this browser for this page. Every check ran on this device.' : 'Nothing to report.'))]),
   );
+}
+
+// One line under each Settings row, so you can see the state without opening it.
+function renderSummaries({ guards, shields, settings, spend, trusted, extensions, chrome: protection, site, tab }) {
+  const sum = (key, text, warn = false) => {
+    const node = $(`sum-${key}`);
+    if (!node) return;
+    node.textContent = text;
+    node.classList.toggle('warn', warn);
+  };
+  const protective = GUARDS.protective.filter(([k]) => guards[k]).length;
+  sum('protection', `${protective} of ${GUARDS.protective.length} guards on · ${MODES[guards.mode].label} mode`, protective < GUARDS.protective.length);
+  const paused = Boolean(site && shields.paused.includes(site));
+  sum('site', !tab.host ? 'No site on this tab' : paused ? `${site} · paused` : `${site ?? tab.host} · blocking on`, paused);
+  const calmOff = Object.values(shields.calm ?? {}).filter((v) => v === false).length;
+  sum('reading', [calmOff ? `Calm: ${calmOff} off` : 'Calm on', shields.everyday?.wikiFirst && 'Wikipedia first', spoilers.enabled && 'spoiler shield'].filter(Boolean).join(' · '));
+  const e = shields.everyday ?? {};
+  sum('streaming', [e.ratings ? 'Ratings on' : 'Ratings off', e.recipes ? 'recipe filter on' : 'recipe filter off'].join(' · '));
+  sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
+  sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
+  sum('ai', settings.cloud ? `Cloud checks on · ${dollars(spend.usd)} today` : settings.hasKey ? 'Cloud checks off' : 'No key added', false);
+  sum('trust', plural(trusted.length, 'trusted site'));
+  const broad = extensions.length;
+  sum('extensions', broad ? `${plural(broad, 'extension')} can read every site` : 'None with broad access', broad > 0);
+  sum('chrome', protection.safeBrowsing === false ? 'Safe Browsing is off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing status unknown', protection.safeBrowsing === false);
 }
 
 function renderBlocked(tab, blocked) {
@@ -339,6 +391,8 @@ async function saveSettings(form) {
   render();
 }
 $('settings-form').onchange = (event) => saveSettings(event.currentTarget);
+$('omdb-key').onchange = () => saveSettings($('settings-form'));
+$('omdb-key').onkeydown = (e) => e.key === 'Enter' && saveSettings($('settings-form'));
 $('settings-form').onsubmit = (event) => {
   event.preventDefault();
   saveSettings(event.currentTarget);
@@ -490,6 +544,7 @@ $('import').onchange = async (event) => {
 // it may be unavailable, and the panel works without it.
 const tabs = [...document.querySelectorAll('.pills button')];
 function showTab(name) {
+  if (name === 'settings' && !$('settings-search').value) openSub(null);
   for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const m of document.querySelectorAll('main[data-panel]')) m.hidden = m.dataset.panel !== name;
   scrollTo(0, 0);
@@ -512,8 +567,37 @@ try {
 } catch {}
 showTab(tabs.some((b) => b.dataset.tab === saved) ? saved : 'page');
 
-// The bar gains a hairline only once content scrolls under it.
-addEventListener('scroll', () => document.querySelector('.bar').classList.toggle('scrolled', scrollY > 4), { passive: true });
+// Tools whose answer is a card on This page take you there to read it.
+for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check']) $(id).addEventListener('click', () => showTab('page'));
+$('investigate-here').onclick = () => $('investigate').click();
+
+// Opening the panel is seeing what waited: the icon's blue dot clears.
+const seen = () => document.visibilityState === 'visible' && chrome.runtime.sendMessage({ type: 'seen' }).catch(() => {});
+seen();
+document.addEventListener('visibilitychange', seen);
+
+// Log filter: everything, or one kind of record.
+const LOG_FILTERS = { all: ['watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'] };
+let logFilter = 'all';
+$('log-filter').onclick = (e) => {
+  const b = e.target.closest('[data-filter]');
+  if (!b) return;
+  logFilter = b.dataset.filter;
+  for (const x of $('log-filter').querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
+  applyLogFilter();
+};
+function applyLogFilter() {
+  for (const section of document.querySelectorAll('[data-log]')) {
+    const show = LOG_FILTERS[logFilter].includes(section.dataset.log);
+    section.hidden = !show || (section.id === 'watched-section' && section.dataset.empty === '1');
+  }
+  for (const row of $('activity-list').querySelectorAll('.act')) row.hidden = logFilter === 'warnings' && !row.classList.contains('bad');
+  for (const day of $('activity-list').querySelectorAll('.group')) {
+    const any = [...day.children].some((r) => !r.hidden);
+    day.hidden = !any;
+    if (day.previousElementSibling?.classList.contains('act-day')) day.previousElementSibling.hidden = !any;
+  }
+}
 
 chrome.tabs.onActivated.addListener(render);
 chrome.storage.onChanged.addListener(() => render());
@@ -534,10 +618,10 @@ $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'chec
 function renderTools({ xray, peek, watching }, tab) {
   $('tools').hidden = !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
-  $('xray').textContent = xray ? 'X-ray on' : 'X-ray';
+  setLabel('xray', xray ? 'X-ray on' : 'X-ray');
   $('peek').disabled = Boolean(peek);
   $('watch').setAttribute('aria-pressed', String(Boolean(watching)));
-  $('watch').textContent = watching ? 'Watching for edits' : 'Watch for edits';
+  setLabel('watch', watching ? 'Watching for edits' : 'Watch for edits');
   renderEarliest(tab.earliest);
 }
 
@@ -667,6 +751,8 @@ const GUARDS = {
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker when an email reports your opens.'],
     ['darkPatternMarks', 'Outline dark patterns', 'Countdown timers, invented scarcity, pre-ticked add-ons.'],
     ['badgeCount', 'Count blocks on the icon', 'Gray number on quiet pages.'],
+    ['unreadDot', 'Blue dot for unseen warnings', 'On the icon until you open the panel.'],
+    ['desktopAlerts', 'Desktop notifications', 'Only for a page stopped in a tab you aren\'t looking at, or a watched story edited. At most six a day.'],
   ],
   optin: [
     ['forgetOnClose', 'Forget sites when you close them', 'Cookies and storage cleared a minute after a site\'s last tab closes. Trusted sites are kept. You\'ll be signed out elsewhere.'],
@@ -702,6 +788,28 @@ function guardRow([key, label, about, kind], value) {
   return li('', row);
 }
 
+// Exactly what each mode turns on, read from the same table the worker uses.
+const TOASTS = { off: 'Never', first: 'First visit', always: 'Each session' };
+function renderModeTable() {
+  if ($('mode-table').childElementCount) return;
+  const modes = Object.entries(MODES);
+  const head = el('thead');
+  const hr = el('tr');
+  hr.append(el('th', '', ''), ...modes.map(([, m]) => el('th', '', m.label)));
+  head.append(hr);
+  const body = el('tbody');
+  for (const [key, label] of GUARDS.visible) {
+    const tr = el('tr');
+    tr.append(el('th', '', label));
+    for (const [, m] of modes) {
+      const v = m[key];
+      tr.append(el('td', v === false || v === 'off' ? 'off' : '', key === 'toasts' ? TOASTS[v] : v ? 'On' : 'Off'));
+    }
+    body.append(tr);
+  }
+  $('mode-table').replaceChildren(head, body);
+}
+
 let lastShields = {};
 function renderModeAndGuards(guards, shields, site) {
   lastShields = shields;
@@ -715,6 +823,7 @@ function renderModeAndGuards(guards, shields, site) {
     }),
   );
   $('mode-about').textContent = MODES[guards.mode].about;
+  renderModeTable();
   for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['optin', 'guard-optin']]) {
     if ($(id).contains(document.activeElement)) continue; // don't redraw under your cursor
     $(id).replaceChildren(...GUARDS[group].map((g) => guardRow(g, guards[g[0]])));
@@ -746,7 +855,8 @@ $('notify-settings').onclick = () => chrome.tabs.create({ url: 'chrome://setting
 // ---- Activity ---------------------------------------------------------------
 async function renderWatched() {
   const watched = await ask({ type: 'getWatched' });
-  $('watched-section').hidden = !watched.length;
+  $('watched-section').dataset.empty = watched.length ? '' : '1';
+  applyLogFilter();
   const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   $('watched-list').replaceChildren(
     ...watched.map((w) => {
@@ -788,6 +898,7 @@ async function renderActivity() {
     out.push(ul);
   }
   list.replaceChildren(...out);
+  applyLogFilter();
 }
 $('open-report').onclick = () => ask({ type: 'openReport' });
 $('clear-activity').onclick = () => ask({ type: 'clearActivity' }).then(renderActivity);
@@ -802,12 +913,14 @@ function renderEveryday(state, tab) {
   lastEveryday = e;
   const web = /^(https?|file):/.test(tab.url ?? '');
   $('capture-section').hidden = !web;
+  $('capture-strip').hidden = !web;
+  $('capture-open').disabled = !web;
   $('recipe-section').hidden = !tab.recipe;
   if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
   $('wiki-row').hidden = !tab.wikiLifted;
   const recording = state.recording;
-  $('rec-tab').textContent = recording ? 'Stop recording' : 'Record tab';
-  $('rec-tab').classList.toggle('danger', Boolean(recording));
+  setLabel('rec-tab', recording ? 'Stop' : 'Record');
+  for (const b of [$('rec-tab'), ...document.querySelectorAll('[data-proxy="rec-tab"]')]) b.classList.toggle('recording', Boolean(recording));
 
   for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
   for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).checked = e.capture[key];

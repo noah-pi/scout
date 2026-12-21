@@ -1,6 +1,7 @@
 // The area picker for screenshots. Injected on demand (dist/snip.js), never
 // loaded with pages. Drag to draw a rectangle; click to take the element
 // under the pointer, whole, even past the bottom of the window; Esc cancels.
+import { UI } from './ui.js';
 (() => {
   if (document.getElementById('scout-snip')) return;
   const host = document.createElement('div');
@@ -10,8 +11,8 @@
   style.textContent = `
     :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; }
     .shade { position: fixed; inset: 0; background: rgba(10,12,11,.28); }
-    .box { position: fixed; border: 1.5px solid #2e9e66; background: rgba(46,158,102,.10); box-shadow: 0 0 0 99999px rgba(10,12,11,.38); display: none; }
-    .hover { position: fixed; outline: 2px dashed #2e9e66; outline-offset: -1px; background: rgba(46,158,102,.08); display: none; pointer-events: none; }
+    .box { position: fixed; border: 1.5px solid ${UI.blue}; background: rgba(26, 115, 232, .10); box-shadow: 0 0 0 99999px rgba(10,12,11,.38); display: none; }
+    .hover { position: fixed; outline: 2px dashed ${UI.blue}; outline-offset: -1px; background: rgba(26, 115, 232, .08); display: none; pointer-events: none; }
     .size { position: fixed; padding: 3px 7px; border-radius: 4px; background: #1d1f1e; color: #fff; font: 600 11px/1.2 ui-monospace, Menlo, monospace; display: none; pointer-events: none; }
     .help { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 999px; background: #1d1f1e; color: #f2f2f2;
       font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; pointer-events: none; }`;

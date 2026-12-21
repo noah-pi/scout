@@ -21,7 +21,8 @@ import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
 import { currentGuards, installGuards, researchStatus } from './guards.js';
 import { installWatch } from './watch.js';
 import { installRot, ruleRot } from './rot.js';
-import { count, logActivity } from './activity.js';
+import { count, logActivity, onLog } from './activity.js';
+import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, onRepaint, unreadBadge } from './alerts.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 
@@ -71,6 +72,7 @@ const BADGE = {
 };
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+installAlerts();
 
 // Page rules (calm layer, AI labels) refresh daily from the public repo.
 // One request, no personal data; the result is validated before use.
@@ -169,6 +171,9 @@ async function reassess(tabId, state) {
     logActivity({ kind: 'warning', host: state.host, tone: 'bad', text: `Warned you: ${why?.text ?? 'this page looks dangerous.'}` });
     count(['guards', 'warnings']);
   }
+  // A stop in a tab you aren't looking at gets a native notification.
+  if (result.level === 'stop' && state.level !== 'stop' && state.host && !(await isInView(tabId)))
+    notify({ kind: 'stop', title: `Scout stopped ${state.host}`, message: why?.text ?? 'This page looks dangerous.', context: 'In a tab you weren’t looking at', tabId });
   state.level = result.level;
   state.escalate = result.escalate;
   state.trusted = Boolean(trusted);
@@ -176,17 +181,24 @@ async function reassess(tabId, state) {
   return state;
 }
 
-// Notes and stops always show. In Watchful mode a quiet page shows how many
-// requests Scout blocked, in gray.
-function setBadge(tabId, state) {
-  let badge = BADGE[state.level];
-  if (state.level === 'quiet' && currentGuards().badgeCount) {
+// Notes and stops always show. A quiet tab shows a blue dot while the Log
+// holds warnings you haven't seen, or, in Watchful mode, how many requests
+// Scout blocked, in gray.
+async function setBadge(tabId, state) {
+  let badge = BADGE[state.level] ?? BADGE.quiet;
+  if (state.level === 'quiet' || !state.level) {
     const n = Object.values(state.trackers ?? {}).reduce((a, t) => a + t.blocked, 0) + (state.ads ?? 0);
-    if (n) badge = { text: n > 999 ? '999+' : String(n), color: '#6E6E73' };
+    if (await hasUnread()) badge = unreadBadge;
+    else if (currentGuards().badgeCount && n) badge = { text: n > 999 ? '999+' : String(n), color: '#6E6E73' };
   }
   chrome.action.setBadgeText({ tabId, text: badge.text }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color }).catch(() => {});
 }
+onRepaint(async (tabId) => setBadge(tabId, await getTab(tabId)));
+// Warnings, and edits to stories you watch, wait in the Log as unread.
+onLog((entries) => {
+  if (entries.some((e) => e.tone === 'bad' || e.kind === 'edit')) markUnread().catch(() => {});
+});
 
 // Replaces flags of the same kind, so a re-check updates its note in place.
 function mergeFlags(flags, added) {
@@ -485,6 +497,9 @@ const handlers = {
         });
     }
   },
+
+  // The panel was opened: whatever waited in the Log has been seen.
+  seen: () => clearUnread(),
 
   async panelState({ tabId }) {
     const tab = await getTab(tabId);

@@ -73,7 +73,60 @@ test('the panel opens on tabs and the audit runs', async () => {
   assert.ok(Array.isArray(panel.extensions));
   const visible = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
   assert.deepEqual(visible, ['page']);
-  await browser.probe.click('button[data-tab="shields"]');
+  await browser.probe.click('button[data-tab="settings"]');
   const now = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
-  assert.deepEqual(now, ['shields']);
+  assert.deepEqual(now, ['settings']);
+});
+
+test('settings rows open their page, and search finds a switch on any page', async () => {
+  const p = browser.probe;
+  await p.click('button[data-tab="settings"]');
+  await p.click('[data-open="privacy"]');
+  const open = await p.evaluate(() => [...document.querySelectorAll('.sub-page')].filter((s) => !s.hidden).map((s) => s.dataset.sub));
+  assert.deepEqual(open, ['privacy']);
+  assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), true);
+  await p.click('.sub-page[data-sub="privacy"] [data-back]');
+  assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), false);
+  await p.fill('#settings-search', 'research mode');
+  const hits = await p.evaluate(() => [...document.querySelectorAll('.sub-page')].filter((s) => !s.hidden).map((s) => s.dataset.sub));
+  assert.ok(hits.includes('privacy'));
+  assert.equal(await p.evaluate(() => document.getElementById('research').closest('li').hidden), false);
+  assert.equal(await p.evaluate(() => document.getElementById('farble').closest('li').hidden), true);
+  await p.fill('#settings-search', '');
+  assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), false);
+});
+
+test('every tool is built from the registry and says what it sends', async () => {
+  const { TOOLS } = await import('../../src/shared/tools.js');
+  const p = browser.probe;
+  const built = await p.evaluate(() => [...document.querySelectorAll('#tool-groups [id]')].map((n) => n.id));
+  for (const t of TOOLS) assert.ok(built.includes(t.id), `${t.id} is in the Tools tab`);
+  const chips = await p.evaluate(() => [...document.querySelectorAll('#tools .tool')].map((b) => b.querySelector('.chip')?.textContent ?? ''));
+  assert.ok(chips.every(Boolean), 'each tool row has a data chip');
+  // The capture strip and the bar's menu press the real buttons.
+  const proxies = await p.evaluate(() => [...document.querySelectorAll('[data-proxy]')].map((n) => n.dataset.proxy));
+  for (const id of proxies) assert.ok(built.includes(id), `${id} proxies a real button`);
+});
+
+test('the mode table matches the modes', async () => {
+  const { MODES } = await import('../../src/shared/modes.js');
+  const p = browser.probe;
+  await p.click('button[data-tab="settings"]');
+  const cells = await p.evaluate(() => [...document.querySelectorAll('#mode-table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent)));
+  assert.ok(cells.length >= 6);
+  const badge = cells.find((r) => r.length && r[2] === 'On' && r[1] === 'Off' && r[0] === 'Off');
+  assert.ok(badge, 'the badge count is on only in Watchful');
+  assert.equal(MODES.watchful.badgeCount, true);
+});
+
+test('unseen warnings put a blue dot on a quiet tab, and opening the panel clears it', async () => {
+  await browser.probe.evaluate(() => chrome.storage.local.set({ unread: 1 }));
+  await visit(browser.context, `http://quiet.example:${server.port}/`);
+  const { tabId } = await browser.ext.tabState();
+  await browser.probe.waitForTimeout(800);
+  assert.equal(await browser.probe.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId), '•');
+  await browser.ext.send({ type: 'seen' });
+  await browser.probe.waitForTimeout(400);
+  assert.equal(await browser.probe.evaluate(() => chrome.storage.local.get('unread')).then((r) => r.unread), 0);
+  assert.equal(await browser.probe.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId), '');
 });

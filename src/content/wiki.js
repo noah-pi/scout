@@ -10,6 +10,7 @@
 // if you opt in, a Wikipedia summary card when page one has no Wikipedia
 // result at all. That last one sends the search to Wikipedia, with a
 // receipt; the rest happens on the page.
+import { UI } from './ui.js';
 
 const engineHost = location.hostname;
 const engineRoot = engineHost.split('.').slice(-2).join('.');
@@ -131,7 +132,7 @@ async function card(settings) {
     :host { all: initial; display: block; margin: 0 0 18px; max-width: 652px; }
     a { all: initial; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 12px 14px; border-radius: 10px;
       border: 1px solid rgba(120,120,125,.3); font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: inherit; }
-    a:hover { border-color: #2e9e66; }
+    a:hover { border-color: ${UI.blue}; }
     .k { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: #78787d; font-weight: 600; }
     .t { display: block; font-size: 18px; font-weight: 600; margin: 2px 0 4px; color: #1a0dab; }
     .d { display: block; color: #78787d; font-size: 13px; margin-bottom: 4px; }
