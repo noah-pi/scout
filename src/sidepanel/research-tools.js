@@ -157,7 +157,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
         status(r.fresh ? `Saved: ${r.archived}` : r.archived ? `The archive didn’t take a fresh copy; its newest is ${r.archived}` : 'The Internet Archive didn’t answer.');
         renderArchive(await ask({ type: 'waybackInfo', url: info.url }));
       }, 'research-status');
-    const compare = Object.assign(el('button', 'btn secondary small', 'What changed since the first copy'), { type: 'button', hidden: !info.found });
+    const compare = Object.assign(el('button', 'btn secondary small', 'Changes since first copy'), { type: 'button', hidden: !info.found });
     compare.onclick = () => $('earliest-check').click();
     const today = Object.assign(el('button', 'btn link', 'Save on archive.today'), { type: 'button' });
     today.onclick = () => chrome.tabs.create({ url: l.archiveTodaySave });

@@ -190,7 +190,7 @@ function renderBlocked(tab, blocked) {
   if (tab.consent)
     value(
       $('consent'),
-      `${tab.consent.failed ? 'Couldn’t reject · zap it from Tools' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${tab.consent.cmp === 'HEURISTIC' ? 'general rule' : tab.consent.cmp}`,
+      `${tab.consent.failed ? 'Couldn’t reject · zap it from Tools' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${/^HEURISTIC/.test(tab.consent.cmp) ? 'general rule' : tab.consent.cmp}`,
       tab.consent.failed ? 'warn' : '',
     );
   $('slop').hidden = !tab.slopHidden;
