@@ -81,16 +81,34 @@ const ICONS = {
   light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
   dark: { 16: 'icons/dark/icon-16.png', 32: 'icons/dark/icon-32.png' },
 };
+// Automatic follows the reports; Light or Dark (Settings → Chrome) pins it,
+// for a toolbar whose mode differs from what pages see.
 let toolbarDark = null;
-async function setScheme(dark) {
-  dark = Boolean(dark);
+let reportedDark = false;
+let iconScheme = 'auto';
+async function applyIcon() {
+  const dark = iconScheme === 'auto' ? reportedDark : iconScheme === 'dark';
   if (dark === toolbarDark) return false;
   toolbarDark = dark;
   await chrome.action.setIcon({ path: dark ? ICONS.dark : ICONS.light }).catch(() => {});
   await chrome.storage.local.set({ toolbarDark: dark });
   return true;
 }
-chrome.storage.local.get('toolbarDark').then(({ toolbarDark: dark }) => dark != null && toolbarDark == null && setScheme(dark));
+async function setScheme(dark) {
+  reportedDark = Boolean(dark);
+  await chrome.storage.local.set({ reportedDark });
+  return applyIcon();
+}
+async function setIconScheme(value) {
+  iconScheme = ['light', 'dark'].includes(value) ? value : 'auto';
+  await chrome.storage.local.set({ iconScheme });
+  return applyIcon();
+}
+const iconReady = chrome.storage.local.get(['reportedDark', 'iconScheme']).then(({ reportedDark: dark, iconScheme: pinned }) => {
+  reportedDark = Boolean(dark);
+  iconScheme = pinned ?? 'auto';
+  return applyIcon();
+});
 installAlerts();
 
 // Page rules (calm layer, AI labels) refresh daily from the public repo.
@@ -440,7 +458,8 @@ function recordMatch(tabId, request, rule, viaInitiator) {
 }
 
 const handlers = {
-  scheme: ({ dark }) => setScheme(dark),
+  scheme: ({ dark }) => iconReady.then(() => setScheme(dark)),
+  iconScheme: ({ value }) => iconReady.then(() => setIconScheme(value)),
   async stakes({ stakes, page, timeOrigin }, sender) {
     const tabId = sender.tab.id;
     return updateTab(tabId, async (current) => {

@@ -29,6 +29,26 @@ test('a dark page switches the toolbar icon to the dark set, and back', async ()
   await page.close();
 });
 
+test('Settings can pin the icon to light or dark, and hand it back', async () => {
+  const pick = (value) => browser.probe.evaluate((v) => {
+    const select = document.getElementById('icon-scheme');
+    select.value = v;
+    select.dispatchEvent(new Event('change'));
+  }, value);
+  await pick('dark');
+  for (let i = 0; i < 30 && (await stored()) !== true; i++) await browser.probe.waitForTimeout(100);
+  assert.equal(await stored(), true, 'pinned dark on a light page');
+  // A light page's report doesn't override the pin.
+  const page = await browser.context.newPage();
+  await page.goto(`http://example.com:${server.port}/`);
+  await page.waitForTimeout(800);
+  assert.equal(await stored(), true);
+  await pick('auto');
+  for (let i = 0; i < 30 && (await stored()) !== false; i++) await browser.probe.waitForTimeout(100);
+  assert.equal(await stored(), false, 'Automatic follows the pages again');
+  await page.close();
+});
+
 test('the icons are bare glyphs: transparent corners, in Chrome toolbar gray', async () => {
   const pixels = await browser.probe.evaluate(async () => {
     const read = async (path) => {
