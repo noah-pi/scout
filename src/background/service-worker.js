@@ -73,6 +73,24 @@ const BADGE = {
 };
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+
+// The toolbar icon is a bare glyph in Chrome's own toolbar-icon gray, so it
+// sits beside the puzzle piece like one of Chrome's. Pages and the panel
+// report Chrome's light or dark mode; the last one seen is kept.
+const ICONS = {
+  light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
+  dark: { 16: 'icons/dark/icon-16.png', 32: 'icons/dark/icon-32.png' },
+};
+let toolbarDark = null;
+async function setScheme(dark) {
+  dark = Boolean(dark);
+  if (dark === toolbarDark) return false;
+  toolbarDark = dark;
+  await chrome.action.setIcon({ path: dark ? ICONS.dark : ICONS.light }).catch(() => {});
+  await chrome.storage.local.set({ toolbarDark: dark });
+  return true;
+}
+chrome.storage.local.get('toolbarDark').then(({ toolbarDark: dark }) => dark != null && toolbarDark == null && setScheme(dark));
 installAlerts();
 
 // Page rules (calm layer, AI labels) refresh daily from the public repo.
@@ -422,6 +440,7 @@ function recordMatch(tabId, request, rule, viaInitiator) {
 }
 
 const handlers = {
+  scheme: ({ dark }) => setScheme(dark),
   async stakes({ stakes, page, timeOrigin }, sender) {
     const tabId = sender.tab.id;
     return updateTab(tabId, async (current) => {

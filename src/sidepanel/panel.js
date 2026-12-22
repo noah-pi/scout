@@ -578,6 +578,11 @@ for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check'
 $('investigate-here').onclick = () => $('investigate').click();
 
 // Opening the panel is seeing what waited: the icon's blue dot clears.
+// The panel follows Chrome's mode too, so it can set the toolbar icon's.
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+const tellScheme = () => chrome.runtime.sendMessage({ type: 'scheme', dark: darkMode.matches }).catch(() => {});
+tellScheme();
+darkMode.addEventListener('change', tellScheme);
 const seen = () => document.visibilityState === 'visible' && chrome.runtime.sendMessage({ type: 'seen' }).catch(() => {});
 seen();
 document.addEventListener('visibilitychange', seen);
