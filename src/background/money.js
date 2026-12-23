@@ -54,7 +54,7 @@ export async function refreshWalletLists(force = false) {
     const mm = parseMetaMask(await get(METAMASK_URL, 20_000_000));
     next.metamask = mm.block;
     next.allow = mm.allow;
-    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'nothing (fetched MetaMask eth-phishing-detect)', reason: 'Weekly crypto-phishing list refresh' });
+    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'No data. Downloaded MetaMask’s phishing list.', reason: 'Weekly crypto-phishing list refresh' });
   } catch (error) {
     next.error = `MetaMask list: ${error.message ?? error}`;
   }

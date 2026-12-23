@@ -80,8 +80,8 @@ async function readFeed(name) {
 
 export function installGrab({ handlers }) {
   Object.assign(handlers, {
-    async grabStart({ tabId }) {
-      await startGrab(tabId);
+    async grabStart({ tabId, fromMenu }) {
+      await startGrab(tabId, Boolean(fromMenu));
       return true;
     },
     // Archives the page the rows came from. Never an address that isn't public.

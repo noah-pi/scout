@@ -410,7 +410,7 @@ function parseSource(src) {
   return { segments: [], chapters: [], languages: [] };
 }
 
-async function transcript({ tabId, params, lang }) {
+async function transcript({ tabId, params, lang, quiet }) {
   const [{ result: src }] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: readTranscriptSource, args: [params ?? null, lang ?? null] });
   if (!src || src.error) throw new Error(src?.error ?? 'Couldn’t read this page.');
   const parsed = parseSource(src);
@@ -420,7 +420,7 @@ async function transcript({ tabId, params, lang }) {
     : (src.tracks ?? []).map((t) => ({ name: t.name + (t.auto ? ' (auto-generated)' : ''), lang: t.lang, selected: t.lang === src.lang, auto: Boolean(t.auto) }));
   const auto = parsed.languages.find((l) => l.selected)?.auto ?? Boolean(src.auto) ?? false;
   const methodName = { transcript: 'YouTube’s transcript', captions: 'the caption file', panel: 'the transcript panel', track: 'the page’s caption file', cues: 'the player’s captions' }[src.method];
-  logActivity({ kind: 'transcript', host: safeHost(src.video.url), text: `Pulled the transcript of “${String(src.video.title).slice(0, 70)}” (${parsed.segments.length} lines, from ${methodName}).` });
+  if (!quiet) logActivity({ kind: 'transcript', host: safeHost(src.video.url), text: `Pulled the transcript of “${String(src.video.title).slice(0, 70)}” (${parsed.segments.length} lines, from ${methodName}).` });
   return { video: src.video, segments: parsed.segments, chapters: parsed.chapters, languages, auto, method: src.method, methodName };
 }
 
@@ -578,6 +578,28 @@ export function installResearch({ handlers }) {
     async openTranscript({ tabId }) {
       await openTranscriptPanel(tabId);
       return true;
+    },
+    // The chips Scout shows on a page (src/content/chips.js). Each acts on the
+    // tab that asked, and only on a click there.
+    async pageChip({ tool }, sender) {
+      const tabId = sender?.tab?.id;
+      if (tabId == null || sender.frameId !== 0) throw new Error('Not from a page.');
+      const style = (await everyday()).citeStyle ?? 'chicago-note';
+      if (tool === 'grab') return handlers.grabStart({ tabId, fromMenu: true });
+      if (tool === 'cite') return { item: await citeItem(tabId), style };
+      if (tool === 'citeArchive') return { ...(await handlers.cite({ tabId })), style };
+      if (tool === 'transcript') {
+        await chrome.sidePanel.setOptions({ tabId, path: `src/transcript/transcript.html?tab=${tabId}`, enabled: true });
+        try {
+          await chrome.sidePanel.open({ tabId });
+        } catch {
+          // Chrome may not count the page's click as one for the panel.
+          await chrome.sidePanel.setOptions({ tabId, path: 'src/sidepanel/panel.html', enabled: true });
+          await chrome.tabs.create({ url: chrome.runtime.getURL(`src/transcript/transcript.html?tab=${tabId}&popped=1`), openerTabId: tabId });
+        }
+        return true;
+      }
+      throw new Error(`Unknown tool ${tool}.`);
     },
     async closeTranscript({ tabId }) {
       await chrome.sidePanel.setOptions({ tabId, path: 'src/sidepanel/panel.html', enabled: true });
