@@ -148,8 +148,9 @@ function boundedFolds(rule, onFold) {
   }
 
   return {
-    // A result can itself be titled "AI Overview"; its title stays.
-    add: (el) => !labels.has(el) && !shown.has(el) && !el.closest(rule.boundary) && labels.set(el, null),
+    // A result can itself be titled "AI Overview"; its title stays. So does a
+    // block you brought back, even when Google redraws the heading in it.
+    add: (el) => !labels.has(el) && !shown.has(el) && !el.closest('[data-scout-shown]') && !el.closest(rule.boundary) && labels.set(el, null),
     settle,
   };
 }

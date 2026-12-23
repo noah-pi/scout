@@ -79,7 +79,8 @@ test('Show brings the Overview back, and it stays back', async () => {
   assert.equal(await visible(page, 'ai'), false);
   await page.click('.scout-calm-note');
   assert.equal(await visible(page, 'ai'), true);
-  await page.evaluate(() => document.getElementById('page').append(document.createElement('p')));
+  // Google redraws the heading: a new element with the same text.
+  await page.evaluate(() => { const l = document.getElementById('label'); l.replaceWith(l.cloneNode(true)); });
   await page.waitForTimeout(300);
   assert.equal(await visible(page, 'ai'), true);
 });
