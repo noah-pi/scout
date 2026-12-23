@@ -375,20 +375,22 @@ function renderOrigin(tab) {
   const claims = tab.origin ?? [];
   const here = postOfUrl(tab.originUrl ?? '');
   const mine = here && claims.find((c) => postKey(c) === postKey(here));
-  const labeled = claims.filter((c) => c.says && c !== mine);
+  const others = claims.filter((c) => c !== mine);
+  const labeled = others.filter((c) => c.says);
   const check = tab.pageCheck;
-  $('origin').hidden = !mine && !labeled.length && !check;
+  $('origin').hidden = !mine && !others.length && !check;
   if ($('origin').hidden) return;
   const rows = [];
   if (mine) rows.push(li('row result', el('p', 'headline', claimLine(mine) ?? `No label from ${mine.platform}`)));
-  if (labeled.length) rows.push(li('row', el('span', 'grow', `${plural(labeled.length, 'other post')} here ${labeled.length === 1 ? 'carries' : 'carry'} a label`)));
+  // The count shows Scout is reading a feed whose posts carry no labels.
+  if (others.length) rows.push(li('row', el('span', 'grow', `${labeled.length || 'None'} of the last ${plural(others.length, 'post')} read here ${labeled.length === 1 ? 'carries' : 'carry'} a label`)));
   if (check) {
     const left = [check.failed && `${check.failed} couldn’t be fetched`, check.streamed && `${plural(check.streamed, 'video')} streamed in pieces, with no file to read`, check.total > check.checked + check.failed && `only the first ${check.checked + check.failed} of ${check.total} were checked`].filter(Boolean);
     rows.push(li('row result', el('p', 'headline', check.found.length ? `${check.found.length} of ${plural(check.checked, 'file')} had something to say` : `Nothing in ${plural(check.checked, 'file')}`), ...left.map((t) => el('p', '', `${t[0].toUpperCase()}${t.slice(1)}.`))));
     for (const f of check.found) rows.push(result(f, f.url.split('?')[0].split('/').slice(-1)[0].slice(0, 60)));
   }
   $('origin-list').replaceChildren(...rows);
-  $('origin-note').textContent = mine && !mine.says ? 'A missing label proves nothing: platforms miss a lot of AI, and posters don’t always say.' : 'Labels come from the platform’s own page data. Most files lose their credentials on upload, so an empty result proves nothing.';
+  $('origin-note').textContent = (mine && !mine.says) || (!mine && !labeled.length && !check) ? 'A missing label proves nothing: platforms miss a lot of AI, and posters don’t always say.' : 'Labels come from the platform’s own page data. Most files lose their credentials on upload, so an empty result proves nothing.';
 }
 
 function renderAsked(asked) {
