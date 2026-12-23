@@ -21,6 +21,7 @@
   <section id="image-view" hidden>
     <div class="toolbar" role="toolbar" aria-label="Edit">
       <div class="tools" id="tools">
+        <button type="button" data-tool="select" title="Select: move or delete a mark (V)">Select</button>
         <button type="button" data-tool="arrow" aria-pressed="true" title="Arrow (A)">Arrow</button>
         <button type="button" data-tool="box" title="Box (B)">Box</button>
         <button type="button" data-tool="highlight" title="Highlight (H)">Highlight</button>
@@ -28,7 +29,7 @@
         <button type="button" data-tool="text" title="Text (T)">Text</button>
         <button type="button" data-tool="blur" title="Blur: pixelates an area">Blur</button>
         <button type="button" data-tool="redact" title="Redact: a solid black box, unrecoverable">Redact</button>
-        <button type="button" data-tool="crop" title="Crop (C)">Crop</button>
+        <button type="button" data-tool="crop" title="Crop: pull the edges in, or draw a new area (C)">Crop</button>
       </div>
       <div class="swatches" id="swatches" aria-label="Color">
         <button type="button" data-color="#e5484d" aria-pressed="true" title="Red"></button>
@@ -52,7 +53,19 @@
     <p class="note" id="image-note" hidden></p>
     <div class="stage" id="stage">
       <canvas id="canvas"></canvas>
-      <div class="crop" id="crop" hidden><div class="crop-actions"><button type="button" id="crop-apply" class="primary">Crop</button><button type="button" id="crop-cancel">Cancel</button></div></div>
+      <div class="crop" id="crop" hidden>
+        <span class="ch" data-h="nw"></span><span class="ch" data-h="n"></span><span class="ch" data-h="ne"></span><span class="ch" data-h="e"></span>
+        <span class="ch" data-h="se"></span><span class="ch" data-h="s"></span><span class="ch" data-h="sw"></span><span class="ch" data-h="w"></span>
+        <div class="crop-actions">
+          <span class="mono" id="crop-size"></span>
+          <select id="crop-aspect" aria-label="Shape">
+            <option value="">Free</option><option value="orig">Original</option><option value="1">Square</option>
+            <option value="1.3333">4:3</option><option value="1.5">3:2</option><option value="1.7778">16:9</option><option value="0.5625">9:16</option>
+          </select>
+          <button type="button" id="crop-apply" class="primary">Crop</button><button type="button" id="crop-cancel">Cancel</button>
+        </div>
+      </div>
+      <div class="picked" id="picked" hidden></div>
       <input type="text" id="text-input" class="text-input" hidden aria-label="Text">
     </div>
     <div class="parts" id="parts" hidden></div>
@@ -97,6 +110,19 @@
         <button type="button" id="rec-start" class="primary">Choose what to record</button>
         <button type="button" id="rec-stop" hidden>Stop</button>
         <span class="mono" id="rec-time"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- A screenshot of another window or the whole screen. -->
+  <section id="shot-view" hidden>
+    <div class="record">
+      <h2>Screenshot a window or your screen</h2>
+      <p>Chrome asks what to share. Scout takes one picture of it and opens it here to crop and mark up; nothing leaves this computer.</p>
+      <label>Wait <select id="shot-delay"><option value="0">no time</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select> before taking it, to open a menu or switch windows</label>
+      <div class="rec-actions">
+        <button type="button" id="shot-start" class="primary">Choose what to capture</button>
+        <span class="mono" id="shot-time"></span>
       </div>
     </div>
   </section>

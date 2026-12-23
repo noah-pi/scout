@@ -22,6 +22,7 @@ export const TOOLS = [
   { id: 'cap-area', group: 'capture', tile: true, icon: 'crop', label: 'Area', about: 'Drag an area or click an element', shortcut: 'Alt+Shift+C', sends: local },
   { id: 'rec-tab', group: 'capture', tile: true, icon: 'rec', label: 'Record', about: 'This tab, with its sound', shortcut: 'Alt+Shift+R', sends: local },
   { id: 'cap-visible', group: 'capture', icon: 'camera', label: 'Visible part', about: 'What fits on screen now', sends: local },
+  { id: 'cap-screen', group: 'capture', icon: 'crop', label: 'Screen or window', about: 'Another app or your whole screen, then crop', sends: local },
   { id: 'rec-screen', group: 'capture', icon: 'rec', label: 'Record screen', about: 'A window or the whole screen', sends: local },
   { id: 'cap-tabs', group: 'capture', icon: 'pdf', label: 'All tabs to PDF', about: 'Every tab in this window, joined', sends: local },
   { id: 'cap-list-open', group: 'capture', icon: 'pdf', label: 'Links to PDF', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address' } },

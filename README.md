@@ -83,6 +83,7 @@ Five extensions Scout replaces. For each: what the original does, according to i
 - The clean card scales servings (fractions print as a cook would write them: 1¼ cups, not 1.25), ticks off ingredients, marks the step you're on, and shows prep, cook and total time.
 - **Keep screen on** holds a wake lock while you cook. **Copy ingredients** gives you a shopping list. **Print** prints only the recipe.
 - A roundup with several recipes is left alone; the original would pull out whichever came first.
+- **Notes and tips** sit under the recipe: the post's own "Tips", "Notes", "Substitutions", "Storage", "Make ahead" and FAQ sections, which the original left behind in the article. In the clean view they come with the card's notes box and any schema.org tips. Taken as text and lists only, so ads and embeds stay behind; headers, footers, sidebars and comments are skipped.
 - Closed it by mistake? **Show recipe** in the panel brings it back.
 - Ads and video players inside a copied card are dropped.
 
@@ -140,7 +141,7 @@ cp local-config.example.json local-config.json   # in Scout's folder
 - **Load the whole page first** scrolls through once so lazy images appear, then returns you to where you were.
 - **Add page info**: title, date, address and page numbers in the margins.
 - **Full page image**: PNG or JPEG in tiles a GPU can hold, stitched together; a page taller than a browser can make into one image (32,767 pixels) is saved in parts.
-- **Area or element** (Alt+Shift+C): drag a rectangle, or click an element to capture all of it, even the parts below the window.
+- **Area or element** (Alt+Shift+C, or the Area tile): drag a rectangle, or click an element to take all of it, even the parts below the window. The selection then stays on the page to adjust: pull an edge or corner, drag inside to move it, nudge with the arrow keys (Shift for 10 px, Alt to resize). Drag to the top or bottom of the window and the page scrolls under you, so an area can be taller than the screen. Then **Edit** (Enter or a double-click), **Copy** (Ctrl+C or ⌘C; on an http:// page, which has no clipboard, it opens in the editor and copies from there), **Save** (S) straight to Downloads, or Esc.
 - **All tabs to PDF**, or **Links to PDF** for a pasted list of up to 50 addresses, joined into one PDF (each also available on its own).
 - Images open in the editor (below) for cropping, annotation, redaction, copying, printing and saving as PNG, JPG or PDF.
 
@@ -153,7 +154,9 @@ cp local-config.example.json local-config.json   # in Scout's folder
 **The original** (v3.3.9, about 300,000 users) takes screenshots of an area, the visible part or the whole page; records the tab, a window or the desktop as GIF, WebM or MP4; edits with text, arrows, drawing, resizing and rotation; and shares by download, clipboard or Google Drive. **Premium** adds unlimited recording length, 24 fps GIFs, boomerang loops, playback speed and frame editing. It collects "user activity" by its own privacy disclosure.
 
 **Scout does the same, with no limits and nothing collected:**
-- **Visible part**, **Area or element** and **Full page image** open in the capture editor: arrow, box, highlight, pen and text in six colors and three weights; crop; undo and redo; **Copy**, **PNG**, **JPG**, **PDF**, **Print**. Keys: A, B, H, P, T, C; Ctrl+Z and Ctrl+Shift+Z; Ctrl+C copies the picture.
+- **Visible part**, **Area or element** and **Full page image** open in the capture editor: arrow, box, highlight, pen and text in six colors and three weights; **Select** to move a mark or delete it (Delete); crop; undo and redo; **Copy**, **PNG**, **JPG**, **PDF**, **Print**. Keys: V, A, B, H, P, T, C; Ctrl+Z and Ctrl+Shift+Z; Ctrl+C copies the picture.
+- **Crop** opens on the whole picture with handles, so the quickest crop is pulling an edge in; drag inside to move the frame, outside to draw a new one. A shape menu holds Free, Original, Square, 4:3, 3:2, 16:9 or 9:16, and the size shows as you go. Enter or a double-click applies; Undo brings the whole picture back.
+- **Screen or window** (Tools tab) takes a screenshot of another app or your whole screen through Chrome's share picker, with an optional 3, 5 or 10 second wait to open a menu first, and opens it with the crop frame up: the way to take part of the screen outside the browser.
 - **Blur** pixelates in blocks too coarse to read text back; **Redact** is a solid black box that can't be undone in the saved file. Chrome Capture has neither.
 - **Stamp address and time** adds the page's address and the capture time under the picture.
 - **Record tab** (Alt+Shift+R, again to stop) records the tab with its sound, which keeps playing for you. **Record screen** records a screen, a window or a tab through Chrome's picker, with optional microphone narration mixed in. No time limit.

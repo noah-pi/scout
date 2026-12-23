@@ -11,7 +11,7 @@
 // ingredients, keeps the screen awake while you cook, copies the shopping
 // list and prints just the recipe. Closed recipes come back from the panel.
 import { rangerNode } from '../shared/mark.js';
-import { CARD_SELECTORS, formatMinutes, formatQuantity, pickRecipe, scaleIngredient } from '../shared/recipes.js';
+import { CARD_SELECTORS, NOTE_SELECTORS, formatMinutes, formatQuantity, isTipHeading, pickRecipe, scaleIngredient } from '../shared/recipes.js';
 import { UI } from './ui.js';
 
 const HOST_ID = 'scout-recipe';
@@ -39,6 +39,121 @@ function findCard() {
     if (all.length > 1) return null;
   }
   return null;
+}
+
+// --- Notes and tips ----------------------------------------------------------
+// What the cook wrote around the recipe: the card's own notes box, schema.org
+// tips, and the post's "Tips", "Notes", "Substitutions", "Storage" and FAQ
+// sections. Kept as text and lists only, so no ads or embeds come along.
+
+const SKIP = 'nav, footer, aside, header, form, [role="navigation"], [role="complementary"], #comments, .comments, .comment-list, [class*="related"], [class*="newsletter"], [class*="sidebar"], [class*="adthrive"], #scout-recipe';
+const BLOCKS = 'p, ul, ol, dl, blockquote, table';
+const MAX_SECTION = 2400;
+
+// A block's text, with list items kept as items.
+function blockItems(el) {
+  if (el.matches('ul, ol')) return [...el.querySelectorAll(':scope > li')].map((li) => li.innerText.trim()).filter(Boolean).map((t) => ({ li: t }));
+  if (el.matches('dl')) return [...el.querySelectorAll('dt')].map((dt) => ({ q: dt.innerText.trim(), a: dt.nextElementSibling?.matches('dd') ? dt.nextElementSibling.innerText.trim() : '' }));
+  const t = el.innerText.trim();
+  return t ? [{ p: t }] : [];
+}
+
+const level = (el) => Number(el.tagName[1]) || 7;
+
+// The blocks after a heading, up to the next heading of the same rank or
+// higher, wherever the theme has nested them.
+function sectionAfter(heading, taken) {
+  const items = [];
+  let size = 0;
+  let node = heading;
+  const rank = level(heading);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+  walker.currentNode = heading;
+  while ((node = walker.nextNode())) {
+    if (heading.contains(node)) continue;
+    if (/^H[1-6]$/.test(node.tagName)) {
+      if (level(node) <= rank) break;
+      // A smaller heading inside the section: a question, a sub-tip.
+      const t = node.innerText.trim();
+      if (t) items.push({ h: t });
+      taken.add(node);
+      continue;
+    }
+    if (node.closest(SKIP) || node.closest(CARD_SELECTORS.join(','))) {
+      if (node.matches(SKIP) || node.matches(CARD_SELECTORS.join(','))) break;
+      continue;
+    }
+    if (!node.matches(BLOCKS) || node.parentElement?.closest(BLOCKS)) continue;
+    for (const item of blockItems(node)) {
+      size += JSON.stringify(item).length;
+      items.push(item);
+    }
+    if (size > MAX_SECTION || items.length > 30) break;
+  }
+  return items;
+}
+
+function articleTips(card) {
+  const out = [];
+  const taken = new Set();
+  for (const hd of document.querySelectorAll('h2, h3, h4')) {
+    if (out.length >= 6) break;
+    if (taken.has(hd) || hd.closest(SKIP) || (card && card.contains(hd)) || hd.closest(CARD_SELECTORS.join(','))) continue;
+    const title = hd.innerText.replace(/\s+/g, ' ').trim();
+    if (!isTipHeading(title)) continue;
+    const items = sectionAfter(hd, taken);
+    if (items.length) out.push({ title, items });
+  }
+  return out;
+}
+
+function cardNotes(card) {
+  if (!card) return null;
+  for (const sel of NOTE_SELECTORS) {
+    const el = card.querySelector(sel);
+    if (!el) continue;
+    const items = [];
+    for (const b of el.querySelectorAll(BLOCKS)) if (!b.parentElement.closest(BLOCKS)) items.push(...blockItems(b));
+    if (!items.length && el.innerText.trim()) items.push({ p: el.innerText.trim() });
+    // The plugin's own "Notes" label is a heading the card already shows.
+    const cleaned = items.filter((i) => !(i.p && /^(recipe )?notes:?$/i.test(i.p)));
+    if (cleaned.length) return { title: 'Recipe notes', items: cleaned };
+  }
+  return null;
+}
+
+// The notes for the view: the card's notes box only when the card itself
+// isn't shown (it already holds them).
+function notesFor(found, mode) {
+  const sections = [];
+  if (mode === 'clean') {
+    const n = cardNotes(found.card);
+    if (n) sections.push(n);
+    if (found.recipe?.tips?.length) sections.push({ title: 'Tips', items: found.recipe.tips.map((t) => ({ li: t })) });
+  }
+  sections.push(...articleTips(found.card));
+  return sections;
+}
+
+function notesNode(sections) {
+  if (!sections.length) return null;
+  const body = sections.map((s) => {
+    const kids = [];
+    let list = null;
+    for (const item of s.items) {
+      if (item.li) {
+        if (!list) kids.push((list = h('ul', { class: 'tips' })));
+        list.append(h('li', {}, item.li));
+        continue;
+      }
+      list = null;
+      if (item.h) kids.push(h('h5', {}, item.h));
+      else if (item.q) kids.push(h('p', {}, h('b', {}, item.q)), item.a && h('p', {}, item.a));
+      else if (item.p) kids.push(h('p', {}, item.p));
+    }
+    return h('section', {}, h('h4', {}, s.title), ...kids);
+  });
+  return h('details', { class: 'notes', open: true }, h('summary', {}, 'Notes and tips'), ...body, h('p', { class: 'foot' }, 'Gathered by Scout from this page, as plain text.'));
 }
 
 function detect() {
@@ -82,12 +197,21 @@ const CSS = `
   ol li::before { content: counter(step); font-weight: 700; color: ${UI.blue}; }
   ol li.on { background: rgba(46,158,102,.1); }
   .foot { margin-top: 14px; font-size: 12px; color: #8a8c8b; }
+  .notes { padding: 14px 20px 18px; background: #fbfaf6; color: #1d1f1e; border-top: 1px solid #e6e8e7;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  .notes summary { cursor: pointer; font: 700 11px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: #6b6d6c; padding: 4px 0; }
+  .notes h4 { font-size: 14px; margin: 14px 0 4px; }
+  .notes h5 { font-size: 13px; margin: 10px 0 2px; }
+  .notes p { margin: 0 0 8px; }
+  .notes ul.tips { list-style: disc; padding-left: 20px; margin: 0 0 8px; }
+  .notes ul.tips li { margin: 0 0 4px; }
   @media (prefers-color-scheme: dark) {
     .bar { background: #1f2120; color: #e6e8e7; border-color: rgba(255,255,255,.12); }
     button { background: #2a2c2b; color: #e6e8e7; border-color: rgba(255,255,255,.2); }
     .clean { background: #161817; color: #e6e8e7; }
     .desc { color: #c8cac9; }
     .facts { border-color: #2c2e2d; }
+    .notes { background: #1b1d1c; color: #e6e8e7; border-color: #2c2e2d; }
   }`;
 
 const mark = () => rangerNode('mark');
@@ -245,6 +369,14 @@ function show(found, view) {
     clone.style.display = 'block';
     clone.style.padding = clone.style.padding || '10px';
     wrap.append(clone);
+  }
+  // Below the recipe, in Scout's own styles: what the cook adds around it.
+  const notes = notesNode(notesFor(found, mode));
+  if (notes) {
+    const notesHost = h('div');
+    const notesRoot = notesHost.attachShadow({ mode: 'open' });
+    notesRoot.append(h('style', {}, CSS), notes);
+    wrap.append(notesHost);
   }
   document.body.insertBefore(wrap, document.body.firstChild);
 

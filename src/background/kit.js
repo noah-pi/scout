@@ -327,6 +327,43 @@ async function cropVisible(tab, rect, dpr) {
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
+async function reencode(blob, type) {
+  const bmp = await createImageBitmap(blob);
+  const c = new OffscreenCanvas(bmp.width, bmp.height);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0);
+  bmp.close();
+  return c.convertToBlob({ type, quality: 0.92 });
+}
+
+// The worker has no clipboard; the page you were on does, and it still has
+// focus from the click on Copy. True, or why not: when the page won't allow it, the
+// capture then opens in the editor, whose Copy always works.
+async function copyInTab(tabId, blob) {
+  const dataUrl = await blobToDataUrl(blob);
+  const [{ result } = {}] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: async (url) => {
+      if (!navigator.clipboard?.write) return 'this page has no clipboard (not https)';
+      try {
+        // Decoded by hand: a page's security policy can refuse fetch('data:').
+        const bin = atob(url.slice(url.indexOf(',') + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const png = new Blob([bytes], { type: 'image/png' });
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        return true;
+      } catch (error) {
+        return String(error?.message ?? error);
+      }
+    },
+    args: [dataUrl],
+  }).catch((error) => [{ result: error.message }]);
+  return result ?? 'no answer from the page';
+}
+
 function openEditor(tab, id) {
   return chrome.tabs.create({ url: chrome.runtime.getURL(`src/capture/capture.html#${id}`), index: tab ? tab.index + 1 : undefined, openerTabId: tab?.id, windowId: tab?.windowId });
 }
@@ -374,9 +411,28 @@ async function capture({ tabId, mode }) {
     let blob;
     if (fits) blob = await cropVisible(tab, rect, rect.dpr);
     else blob = (await pageImage(tabId, options, { x: rect.x, y: rect.y, width: rect.width, height: rect.height })).parts[0];
-    const id = await putClip({ blob, kind: 'image', ...meta });
+    // The picker's own buttons: straight to Downloads, straight to the
+    // clipboard, or into the editor.
+    if (rect.action === 'save') {
+      const jpeg = options.image === 'jpeg';
+      const name = clipName(tab.url, tab.title, jpeg ? 'jpg' : 'png');
+      await download(jpeg ? await reencode(blob, 'image/jpeg') : blob, name);
+      return { saved: name };
+    }
+    let copyFailed;
+    if (rect.action === 'copy') {
+      const copied = await copyInTab(tabId, blob);
+      if (copied === true) {
+        notify('Copied to the clipboard');
+        return { copied: true };
+      }
+      copyFailed = copied;
+    }
+    // A page that can't copy (an http:// page has no clipboard) hands the
+    // picture to the editor, which copies it as it opens.
+    const id = await putClip({ blob, kind: 'image', ...meta, ...(copyFailed ? { autoCopy: true } : {}) });
     await openEditor(tab, id);
-    return { id };
+    return copyFailed ? { id, copyFailed } : { id };
   }
   if (mode === 'full') {
     const { parts } = await pageImage(tabId, options);
