@@ -5,6 +5,7 @@
 // to a one-line note you can click.
 import bundled from '../../data/page-rules.json';
 import { labelMatcher, onSite, validateRules } from '../shared/pagerules.js';
+import { hideListings } from './listings.js';
 import { NOTE_CSS as CAPSULE, makeNote } from './note.js';
 
 const host = location.hostname;
@@ -12,6 +13,7 @@ let folded = 0;
 let aiFolded = 0;
 let paused = 0;
 let hidden = {}; // rule key -> elements its selectors currently hide
+const listings = []; // [rule key, its sponsored listings (listings.js)]
 
 const report = () =>
   chrome.runtime.sendMessage({ type: 'calmCount', counts: { folded, aiFolded, paused, hidden } }).catch(() => {});
@@ -32,6 +34,7 @@ function counter(active) {
       }
       if (n) next[key] = n;
     }
+    for (const [key, l] of listings) if (l.count()) next[key] = (next[key] ?? 0) + l.count();
     if (JSON.stringify(next) !== JSON.stringify(hidden)) {
       hidden = next;
       report();
@@ -263,6 +266,12 @@ async function start() {
   const recount = counter(active.filter(([, r]) => r.selectors.length));
   new MutationObserver(recount).observe(document.documentElement, { childList: true, subtree: true });
   recount();
+
+  for (const [key, r] of active) {
+    const found = r.listings.length ? hideListings(r.listings, recount) : null;
+    if (found) listings.push([key, found]);
+  }
+  if (listings.length) chrome.runtime.onMessage.addListener((m) => void (m?.type === 'xray' && listings.forEach(([, l]) => l.xray(Boolean(m.on)))));
 
   const textRules = active.filter(([, r]) => r.textBlocks?.texts?.length && (r.textBlocks.container || r.textBlocks.boundary)).map(([, r]) => ({ ...r.textBlocks, selectors: r.selectors, matches: labelMatcher(r.textBlocks.texts), label: r.label }));
   const platform = aiOn ? Object.entries(rules.aiLabels.platforms).find(([, p]) => onSite(p.sites, host)) : null;

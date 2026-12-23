@@ -19,7 +19,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Stand-ins** | Some pages wait on the tracker they load (`ga()`, `googletag`, `apstag`) and break when it's blocked. For Google Analytics (analytics.js, ga.js), Google Tag Manager and gtag, Scorecard Research, Chartbeat, Google's ad tag and Amazon's ad tag, Scout serves a do-nothing copy from the extension instead, from uBlock Origin's resources. uBO Lite's own 20 redirect rules for EasyPrivacy and EasyList are kept too. The tracker never loads, and it's counted as blocked. Served with `use_dynamic_url`, so pages can't probe for them by a fixed address. |
 | **Ads** | EasyList, from uBO Lite's DNR build: about 3,200 block rules and 500 allow rules. Counted in the panel next to trackers. |
 | **Clean links** | Takes tracking off every address you open, click, type, paste or copy: ClearURLs' rules for about 200 sites plus Scout's own for share buttons, AMP copies sent to the real page, and gift-article tokens always kept. See [Clean links](#clean-links-replaces-clearurls-and-neat-url) below. |
-| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
+| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, sponsored listings on Amazon (see [Sponsored listings](#sponsored-listings)), Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
 | **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. Posts on X and LinkedIn aren't folded. |
 | **Slop filter** | On Google, Bing, DuckDuckGo, Brave Search and Startpage, results from about 1,100 AI-heavy sites (laylavish's CC0 HUGE AI Blocklist) fold to one quiet line; click to show. |
 | **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. A banner no rule knows gets autoconsent's general rule: if it has a "reject all" button (in 18 languages), Scout clicks it. Only autoconsent's own named snippets run in the page, never arbitrary code. |
@@ -48,7 +48,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Session recorders** | Blocks Hotjar, FullStory, Microsoft Clarity, LogRocket and about 20 others that replay your clicks and typing. If you allow them, Scout flags them on login and payment pages. |
 | **Unwrapped links** | Click-logging redirects (Google, Facebook, Instagram, YouTube, Bing, LinkedIn, Outlook SafeLinks and others) are rewritten to their destination at the moment you click; `ping` beacons are removed. |
 | **Notification prompts** | A prompt that arrives before you've done anything on the page is held back. Shields links to Chrome's list of sites you've allowed. |
-| **Affiliate links** | Links that pay the site (Amazon tags, Skimlinks, Impact, CJ, Rakuten, Awin and others) get a small `$` and a tooltip; the panel counts them by network. |
+| **Affiliate links** | Links that pay the site (Amazon tags, Skimlinks, Impact, CJ, Rakuten, Awin and others) get a small `$` and a tooltip; the panel counts them by network. So do links the site itself marks `rel="sponsored"`. A “best of” page also gets one line under its headline: “31 of 34 links pay the publisher”. It counts each destination once, inside the story only, and needs at least three that pay. |
 | **Story dates** | Articles more than a year old are dated in the panel; at two years the page gets a note above the headline ("From 2019 · Published Mar 12, 2019, 7 years ago; updated yesterday"). Read from the page's own metadata. |
 | **Dark patterns** | On shop and sign-up pages: countdown timers, invented scarcity, pre-ticked add-ons and guilt-trip opt-outs are named in the panel and outlined on the page. |
 | **Tracked email (Gmail)** | Names the tracker when an email carries an open pixel or tracked links (Mailchimp, HubSpot, Mailtrack, Superhuman and about 30 others), read through Gmail's image proxy. |
@@ -67,7 +67,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
-| **Page tools** | New in v0.10: five more. Any table or list as a CSV with its source, what a site is built with, a color picker, a font finder, and bylines back on the New York Times' front pages. See [Page tools](#page-tools) below. |
+| **Page tools** | New in v0.10: five more. Any table or list as a CSV with its source, what a site is built with, a color picker, a font finder, and bylines back on news front pages. See [Page tools](#page-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -300,7 +300,7 @@ Five more extensions, folded in. None needed a new required permission.
 | **What it's built with** | Tools → What it's built with | Nothing |
 | **Color picker** | Tools → Pick a color | Nothing |
 | **Font finder** | Tools → Find a font | Nothing |
-| **Times bylines** | Automatic on nytimes.com front pages (Settings → Reading) | Requests to nytimes.com only, without cookies |
+| **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
 
 ### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
 
@@ -328,9 +328,17 @@ Chrome's own eyedropper, which samples anywhere on the screen. The hex is copied
 
 Point at text for the font, size, weight, line height and color. CSS lists the fonts a page asks for; Scout measures the text to name the one that was drawn, and says where a web font came from. Click to pin the card and copy the CSS.
 
-### Times bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
+### Front-page bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
 
 Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. A story the Times or another extension already signs is left alone. Drawn as the original drew it: the names alone, in the Times' own gray serif. Written from scratch; no code from the original.
+
+The same runs on AP, CNN, the BBC, the Guardian, NPR, USA Today, NBC News, CBS News, ABC News, Fox News, Al Jazeera, the Washington Post, the Los Angeles Times, Politico, Le Monde, El País and Der Spiegel (`src/shared/newsrooms.js`). There, stories are recognized by the shape of their address, and names come from each story's own page: its JSON-LD, then its author tags. Only people are named; a story credited to a desk, a wire or the outlet gets no line. Reuters, Bloomberg, the Wall Street Journal and the Financial Times are left out because their bot checks would likely turn the requests away.
+
+## Sponsored listings
+
+What [De-Sponsor](https://chromewebstore.google.com/detail/gdkfehnloabjkmccddnjckpnlhcdcalh) does, written fresh: paid listings, banners and all-paid carousels disappear from Amazon search, and the sponsored strips from product pages, on every Amazon country site. The selectors are data (`listings` in `data/page-rules.json`), so a redesign is fixed without a new version.
+
+It fails open. Nothing is hidden unless results that aren't ads are on screen; if nearly everything looks like an ad, Scout assumes it is misreading the page and hides nothing; a carousel with even one unpaid pick stays; and anything hidden comes back if it turns out to be real. **Mark Scout's changes** shows what was taken away.
 
 ## Where this came from
 
@@ -362,7 +370,7 @@ src/background/origin.js    where this came from: the page check, watermark reco
 src/content/origin-main.js, origin.js, pagecheck.js  platform labels from page data, the line under a post, marks on images
 src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
-src/shared/grab.js, techstack.js, color.js, fonts.js, bylines.js  the page tools' logic; src/content/ has the page side of each, src/sidepanel/inspect-tools.js the panel's
+src/shared/grab.js, techstack.js, color.js, fonts.js, bylines.js, newsrooms.js  the page tools' logic; src/content/ has the page side of each, src/sidepanel/inspect-tools.js the panel's
 src/background/tech.js, grab.js  what a site is built with; saving and archiving grabbed tables
 data/tech.json          technology fingerprints (generated)
 data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
@@ -451,7 +459,7 @@ Scout runs on its own. What you decide is how much it says.
 - The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
-- The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
+- The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. The other newsrooms' bylines, Amazon's listings and the “best of” line were only checked against modeled pages, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - YouTube Shorts get no line on the page; the panel shows the label instead.
 - TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
@@ -472,8 +480,9 @@ Scout runs on its own. What you decide is how much it says.
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
 12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
 13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
-14. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-15. Trace a quote to its earliest source (a paid Claude search; opt-in)
+14. ~~v0.12: sponsored listings on Amazon, bylines on more front pages, who gets paid in “best of” lists~~
+15. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+16. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
