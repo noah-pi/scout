@@ -81,11 +81,12 @@ const ICONS = {
   light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
   dark: { 16: 'icons/dark/icon-16.png', 32: 'icons/dark/icon-32.png' },
 };
-// Automatic follows the reports; Light or Dark (Settings → Chrome) pins it,
-// for a toolbar whose mode differs from what pages see.
+// Light glyphs for a dark toolbar by default, since Scout's user is nearly
+// always in dark mode. Settings → Chrome can pick the light-toolbar set, or
+// Automatic, which follows what pages report.
 let toolbarDark = null;
 let reportedDark = false;
-let iconScheme = 'auto';
+let iconScheme = 'dark';
 async function applyIcon() {
   const dark = iconScheme === 'auto' ? reportedDark : iconScheme === 'dark';
   if (dark === toolbarDark) return false;
@@ -100,13 +101,13 @@ async function setScheme(dark) {
   return applyIcon();
 }
 async function setIconScheme(value) {
-  iconScheme = ['light', 'dark'].includes(value) ? value : 'auto';
+  iconScheme = ['light', 'dark', 'auto'].includes(value) ? value : 'dark';
   await chrome.storage.local.set({ iconScheme });
   return applyIcon();
 }
 const iconReady = chrome.storage.local.get(['reportedDark', 'iconScheme']).then(({ reportedDark: dark, iconScheme: pinned }) => {
   reportedDark = Boolean(dark);
-  iconScheme = pinned ?? 'auto';
+  iconScheme = pinned ?? 'dark';
   return applyIcon();
 });
 installAlerts();

@@ -17,7 +17,20 @@ after(async () => {
 
 const stored = () => browser.probe.evaluate(() => chrome.storage.local.get('toolbarDark').then((r) => r.toolbarDark));
 
-test('a dark page switches the toolbar icon to the dark set, and back', async () => {
+const pick = (value) => browser.probe.evaluate((v) => {
+  const select = document.getElementById('icon-scheme');
+  select.value = v;
+  select.dispatchEvent(new Event('change'));
+}, value);
+
+test('out of the box the icon is the set for a dark toolbar', async () => {
+  for (let i = 0; i < 30 && (await stored()) !== true; i++) await browser.probe.waitForTimeout(100);
+  assert.equal(await stored(), true);
+  assert.equal(await browser.probe.evaluate(() => document.getElementById('icon-scheme').value), 'dark');
+});
+
+test('on Automatic, a dark page switches the toolbar icon to the dark set, and back', async () => {
+  await pick('auto');
   const page = await browser.context.newPage();
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`http://example.com:${server.port}/`);
@@ -30,11 +43,6 @@ test('a dark page switches the toolbar icon to the dark set, and back', async ()
 });
 
 test('Settings can pin the icon to light or dark, and hand it back', async () => {
-  const pick = (value) => browser.probe.evaluate((v) => {
-    const select = document.getElementById('icon-scheme');
-    select.value = v;
-    select.dispatchEvent(new Event('change'));
-  }, value);
   await pick('dark');
   for (let i = 0; i < 30 && (await stored()) !== true; i++) await browser.probe.waitForTimeout(100);
   assert.equal(await stored(), true, 'pinned dark on a light page');
@@ -68,5 +76,5 @@ test('the icons are bare glyphs: transparent corners, in Chrome toolbar gray', a
   assert.deepEqual(pixels.light.ink, [0x47, 0x47, 0x47, 255]);
   assert.deepEqual(pixels.dark.ink, [0xc7, 0xc7, 0xc7, 255]);
   const manifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url)));
-  assert.equal(manifest.action.default_icon['16'], 'icons/icon-16.png');
+  assert.equal(manifest.action.default_icon['16'], 'icons/dark/icon-16.png');
 });

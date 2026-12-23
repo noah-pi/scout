@@ -583,7 +583,7 @@ const darkMode = matchMedia('(prefers-color-scheme: dark)');
 const tellScheme = () => chrome.runtime.sendMessage({ type: 'scheme', dark: darkMode.matches }).catch(() => {});
 tellScheme();
 darkMode.addEventListener('change', tellScheme);
-chrome.storage.local.get('iconScheme').then(({ iconScheme = 'auto' }) => ($('icon-scheme').value = iconScheme));
+chrome.storage.local.get('iconScheme').then(({ iconScheme = 'dark' }) => ($('icon-scheme').value = iconScheme));
 $('icon-scheme').onchange = (e) => chrome.runtime.sendMessage({ type: 'iconScheme', value: e.target.value }).catch(() => {});
 const seen = () => document.visibilityState === 'visible' && chrome.runtime.sendMessage({ type: 'seen' }).catch(() => {});
 seen();
