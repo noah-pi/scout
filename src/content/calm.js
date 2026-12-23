@@ -79,13 +79,79 @@ function fold(block, why, counter) {
   return true;
 }
 
-// From a label, the largest block that still contains none of `boundary`:
-// for Google, everything around "AI Overview" up to, not including, the first
-// real result. Survives Google renaming its classes, which it does often.
-function climb(el, boundary) {
-  let block = el;
-  for (let up = el.parentElement; up && up !== document.body && !up.querySelector(boundary); up = up.parentElement) block = up;
-  return block === el ? null : block;
+const onScreen = (el) => el.getClientRects().length > 0;
+
+// Blocks found by a heading and bounded by real results: for Google,
+// everything around "AI Overview" up to, not including, the first result.
+// Survives Google renaming its classes, which it does often.
+//
+// Results matter more than hiding, so a block folds only while a result is on
+// screen outside it. Google can send the heading before any result, or change
+// how results are marked up; "no result inside" then says nothing, and
+// climbing would take the whole page. Every change to the page checks again:
+// a fold that has come to hold a result opens and folds tighter.
+function boundedFolds(rule, onFold) {
+  const labels = new Map(); // label -> its fold { block, note }, or null
+  const shown = new WeakSet(); // labels you brought back with Show
+
+  const holdsContent = (block) => [rule.protect, rule.boundary].some((s) => s && (block.matches(s) || block.querySelector(s)));
+  const resultOutside = (block, results) => results.some((r) => !block.contains(r) && onScreen(r));
+
+  function climb(el) {
+    let block = null;
+    for (let up = el.parentElement; up && up !== document.body && !holdsContent(up); up = up.parentElement) block = up;
+    return block;
+  }
+
+  // A block can run wider than the column of results, under a side rail;
+  // line the note up with the results so it isn't covered.
+  function align(note, results) {
+    note.style.marginLeft = '';
+    const result = results.find(onScreen);
+    if (!result || !onScreen(note)) return;
+    const gap = result.closest('a').getBoundingClientRect().left - note.getBoundingClientRect().left;
+    if (gap > 0) note.style.marginLeft = `${gap}px`;
+  }
+
+  function settle() {
+    if (!labels.size) return;
+    const results = [...document.querySelectorAll(rule.boundary)];
+    for (const [el, fold] of labels) {
+      if (fold) {
+        if (el.isConnected && fold.block.contains(el) && !holdsContent(fold.block) && resultOutside(fold.block, results)) {
+          align(fold.note, results);
+          continue;
+        }
+        fold.block.removeAttribute('data-scout-calm');
+        fold.note.remove();
+        labels.set(el, null);
+        onFold(-1);
+      }
+      if (!el.isConnected) {
+        labels.delete(el);
+        continue;
+      }
+      const block = climb(el);
+      if (!block || block.closest('[data-scout-calm]') || !resultOutside(block, results)) continue;
+      const note = makeNote('scout-calm-note', rule.note ?? 'Hidden by Calm', () => {
+        block.removeAttribute('data-scout-calm');
+        block.setAttribute('data-scout-shown', '');
+        labels.delete(el);
+        shown.add(el);
+      });
+      block.setAttribute('data-scout-calm', '');
+      block.before(note);
+      align(note, results);
+      labels.set(el, { block, note });
+      onFold(1);
+    }
+  }
+
+  return {
+    // A result can itself be titled "AI Overview"; its title stays.
+    add: (el) => !labels.has(el) && !shown.has(el) && !el.closest(rule.boundary) && labels.set(el, null),
+    settle,
+  };
 }
 
 // Short elements whose whole text matches, e.g. a label chip reading "AI info".
@@ -151,9 +217,10 @@ async function start() {
   const aiOn = shields?.aiLabels !== false;
 
   const active = Object.entries(rules.calm).filter(([k, r]) => enabled[k] && onSite(r.sites, host));
-  const selectors = active.flatMap(([, r]) => r.selectors);
+  const unlessShown = ':not([data-scout-shown], [data-scout-shown] *, :has([data-scout-shown]))';
+  const selectors = active.flatMap(([, r]) => (r.textBlocks ? r.selectors.map((s) => s + unlessShown) : r.selectors));
   // One rule per selector: an invalid selector then fails alone instead of
-  // voiding the whole list.
+  // voiding the whole list. What you brought back with Show stays back.
   css(NOTE_CSS);
   const hides = css(selectors.map((s) => `\n${s} { display: none !important; }`).join(''));
   xrayable(hides, active.filter(([, r]) => r.selectors.length));
@@ -167,12 +234,26 @@ async function start() {
   const aiMatches = platform ? labelMatcher(rules.aiLabels.texts) : null;
   if (!textRules.length && !platform) return;
 
+  const bounded = new Map(
+    textRules
+      .filter((r) => r.boundary)
+      .map((r) => [
+        r,
+        boundedFolds(r, (n) => {
+          folded += n;
+          report();
+        }),
+      ]),
+  );
+  const settle = () => bounded.forEach((b) => b.settle());
+
   const scan = (root) => {
     if (!root?.querySelectorAll && root !== document) return;
     let changed = false;
     for (const rule of textRules) {
       for (const el of labelled(root, rule.matches)) {
-        changed = fold(rule.boundary ? climb(el, rule.boundary) : el.closest(rule.container), rule.note ?? 'Hidden by Calm', () => folded++) || changed;
+        if (rule.boundary) bounded.get(rule).add(el);
+        else changed = fold(el.closest(rule.container), rule.note ?? 'Hidden by Calm', () => folded++) || changed;
       }
     }
     if (platform) {
@@ -192,10 +273,17 @@ async function start() {
       frame = null;
       for (const n of pending) if (n?.isConnected) scan(n);
       pending.clear();
+      settle();
     });
   }).observe(document.documentElement, { childList: true, subtree: true });
-  if (document.body) scan(document.body);
-  else addEventListener('DOMContentLoaded', () => scan(document.body), { once: true });
+  const first = () => {
+    scan(document.body);
+    settle();
+  };
+  if (document.body) first();
+  else addEventListener('DOMContentLoaded', first, { once: true });
+  // Layout can shift with no change to the page's elements.
+  if (bounded.size) for (const type of ['load', 'resize']) addEventListener(type, settle);
 }
 
 start();

@@ -27,6 +27,7 @@ export function validateRules(raw, isValidSelector = () => true) {
             texts: strings(rule.textBlocks.texts, MAX.texts, MAX.text),
             container: sel([rule.textBlocks.container])[0] ?? null,
             boundary: sel([rule.textBlocks.boundary])[0] ?? null,
+            protect: sel([rule.textBlocks.protect])[0] ?? null,
             note: strings([rule.textBlocks.note], 1, 80)[0] ?? null,
           }
         : undefined,

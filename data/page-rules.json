@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "updated": "2026-10-20",
+  "version": 3,
+  "updated": "2026-12-23",
   "note": "Page rules for Scout's calm layer and AI-label filter. Scout fetches this file daily from the repo; it can only hide things (CSS selectors and text patterns, never code). Edit, push, and every install picks it up within a day.",
   "calm": {
     "shorts": {
@@ -27,11 +27,11 @@
     "aiOverviews": {
       "label": "Hide Google's AI Overviews",
       "sites": [
-        "google.*"
+        "www.google.*"
       ],
       "selectors": [
-        ".M8OgIe",
-        "div[jscontroller='EYwa3d']"
+        ":root:has(a h3) .M8OgIe:not(:has(a h3, #rso, #search))",
+        ":root:has(a h3) div[jscontroller='EYwa3d']:not(:has(a h3, #rso, #search))"
       ],
       "textBlocks": {
         "texts": [
@@ -48,9 +48,10 @@
         ],
         "container": "#rso > div, [data-hveid]",
         "boundary": "a h3",
+        "protect": "main, [role='main'], [role='navigation'], #searchform, #rcnt, #center_col, #search, #rso",
         "note": "Google AI Overview"
       },
-      "note_on_textBlocks": "From the AI Overview heading, Scout folds the largest block that holds no organic result (a link with an h3). Class names are a fallback; Google renames them often."
+      "note_on_textBlocks": "From the AI Overview heading, Scout folds the largest block that holds no organic result (a link with an h3) and none of the page structure in protect. It folds nothing until a result is on screen outside the block, so results always win over hiding. Class names are a fallback; Google renames them often."
     },
     "chat": {
       "label": "Hide chat bubbles",
