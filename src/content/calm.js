@@ -80,6 +80,7 @@ function fold(block, why, counter) {
 }
 
 const onScreen = (el) => el.getClientRects().length > 0;
+const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 // Blocks found by a heading and bounded by real results: for Google,
 // everything around "AI Overview" up to, not including, the first result.
@@ -92,7 +93,7 @@ const onScreen = (el) => el.getClientRects().length > 0;
 // a fold that has come to hold a result opens and folds tighter.
 function boundedFolds(rule, onFold) {
   const labels = new Map(); // label -> its fold { block, note }, or null
-  const shown = new WeakSet(); // labels you brought back with Show
+  let shown = false; // Show brings back every block, for as long as the page is open
 
   const holdsContent = (block) => [rule.protect, rule.boundary].some((s) => s && (block.matches(s) || block.querySelector(s)));
   const resultOutside = (block, results) => results.some((r) => !block.contains(r) && onScreen(r));
@@ -103,14 +104,53 @@ function boundedFolds(rule, onFold) {
     return block;
   }
 
+  // Google keeps the heading in panels it hasn't opened. Folding one of those
+  // hides nothing and leaves a note about nothing. A block that Scout's own
+  // selectors hide does count.
+  const cssHidden = (el) =>
+    rule.selectors.some((s) => {
+      try {
+        return el.closest(s);
+      } catch {
+        return false;
+      }
+    });
+  const hasContent = (el, block) => cssHidden(el) || (onScreen(block) && block.innerText.trim() !== '');
+  // Opening such a panel can change only styles; its size tells.
+  const opened = new ResizeObserver(() => settle());
+
   // A block can run wider than the column of results, under a side rail;
-  // line the note up with the results so it isn't covered.
-  function align(note, results) {
-    note.style.marginLeft = '';
-    const result = results.find(onScreen);
-    if (!result || !onScreen(note)) return;
-    const gap = result.closest('a').getBoundingClientRect().left - note.getBoundingClientRect().left;
-    if (gap > 0) note.style.marginLeft = `${gap}px`;
+  // line the note up with the results so it isn't covered. Where two notes
+  // would land on each other, one is enough: Show opens every block.
+  function place(results) {
+    const left = Math.min(...results.filter(onScreen).map((r) => r.closest('a').getBoundingClientRect().left).filter((x) => x >= 0));
+    const placed = [];
+    for (const fold of labels.values()) {
+      if (!fold) continue;
+      const { style } = fold.note;
+      style.marginLeft = '';
+      style.display = '';
+      if (!onScreen(fold.note)) continue;
+      const gap = left - fold.note.getBoundingClientRect().left;
+      if (gap > 0 && gap < innerWidth) style.marginLeft = `${gap}px`;
+      const rect = fold.note.getBoundingClientRect();
+      if (placed.some((p) => overlap(p, rect))) style.display = 'none';
+      else placed.push(rect);
+    }
+  }
+
+  function open(el, fold) {
+    fold.block.removeAttribute('data-scout-calm');
+    fold.note.remove();
+    labels.set(el, null);
+  }
+
+  function showAll() {
+    shown = true;
+    document.documentElement.setAttribute('data-scout-shown', '');
+    for (const [el, fold] of labels) if (fold) open(el, fold);
+    labels.clear();
+    opened.disconnect();
   }
 
   function settle() {
@@ -118,13 +158,8 @@ function boundedFolds(rule, onFold) {
     const results = [...document.querySelectorAll(rule.boundary)];
     for (const [el, fold] of labels) {
       if (fold) {
-        if (el.isConnected && fold.block.contains(el) && !holdsContent(fold.block) && resultOutside(fold.block, results)) {
-          align(fold.note, results);
-          continue;
-        }
-        fold.block.removeAttribute('data-scout-calm');
-        fold.note.remove();
-        labels.set(el, null);
+        if (el.isConnected && fold.block.contains(el) && !holdsContent(fold.block) && resultOutside(fold.block, results)) continue;
+        open(el, fold);
         onFold(-1);
       }
       if (!el.isConnected) {
@@ -133,23 +168,23 @@ function boundedFolds(rule, onFold) {
       }
       const block = climb(el);
       if (!block || block.closest('[data-scout-calm]') || !resultOutside(block, results)) continue;
-      const note = makeNote('scout-calm-note', rule.note ?? 'Hidden by Calm', () => {
-        block.removeAttribute('data-scout-calm');
-        block.setAttribute('data-scout-shown', '');
-        labels.delete(el);
-        shown.add(el);
-      });
+      if (!hasContent(el, block)) {
+        opened.observe(block);
+        opened.observe(el);
+        continue;
+      }
+      const note = makeNote('scout-calm-note', rule.note ?? 'Hidden by Calm', showAll);
       block.setAttribute('data-scout-calm', '');
       block.before(note);
-      align(note, results);
       labels.set(el, { block, note });
       onFold(1);
     }
+    place(results);
   }
 
   return {
     // A result can itself be titled "AI Overview"; its title stays.
-    add: (el) => !labels.has(el) && !shown.has(el) && !el.closest(rule.boundary) && labels.set(el, null),
+    add: (el) => !shown && !labels.has(el) && !el.closest(rule.boundary) && labels.set(el, null),
     settle,
   };
 }
@@ -217,7 +252,7 @@ async function start() {
   const aiOn = shields?.aiLabels !== false;
 
   const active = Object.entries(rules.calm).filter(([k, r]) => enabled[k] && onSite(r.sites, host));
-  const unlessShown = ':not([data-scout-shown], [data-scout-shown] *, :has([data-scout-shown]))';
+  const unlessShown = ':not([data-scout-shown] *)';
   const selectors = active.flatMap(([, r]) => (r.textBlocks ? r.selectors.map((s) => s + unlessShown) : r.selectors));
   // One rule per selector: an invalid selector then fails alone instead of
   // voiding the whole list. What you brought back with Show stays back.
@@ -229,7 +264,7 @@ async function start() {
   new MutationObserver(recount).observe(document.documentElement, { childList: true, subtree: true });
   recount();
 
-  const textRules = active.filter(([, r]) => r.textBlocks?.texts?.length && (r.textBlocks.container || r.textBlocks.boundary)).map(([, r]) => ({ ...r.textBlocks, matches: labelMatcher(r.textBlocks.texts), label: r.label }));
+  const textRules = active.filter(([, r]) => r.textBlocks?.texts?.length && (r.textBlocks.container || r.textBlocks.boundary)).map(([, r]) => ({ ...r.textBlocks, selectors: r.selectors, matches: labelMatcher(r.textBlocks.texts), label: r.label }));
   const platform = aiOn ? Object.entries(rules.aiLabels.platforms).find(([, p]) => onSite(p.sites, host)) : null;
   const aiMatches = platform ? labelMatcher(rules.aiLabels.texts) : null;
   if (!textRules.length && !platform) return;
