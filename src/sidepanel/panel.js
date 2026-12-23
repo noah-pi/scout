@@ -986,6 +986,7 @@ $('cap-pdf').onclick = capture('pdf', (r) => `Saved to Downloads/${r.saved}${r.p
 $('cap-full').onclick = capture('full', () => 'Opened in a new tab to edit and save.');
 $('cap-visible').onclick = capture('visible', () => 'Opened in a new tab to edit and save.');
 $('cap-area').onclick = capture('area', () => 'Opened in a new tab to edit and save.');
+$('cap-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#shot') });
 $('rec-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
 $('rec-tab').onclick = async (e) =>
   busy(e.currentTarget, async () => {

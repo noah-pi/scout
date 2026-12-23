@@ -6,6 +6,7 @@
 //   #<id>[,<id>…]   screenshots or a recording, from the capture store
 //   #merge=<ids>    PDFs of several tabs, to join
 //   #record         screen, window or tab recording
+//   #shot           a screenshot of another window or the whole screen
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { PDFDocument } from 'pdf-lib';
 import { clipName, getClip, putClip } from '../shared/clipstore.js';
@@ -15,7 +16,7 @@ const mb = (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB
 const status = (text) => ($('status').textContent = text);
 
 function show(view) {
-  for (const v of ['image-view', 'video-view', 'record-view', 'merge-view', 'empty-view']) $(v).hidden = v !== view;
+  for (const v of ['image-view', 'video-view', 'record-view', 'shot-view', 'merge-view', 'empty-view']) $(v).hidden = v !== view;
 }
 
 async function save(blob, name) {
@@ -47,6 +48,9 @@ const ed = {
   width: 4,
   drawing: null,
   crop: null,
+  cropDrag: null,
+  picked: null,
+  moving: null,
 };
 
 const canvas = $('canvas');
@@ -147,35 +151,212 @@ function point(e) {
 function setTool(tool) {
   ed.tool = tool;
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
-  if (tool !== 'crop') cancelCrop();
+  canvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  if (tool !== 'select') pick(null);
+  if (tool === 'crop') startCrop();
+  else cancelCrop();
+}
+
+// --- Crop --------------------------------------------------------------------
+// Opens on the whole picture, so the quickest crop is pulling an edge in.
+// Drag an edge or corner to resize, inside to move, outside to draw afresh;
+// the shape menu holds a ratio; Enter or a double-click applies.
+
+const screenScale = () => canvas.getBoundingClientRect().width / canvas.width;
+
+function cropAspect() {
+  const v = $('crop-aspect').value;
+  if (v === 'orig') return canvas.width / canvas.height;
+  return Number(v) || null;
+}
+
+function startCrop() {
+  if (!ed.base) return;
+  ed.crop = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  if (cropAspect()) fitAspect('se');
+  showCrop();
 }
 
 function cancelCrop() {
   ed.crop = null;
+  ed.cropDrag = null;
   $('crop').hidden = true;
 }
 
+function clampCrop() {
+  const c = ed.crop;
+  c.w = Math.min(Math.max(c.w, 1), canvas.width);
+  c.h = Math.min(Math.max(c.h, 1), canvas.height);
+  c.x = Math.min(Math.max(c.x, 0), canvas.width - c.w);
+  c.y = Math.min(Math.max(c.y, 0), canvas.height - c.h);
+}
+
+// Holds the chosen ratio, keeping the corner opposite the one being pulled.
+function fitAspect(handle = 'se') {
+  const ratio = cropAspect();
+  const c = ed.crop;
+  if (!ratio || !c) return;
+  const right = c.x + c.w;
+  const bottom = c.y + c.h;
+  let w = c.w;
+  let h = w / ratio;
+  if (handle === 'n' || handle === 's') w = (h = c.h) * ratio;
+  else if (handle.length === 2 && c.h * ratio > c.w) w = (h = c.h) * ratio;
+  else h = w / ratio;
+  const maxW = Math.min(canvas.width, canvas.height * ratio);
+  if (w > maxW) w = maxW, h = w / ratio;
+  c.w = w;
+  c.h = h;
+  if (handle.includes('w')) c.x = right - w;
+  if (handle.includes('n')) c.y = bottom - h;
+  clampCrop();
+}
+
 function showCrop() {
-  const r = norm(ed.crop);
-  const scale = canvas.getBoundingClientRect().width / canvas.width;
-  Object.assign($('crop').style, { left: `${r.x * scale}px`, top: `${r.y * scale}px`, width: `${r.w * scale}px`, height: `${r.h * scale}px` });
-  $('crop').hidden = r.w < 4 || r.h < 4;
+  const c = ed.crop;
+  if (!c) return;
+  const k = screenScale();
+  const el = $('crop');
+  Object.assign(el.style, { left: `${c.x * k}px`, top: `${c.y * k}px`, width: `${c.w * k}px`, height: `${c.h * k}px` });
+  el.hidden = false;
+  // Near the bottom of the window, the buttons move inside the frame.
+  const stage = $('stage').getBoundingClientRect();
+  el.classList.toggle('flip', stage.top + (c.y + c.h) * k + 50 > innerHeight && c.h * k > 90);
+  $('crop-size').textContent = `${Math.round(c.w)} × ${Math.round(c.h)}`;
+  $('crop-apply').disabled = c.w < 4 || c.h < 4;
+}
+
+// Which part of the crop frame a point (in picture pixels) is on.
+function cropHit(x, y) {
+  const c = ed.crop;
+  if (!c) return null;
+  const tol = 10 / screenScale();
+  const nearL = Math.abs(x - c.x) < tol;
+  const nearR = Math.abs(x - (c.x + c.w)) < tol;
+  const nearT = Math.abs(y - c.y) < tol;
+  const nearB = Math.abs(y - (c.y + c.h)) < tol;
+  const inX = x > c.x - tol && x < c.x + c.w + tol;
+  const inY = y > c.y - tol && y < c.y + c.h + tol;
+  const v = nearT && inX ? 'n' : nearB && inX ? 's' : '';
+  const h = nearL && inY ? 'w' : nearR && inY ? 'e' : '';
+  if (v || h) return v + h;
+  if (x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h) return 'move';
+  return null;
+}
+
+const CROP_CURSOR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', move: 'move' };
+
+function cropDown(x, y) {
+  const hit = cropHit(x, y);
+  ed.cropDrag = { mode: hit ?? 'draw', ox: x, oy: y, start: { ...ed.crop } };
+  if (!hit) ed.crop = { x, y, w: 0, h: 0 };
+}
+
+function cropMove(x, y) {
+  const d = ed.cropDrag;
+  if (!d) {
+    canvas.style.cursor = CROP_CURSOR[cropHit(x, y)] ?? 'crosshair';
+    return;
+  }
+  const s = d.start;
+  const c = ed.crop;
+  x = Math.min(Math.max(x, 0), canvas.width);
+  y = Math.min(Math.max(y, 0), canvas.height);
+  if (d.mode === 'move') {
+    Object.assign(c, { x: s.x + x - d.ox, y: s.y + y - d.oy });
+    clampCrop();
+  } else if (d.mode === 'draw') {
+    Object.assign(c, { x: Math.min(d.ox, x), y: Math.min(d.oy, y), w: Math.abs(x - d.ox), h: Math.abs(y - d.oy) });
+    fitAspect(`${y < d.oy ? 'n' : 's'}${x < d.ox ? 'w' : 'e'}`);
+  } else {
+    let x1 = s.x;
+    let y1 = s.y;
+    let x2 = s.x + s.w;
+    let y2 = s.y + s.h;
+    if (d.mode.includes('w')) x1 = Math.min(x, x2 - 4);
+    if (d.mode.includes('e')) x2 = Math.max(x, x1 + 4);
+    if (d.mode.includes('n')) y1 = Math.min(y, y2 - 4);
+    if (d.mode.includes('s')) y2 = Math.max(y, y1 + 4);
+    Object.assign(c, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+    fitAspect(d.mode);
+  }
+  showCrop();
 }
 
 async function applyCrop() {
-  const r = norm(ed.crop);
-  if (r.w < 4 || r.h < 4) return cancelCrop();
+  const c = ed.crop;
+  if (!c || c.w < 4 || c.h < 4) return;
+  if (c.x <= 0 && c.y <= 0 && c.w >= canvas.width && c.h >= canvas.height) return setTool('arrow');
   const flat = await flatten();
   ed.history.push({ base: ed.base, objects: ed.objects });
-  const tmp = new OffscreenCanvas(Math.round(r.w), Math.round(r.h));
-  tmp.getContext('2d').drawImage(flat, Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), 0, 0, Math.round(r.w), Math.round(r.h));
+  const r = { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
+  const tmp = new OffscreenCanvas(r.w, r.h);
+  tmp.getContext('2d').drawImage(flat, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
   ed.base = await createImageBitmap(tmp);
   ed.objects = [];
   ed.undone = [];
+  sizeCanvas();
+  setTool('arrow');
+  render();
+  status(`${r.w} × ${r.h}`);
+}
+
+function sizeCanvas() {
   canvas.width = ed.base.width;
   canvas.height = ed.base.height;
-  cancelCrop();
-  setTool('arrow');
+  // Shown at its real size on screen: a 2× screenshot at half size.
+  canvas.style.width = `${Math.round(ed.base.width / (devicePixelRatio || 1))}px`;
+}
+
+// --- Select: move or delete a mark ------------------------------------------
+
+function bounds(o) {
+  if (o.type === 'pen') {
+    const xs = o.points.map((p) => p[0]);
+    const ys = o.points.map((p) => p[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
+  if (o.type === 'text') {
+    const size = Math.max(14, o.width * 5);
+    ctx.save();
+    ctx.font = `700 ${size}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+    const w = ctx.measureText(o.text).width;
+    ctx.restore();
+    return { x: o.x1, y: o.y1, w, h: size * 1.2 };
+  }
+  return norm(o);
+}
+
+function objectAt(x, y) {
+  const pad = 8 / screenScale();
+  for (let i = ed.objects.length - 1; i >= 0; i--) {
+    const b = bounds(ed.objects[i]);
+    if (x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad) return ed.objects[i];
+  }
+  return null;
+}
+
+function pick(o) {
+  ed.picked = o;
+  const el = $('picked');
+  if (!o) return void (el.hidden = true);
+  const b = bounds(o);
+  const k = screenScale();
+  Object.assign(el.style, { left: `${b.x * k}px`, top: `${b.y * k}px`, width: `${b.w * k}px`, height: `${b.h * k}px` });
+  el.hidden = false;
+}
+
+function shift(o, dx, dy) {
+  for (const key of ['x1', 'x2']) if (o[key] != null) o[key] += dx;
+  for (const key of ['y1', 'y2']) if (o[key] != null) o[key] += dy;
+  if (o.points) o.points = o.points.map(([x, y]) => [x + dx, y + dy]);
+}
+
+function deletePicked() {
+  if (!ed.picked) return;
+  ed.objects = ed.objects.filter((o) => o !== ed.picked);
+  ed.undone = [];
+  pick(null);
   render();
 }
 
@@ -230,6 +411,8 @@ async function imagePdf(blob) {
   return new Blob([await doc.save()], { type: 'application/pdf' });
 }
 
+const KEYS = { v: 'select', a: 'arrow', b: 'box', h: 'highlight', p: 'pen', t: 'text', c: 'crop' };
+
 function wireEditor() {
   for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
   for (const b of document.querySelectorAll('[data-color]')) {
@@ -246,9 +429,9 @@ function wireEditor() {
       const prev = ed.history.pop();
       ed.base = prev.base;
       ed.objects = prev.objects;
-      canvas.width = ed.base.width;
-      canvas.height = ed.base.height;
+      sizeCanvas();
     }
+    pick(null);
     render();
   };
   $('redo').onclick = () => {
@@ -258,22 +441,35 @@ function wireEditor() {
   $('crop-apply').onclick = applyCrop;
   $('crop-cancel').onclick = cancelCrop;
 
+  $('crop-aspect').onchange = () => {
+    fitAspect('se');
+    showCrop();
+  };
+  canvas.addEventListener('dblclick', () => ed.tool === 'crop' && applyCrop());
+
   canvas.addEventListener('pointerdown', (e) => {
     if (!ed.base) return;
     const [x, y] = point(e);
     if (ed.tool === 'text') return startText(e, x, y);
     canvas.setPointerCapture(e.pointerId);
-    if (ed.tool === 'crop') {
-      ed.crop = { x1: x, y1: y, x2: x, y2: y };
-      return showCrop();
+    if (ed.tool === 'crop') return cropDown(x, y);
+    if (ed.tool === 'select') {
+      const o = objectAt(x, y);
+      pick(o);
+      if (o) ed.moving = { o, x, y };
+      return;
     }
     ed.drawing = { type: ed.tool, color: ed.color, width: ed.width, x1: x, y1: y, x2: x, y2: y, points: [[x, y]] };
   });
   canvas.addEventListener('pointermove', (e) => {
     const [x, y] = point(e);
-    if (ed.tool === 'crop' && ed.crop && e.buttons) {
-      Object.assign(ed.crop, { x2: x, y2: y });
-      return showCrop();
+    if (ed.tool === 'crop') return ed.crop && cropMove(x, y);
+    if (ed.tool === 'select') {
+      if (!ed.moving) return void (canvas.style.cursor = objectAt(x, y) ? 'move' : 'default');
+      shift(ed.moving.o, x - ed.moving.x, y - ed.moving.y);
+      Object.assign(ed.moving, { x, y });
+      pick(ed.moving.o);
+      return render();
     }
     if (!ed.drawing) return;
     Object.assign(ed.drawing, { x2: x, y2: y });
@@ -281,6 +477,15 @@ function wireEditor() {
     render();
   });
   canvas.addEventListener('pointerup', () => {
+    if (ed.tool === 'crop') {
+      if (ed.cropDrag?.mode === 'draw' && (ed.crop.w < 4 || ed.crop.h < 4)) ed.crop = ed.cropDrag.start;
+      ed.cropDrag = null;
+      return showCrop();
+    }
+    if (ed.moving) {
+      ed.moving = null;
+      return;
+    }
     if (!ed.drawing) return;
     const o = ed.drawing;
     ed.drawing = null;
@@ -289,6 +494,10 @@ function wireEditor() {
       ed.undone = [];
     }
     render();
+  });
+  addEventListener('resize', () => {
+    showCrop();
+    pick(ed.picked);
   });
 
   addEventListener('keydown', (e) => {
@@ -300,10 +509,16 @@ function wireEditor() {
     } else if (mod && e.key.toLowerCase() === 'c' && !getSelection().toString()) {
       e.preventDefault();
       $('copy-image').click();
-    } else if (!mod && { a: 'arrow', b: 'box', h: 'highlight', p: 'pen', t: 'text', c: 'crop' }[e.key]) {
-      setTool({ a: 'arrow', b: 'box', h: 'highlight', p: 'pen', t: 'text', c: 'crop' }[e.key]);
+    } else if (!mod && KEYS[e.key]) {
+      setTool(KEYS[e.key]);
     } else if (e.key === 'Enter' && ed.crop) applyCrop();
-    else if (e.key === 'Escape') cancelCrop();
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && ed.picked) {
+      e.preventDefault();
+      deletePicked();
+    } else if (e.key === 'Escape') {
+      if (ed.tool === 'crop') setTool('arrow');
+      pick(null);
+    }
   });
 
   const base = () => clipName(ed.clip.url, ed.clip.title, 'x').slice(0, -2);
@@ -379,13 +594,19 @@ async function openImages(clips) {
     return;
   }
   ed.base = bmp;
-  canvas.width = bmp.width;
-  canvas.height = bmp.height;
-  // Shown at its real size on screen: a 2× screenshot at half size.
-  const dpr = devicePixelRatio || 1;
-  canvas.style.width = `${Math.round(bmp.width / dpr)}px`;
+  sizeCanvas();
   render();
+  if (ed.clip.startCrop) setTool('crop');
   status(`${bmp.width} × ${bmp.height}`);
+  if (ed.clip.autoCopy) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': ed.clip.blob })]);
+      $('image-note').hidden = false;
+      $('image-note').textContent = 'Copied to the clipboard. The page you took it from couldn’t, so it opened here.';
+    } catch {
+      // Not focused yet; the Copy button is right there.
+    }
+  }
 }
 
 // --- Video -------------------------------------------------------------------
@@ -563,6 +784,41 @@ function openRecorder() {
   $('rec-stop').onclick = () => rec?.state !== 'inactive' && rec.stop();
 }
 
+// --- Screenshot of a window or the screen ------------------------------------
+// One frame from Chrome's share picker, opened in the editor with the crop
+// frame up, which is how you take part of the screen.
+
+function openShot() {
+  show('shot-view');
+  document.title = 'Screenshot · Scout';
+  $('shot-start').onclick = async () => {
+    let display;
+    try {
+      display = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
+    } catch (error) {
+      return status(error.name === 'NotAllowedError' ? 'Cancelled.' : `Couldn’t start: ${error.message}`);
+    }
+    try {
+      const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: display });
+      await video.play();
+      for (let s = Number($('shot-delay').value); s > 0; s--) {
+        $('shot-time').textContent = `Taking it in ${s}…`;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      // A frame or two for the picture to settle after sharing starts.
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 150)));
+      const c = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+      c.getContext('2d').drawImage(video, 0, 0);
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      const label = display.getVideoTracks()[0]?.label || 'Screen';
+      const id = await putClip({ blob, kind: 'image', url: '', title: label, startCrop: true });
+      location.hash = id;
+    } finally {
+      display.getTracks().forEach((t) => t.stop());
+    }
+  };
+}
+
 // --- Joining PDFs ----------------------------------------------------------------
 
 async function openMerge(ids) {
@@ -600,6 +856,7 @@ async function openMerge(ids) {
 async function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
   if (hash === 'record') return openRecorder();
+  if (hash === 'shot') return openShot();
   if (hash.startsWith('merge=')) return openMerge(hash.slice(6).split(',').filter(Boolean));
   const clips = (await Promise.all(hash.split(',').filter(Boolean).map((id) => getClip(id).catch(() => null)))).filter(Boolean);
   if (!clips.length) return show('empty-view');
