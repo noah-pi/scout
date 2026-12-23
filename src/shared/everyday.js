@@ -18,6 +18,9 @@ export const EVERYDAY_DEFAULTS = {
   // The New York Times' front pages.
   nytBylines: true,
   nytHideTimes: false,
+  // "View image" on Google Images; free copies of papers looked up unasked.
+  viewImage: true,
+  paperAuto: false,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -48,5 +51,7 @@ export function cleanEveryday(value = {}) {
     waybackAuto: Boolean(v.waybackAuto),
     nytBylines: v.nytBylines !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
+    viewImage: v.viewImage !== false,
+    paperAuto: Boolean(v.paperAuto),
   };
 }

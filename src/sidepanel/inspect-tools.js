@@ -4,11 +4,13 @@
 import { contrast, formats, grade, parseHex } from '../shared/color.js';
 
 const KEEP_COLORS = 12;
+const SWITCHES = ['nytBylines', 'nytHideTimes', 'viewImage', 'paperAuto'];
 
 export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday }) {
   const status = (text) => ($('tool-status').textContent = text);
   const showPage = () => document.querySelector('[data-tab="page"]').click();
   let lastUrl = null;
+  let lastHost = '';
 
   // ---- What it's built with --------------------------------------------------
   function renderTech(r) {
@@ -42,6 +44,35 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       renderTech(r);
       showPage();
       $('tech-card').scrollIntoView({ block: 'nearest' });
+    }, 'tool-status');
+
+  // ---- A free copy of this paper ---------------------------------------------
+  const link = (text, href, cls = '') => Object.assign(el('a', cls, text), { href, target: '_blank', rel: 'noopener noreferrer' });
+  function renderPaper({ doi, known, copy }) {
+    const box = $('paper-card');
+    if (copy) {
+      const actions = el('div', 'actions');
+      actions.append(link(copy.pdf ? 'Open PDF' : 'Open', copy.url, 'btn tonal small'));
+      box.replaceChildren(el('p', 'lead', `Free at ${copy.where}`), el('p', 'meta', [copy.version, copy.license].filter(Boolean).join(' · ') || 'OpenAlex doesn’t say which version this is.'), actions);
+      if (copy.others.length) {
+        const also = el('p', 'meta', 'Also free at ');
+        copy.others.forEach((c, i) => also.append(i ? ', ' : '', link(c.where, c.url)));
+        box.append(also);
+      }
+    } else {
+      const next = el('p', 'meta', 'Authors often share a copy if you ask. ');
+      next.append(link('Look on Google Scholar', `https://scholar.google.com/scholar?q=${encodeURIComponent(doi)}`));
+      box.replaceChildren(el('p', 'lead', known ? 'No free copy that OpenAlex knows of' : 'OpenAlex doesn’t list this paper'), next);
+    }
+    box.hidden = false;
+  }
+  $('free-copy').onclick = (e) =>
+    busy(e.currentTarget, async () => {
+      status('');
+      const facts = await chrome.tabs.sendMessage(await activeTabId(), { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null);
+      renderPaper(await ask({ type: 'freeCopy', doi: facts?.doi, page: lastHost }));
+      showPage();
+      $('paper-card').scrollIntoView({ block: 'nearest' });
     }, 'tool-status');
 
   // ---- Grabber and font finder: both work on the page, so the panel steps aside.
@@ -117,16 +148,18 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
   };
 
   // ---- Settings ------------------------------------------------------------------------
-  for (const key of ['nytBylines', 'nytHideTimes']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
+  for (const key of SWITCHES) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
 
   return {
     render(state, tab) {
-      for (const key of ['nytBylines', 'nytHideTimes']) $(`ev-${key}`).checked = state.shields.everyday[key];
+      for (const key of SWITCHES) $(`ev-${key}`).checked = state.shields.everyday[key];
       $('bylines-row').hidden = !tab.bylines;
       $('bylines-row').querySelector('.v').textContent = tab.bylines ? String(tab.bylines) : '';
       if (tab.url !== lastUrl) {
         lastUrl = tab.url;
+        lastHost = tab.host ?? '';
         $('tech-card').hidden = true;
+        $('paper-card').hidden = true;
       }
     },
   };
