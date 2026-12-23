@@ -12,7 +12,7 @@ import { shopFlags } from '../shared/shops.js';
 import { installMoney, markFlagged, refreshWalletLists, rememberShop, shopExtras } from './money.js';
 import { validateRules } from '../shared/pagerules.js';
 import { ageInDays } from '../shared/tripwire.js';
-import { originalUrl, summarizeProvenance } from '../shared/provenance.js';
+import { mentionsAi, originalUrl, summarizeProvenance } from '../shared/provenance.js';
 import { getSpend, publicSettings, saveSettings } from './settings.js';
 import { pageFlags } from '../shared/assessment.js';
 import { normalizeEntry } from '../shared/spoilers.js';
@@ -21,6 +21,7 @@ import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
 import { currentGuards, installGuards, researchStatus } from './guards.js';
 import { installWatch } from './watch.js';
 import { installRot, ruleRot } from './rot.js';
+import { clashFor, installOrigin, isSavedPost } from './origin.js';
 import { count, logActivity, onLog } from './activity.js';
 import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, onRepaint, unreadBadge } from './alerts.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
@@ -169,8 +170,6 @@ function addAsked(tabId, entry) {
     return s;
   }).then(() => entry);
 }
-
-const hasAiHints = (meta) => Boolean(meta?.sources?.length || meta?.sdParameters || meta?.comfyWorkflow || meta?.aigcLabel || meta?.generators?.length);
 
 async function freshTab(url, committedAt) {
   const state = emptyTab(url);
@@ -589,7 +588,7 @@ const handlers = {
       xray: ((await chrome.storage.session.get('xrayTabs')).xrayTabs ?? []).includes(tabId),
       version: chrome.runtime.getManifest().version,
       recording: (await chrome.storage.session.get('recording')).recording ?? null,
-      watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) : false,
+      watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) || (await isSavedPost(tab.originUrl ?? tab.url)) : false,
     };
   },
 
@@ -666,9 +665,11 @@ const handlers = {
       if (original) {
         const better = await offscreen('readImage', { url: original }).catch(() => null);
         triedOriginal = true;
-        if (better?.store || hasAiHints(better?.meta)) read = better;
+        if (better?.store || mentionsAi(better?.meta)) read = better;
       }
       entry = { url, ...summarizeProvenance({ ...read, triedOriginal }), at: Date.now() };
+      const clash = await clashFor(tabId, url, entry);
+      if (clash) entry.contradiction = clash;
       // A QR code's link gets the same checks as a link you right-click.
       for (const code of (read.qr ?? []).slice(0, 2)) {
         if (!/^https?:\/\//i.test(code)) {
@@ -873,6 +874,8 @@ const handlers = {
 
 const guardHooks = installGuards({ handlers, mergeFlags, reassess, atUrl, getShields });
 installWatch({ handlers });
+// After guards and watch: posts on social platforms are watched for their label.
+installOrigin({ handlers });
 installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
 installKit({ handlers });

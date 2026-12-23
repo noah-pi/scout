@@ -61,7 +61,7 @@ export function pngText(bytes) {
 }
 
 export function xmpPacket(bytes) {
-  const text = latin1(bytes, 0, Math.min(bytes.length, 4 * 1024 * 1024));
+  const text = new TextDecoder('latin1').decode(bytes.subarray(0, 4 * 1024 * 1024));
   const start = text.indexOf('<x:xmpmeta');
   if (start < 0) return null;
   const end = text.indexOf('</x:xmpmeta>', start);
@@ -114,9 +114,11 @@ const statusCodes = (store) => [
   ...new Set([...(store?.validation_status ?? []), ...(store?.validation_results?.activeManifest?.failure ?? [])].map((s) => s.code)),
 ];
 
-// Returns { tone, headline, lines } where tone is one of
-// ai | tampered | captured | credentials | none.
-export function summarizeProvenance({ store, meta = {}, c2paError = null, triedOriginal = false }) {
+// Returns { tone, headline, lines, signed } where tone is one of
+// ai | tampered | captured | credentials | none, and signed says whether a
+// verified credential, rather than editable metadata, is behind it.
+export function summarizeProvenance({ store, meta = {}, c2paError = null, triedOriginal = false, kind = 'image' }) {
+  const what = kind === 'video' ? 'video' : 'image';
   const lines = [];
   const manifest = activeManifest(store);
 
@@ -145,9 +147,19 @@ export function summarizeProvenance({ store, meta = {}, c2paError = null, triedO
         ? "The signer isn't on the C2PA trust list, so the file is unaltered since signing, but who signed it can't be confirmed."
         : 'The signer is on the C2PA trust list.',
     );
-    if (ai) return { tone: 'ai', headline: `Content Credentials say this image was ${AI_SOURCES[ai]}.`, lines };
-    if (sources.some((s) => CAPTURE_SOURCES.has(s))) return { tone: 'captured', headline: 'Content Credentials say this is a camera capture.', lines };
-    return { tone: 'credentials', headline: 'Has Content Credentials.', lines };
+    if (ai) return { tone: 'ai', signed: true, headline: `Content Credentials say this ${what} was ${AI_SOURCES[ai]}.`, lines };
+    if (sources.some((s) => CAPTURE_SOURCES.has(s))) {
+      // The signed part and the editable part of one file can disagree.
+      const madeBy = meta.sources?.find((s) => AI_SOURCES[s]) ? 'labels it AI' : meta.generators?.length ? `names ${meta.generators.join(', ')}` : null;
+      return {
+        tone: 'captured',
+        signed: true,
+        headline: 'Content Credentials say this is a camera capture.',
+        lines,
+        ...(madeBy ? { contradiction: `The file disagrees with itself: its signed credentials say camera, and its unsigned metadata ${madeBy}.` } : {}),
+      };
+    }
+    return { tone: 'credentials', signed: true, headline: 'Has Content Credentials.', lines };
   }
 
   const aiMeta = meta.sources?.find((s) => AI_SOURCES[s]);
@@ -186,3 +198,18 @@ export function originalUrl(url) {
     return null;
   }
 }
+
+// Whether a file's bytes hold a C2PA manifest, or point to one kept online.
+// Quick enough to run on every image of a page before the full reader.
+export function mentionsC2pa(bytes) {
+  const text = new TextDecoder('latin1').decode(bytes);
+  return (text.includes('jumb') && text.includes('c2pa')) || /dcterms:provenance/.test(text) || C2PA_BOX.test(text);
+}
+// The MP4 box that carries a manifest, by its UUID.
+const C2PA_BOX = /uuid\u00d8\u00fe\u00c3\u00d6\x1b\x0e\x48/;
+
+// Three or four words for a mark on the page.
+export const shortLabel = ({ tone, contradiction }) =>
+  contradiction ? 'Stories don’t match' : ({ ai: 'File says AI', tampered: 'Changed after signing', captured: 'Signed camera capture', credentials: 'Has credentials' }[tone] ?? '');
+
+export const mentionsAi = (meta) => Boolean(meta?.sources?.length || meta?.sdParameters || meta?.comfyWorkflow || meta?.aigcLabel || meta?.generators?.length);
