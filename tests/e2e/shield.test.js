@@ -15,7 +15,7 @@ const NEWS = `<!doctype html><title>News</title>
 
 let server, browser;
 before(async () => {
-  server = await startServer({ '/news': NEWS });
+  server = await startServer({ '/news': NEWS, '/plain': '<!doctype html><title>Plain</title><p>Nothing here.' });
   browser = await launch();
 });
 after(async () => {
@@ -37,7 +37,28 @@ test('blocks trackers, names their owners, rejects the cookie banner, sends GPC'
   assert.equal(state.level, 'quiet');
 
   const panel = await browser.ext.panel(state.tabId);
-  assert.equal(panel.blocked, 3, "Chrome's own count matches");
+  assert.equal(panel.blocked, 3, "nothing blocked that Scout couldn't name");
+});
+
+test('blocks reported before the page itself are kept, and a page left behind adds none', async () => {
+  // Chrome sometimes sends a page's first rule matches ahead of its commit.
+  // Replayed here in that order, since it happens about one load in ten.
+  const page = await visit(browser.context, `http://www.first-news.com:${server.port}/plain`, 1500);
+  const worker = browser.context.serviceWorkers()[0];
+  const { tabId } = await browser.ext.tabState();
+  const replay = (site, file) => worker.evaluate(([tabId, initiator, url]) => {
+    const rule = { ruleId: 1, rulesetId: 'easyprivacy' };
+    chrome.declarativeNetRequest.onRuleMatchedDebug.dispatch({ request: { requestId: url, url, initiator, tabId, frameId: 0, type: 'script', method: 'GET' }, rule });
+  }, [tabId, site, `https://static.hotjar.com/${file}`]);
+  const next = `http://www.second-news.com:${server.port}`;
+  await replay(next, 'early.js');
+  await page.goto(`${next}/plain`);
+  await page.waitForTimeout(1000);
+  await replay(`http://www.first-news.com:${server.port}`, 'late.js');
+  await page.waitForTimeout(500);
+  const state = (await browser.ext.session())[`tab:${tabId}`];
+  assert.equal(state.host, 'www.second-news.com');
+  assert.deepEqual(state.requests.map((r) => r.path), ['/early.js']);
 });
 
 test('a block Chrome never reports as a rule match is still counted', async () => {
