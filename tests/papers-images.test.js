@@ -22,6 +22,8 @@ test('the best free copy, what version it is, and the others', () => {
   assert.deepEqual(best.others.map((o) => [o.where, o.version]), [['arXiv', 'Preprint, before peer review']]);
   assert.equal(freeCopyFrom({ best_oa_location: null, locations: [loc({ is_oa: false })], open_access: { is_oa: false, oa_url: null } }), null);
   assert.equal(freeCopyFrom({ best_oa_location: loc({ landing_page_url: 'javascript:alert(1)' }), locations: [] }), null);
+  const many = freeCopyFrom({ best_oa_location: arxiv, locations: [loc({ landing_page_url: 'https://pubmed.ncbi.nlm.nih.gov/1' }), loc({ landing_page_url: 'https://z.example/1', source: { display_name: 'Zenodo (CERN)' }, version: null }), loc({ landing_page_url: 'https://z.example/2', source: { display_name: 'Zenodo (CERN)' }, version: null }), loc({ landing_page_url: 'https://doi.org/10.1/x', source: null })] });
+  assert.deepEqual(many.others.map((o) => [o.where, o.url]), [['Zenodo', 'https://z.example/1'], ['the publisher', 'https://doi.org/10.1/x']], 'no abstracts, no repeats');
   assert.equal(freeCopyFrom({ open_access: { is_oa: true, oa_url: 'https://www.uni.example/x.pdf' } }).where, 'uni.example');
 });
 

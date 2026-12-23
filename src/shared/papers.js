@@ -42,6 +42,13 @@ const web = (u) => {
   }
 };
 
+const hostName = (url) => {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  return host === 'doi.org' ? 'the publisher' : host;
+};
+// "Zenodo (CERN European Organization for Nuclear Research)" -> "Zenodo"
+const tidyName = (name) => String(name).replace(/\s+\([^)]*\)$/, '').slice(0, 80);
+
 // OpenAlex's record, down to what a reader needs. null when no free copy.
 export function freeCopyFrom(work) {
   const places = [work?.best_oa_location, ...(work?.locations ?? [])].filter((l) => l?.is_oa);
@@ -49,20 +56,25 @@ export function freeCopyFrom(work) {
   const copies = [];
   for (const l of places) {
     const url = web(l.pdf_url) ?? web(l.landing_page_url);
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
+    // PubMed itself holds abstracts, though OpenAlex can list it as free.
+    if (!url || new URL(url).hostname === 'pubmed.ncbi.nlm.nih.gov') continue;
+    const where = l.source?.display_name ? tidyName(l.source.display_name) : hostName(url);
+    const version = VERSIONS[l.version] ?? '';
+    // Repositories list every revision of one deposit; the first will do.
+    if (seen.has(`${where} ${version}`)) continue;
+    seen.add(`${where} ${version}`);
     copies.push({
       url,
       pdf: Boolean(web(l.pdf_url)),
-      where: String(l.source?.display_name || new URL(url).hostname.replace(/^www\./, '')).slice(0, 80),
-      version: VERSIONS[l.version] ?? '',
+      where,
+      version,
       license: LICENSES[l.license] ?? '',
     });
   }
   if (!copies.length) {
     const url = work?.open_access?.is_oa ? web(work.open_access.oa_url) : null;
     if (!url) return null;
-    copies.push({ url, pdf: /\.pdf($|\?)/i.test(url), where: new URL(url).hostname.replace(/^www\./, ''), version: '', license: '' });
+    copies.push({ url, pdf: /\.pdf($|\?)/i.test(url), where: hostName(url), version: '', license: '' });
   }
   return { ...copies[0], others: copies.slice(1, 5) };
 }
