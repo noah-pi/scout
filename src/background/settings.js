@@ -15,6 +15,7 @@ export const DEFAULTS = {
   keyInSession: false, // keep the key only until Chrome closes
   omdbKey: '', // free key from omdbapi.com, for live Rotten Tomatoes and Metacritic scores
   omdbBase: '', // for tests; empty means www.omdbapi.com
+  adobeKey: '', // from Adobe, to look up credentials a watermark points to
   wikidataBase: '', // for tests
   wikipediaBase: '', // for tests
   indiewireBase: '', // for tests
@@ -59,6 +60,7 @@ export async function saveSettings(changes) {
   next.cloud = Boolean(next.cloud);
   next.keyInSession = Boolean(next.keyInSession);
   next.omdbKey = String(next.omdbKey ?? '').trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+  next.adobeKey = String(next.adobeKey ?? '').trim().slice(0, 200);
   if (next.keyInSession) {
     // The key lives in session storage (memory only) and leaves disk.
     await chrome.storage.session.set({ apiKey: next.apiKey });
@@ -72,9 +74,9 @@ export async function saveSettings(changes) {
 
 // What the panel may see: everything except the key itself.
 export async function publicSettings() {
-  const { apiKey, omdbKey, ...rest } = await getSettings();
+  const { apiKey, omdbKey, adobeKey, ...rest } = await getSettings();
   // omdbKeySource ('settings' or 'file') stays in, so the panel can say where the key came from.
-  return { ...rest, hasKey: Boolean(apiKey), hasOmdbKey: Boolean(omdbKey) };
+  return { ...rest, hasKey: Boolean(apiKey), hasOmdbKey: Boolean(omdbKey), hasAdobeKey: Boolean(adobeKey) };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

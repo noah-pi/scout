@@ -28,6 +28,7 @@ export const TOOLS = [
   { id: 'cap-list-open', group: 'capture', icon: 'pdf', label: 'Links to PDF', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address' } },
 
   { id: 'investigate', group: 'understand', icon: 'spark', label: 'Investigate', about: 'A careful read of this page', sends: { kind: 'ai', text: 'Page text to Claude' } },
+  { id: 'page-check', group: 'understand', icon: 'seal', label: 'Check every image', about: 'Content Credentials in all the images and videos here', sends: { kind: 'out', text: 'Fetches the page’s own files again' } },
   { id: 'fine-print', group: 'understand', icon: 'doc', label: 'Read the fine print', about: 'Privacy policy and terms, quoted', sends: { kind: 'ai', text: 'Policy text to Claude' } },
   { id: 'outlet-lookup', group: 'understand', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding, leaning', sends: { kind: 'out', text: 'Domain to Wikidata' } },
   { id: 'earliest-check', group: 'understand', icon: 'history', label: 'Since first archived', about: 'The earliest copy against the page now', sends: { kind: 'out', text: 'Address to Internet Archive' } },
@@ -37,7 +38,7 @@ export const TOOLS = [
   { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite…', about: 'Edit the citation, pick a style, add to the list', sends: { kind: 'out', text: 'Only a DOI, if there is one' } },
   { id: 'cite', group: 'keep', icon: 'archive', label: 'Cite + archive', about: 'Copies a citation with an archived link', sends: { kind: 'out', text: 'Address to Internet Archive' } },
   { id: 'evidence', group: 'keep', icon: 'seal', label: 'Save evidence', about: 'HTML, screenshot, WACZ, signed and timestamped', sends: { kind: 'out', text: 'A hash to DigiCert' } },
-  { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'Fetched daily for 90 days and compared', sends: { kind: 'out', text: 'Daily fetch, no cookies' } },
+  { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'A story’s words, or a post’s AI label, daily for 90 days', sends: { kind: 'out', text: 'Daily fetch, no cookies' } },
 
   { id: 'xray', group: 'fix', icon: 'xray', label: 'X-ray', about: 'Show what Scout blocked, hid or marked', shortcut: 'Alt+Shift+X', sends: local },
   { id: 'zap-open', group: 'fix', icon: 'zap', label: 'Zap an element', about: 'Click anything to hide it on this site for good', sends: local },

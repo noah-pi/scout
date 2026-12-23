@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.9)
+## What works now (v0.11)
 
 | Piece | What it does |
 |---|---|
@@ -20,7 +20,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Ads** | EasyList, from uBO Lite's DNR build: about 3,200 block rules and 500 allow rules. Counted in the panel next to trackers. |
 | **Clean links** | Takes tracking off every address you open, click, type, paste or copy: ClearURLs' rules for about 200 sites plus Scout's own for share buttons, AMP copies sent to the real page, and gift-article tokens always kept. See [Clean links](#clean-links-replaces-clearurls-and-neat-url) below. |
 | **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
-| **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. X and LinkedIn publish no such label. |
+| **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. Posts on X and LinkedIn aren't folded. |
 | **Slop filter** | On Google, Bing, DuckDuckGo, Brave Search and Startpage, results from about 1,100 AI-heavy sites (laylavish's CC0 HUGE AI Blocklist) fold to one quiet line; click to show. |
 | **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. A banner no rule knows gets autoconsent's general rule: if it has a "reject all" button (in 18 languages), Scout clicks it. Only autoconsent's own named snippets run in the page, never arbitrary code. |
 | **Global Privacy Control** | Sends `Sec-GPC: 1` on every request and sets `navigator.globalPrivacyControl`. Under CCPA and several other state laws, sites must honor it as an opt-out of sale and sharing. |
@@ -37,6 +37,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Investigate** | A button in the panel. Sends Claude the page's fields plus its visible text (redacted, capped at 6,000 characters) at high effort and shows a verdict, a short summary and reasons. |
 | **Census (Reddit, X, YouTube)** | Reads the thread already on screen (new and old Reddit) and reports patterns across accounts: near-identical wording from different accounts (marked on the page as "similar wording"), Reddit's generated usernames, bursts of posting. On request it looks up public profiles through your own session (at most 40, slowly, cached for a week) for account age, same-week creation and karma. **Analyze pattern** sends the thread to Opus with usernames replaced by A1, A2…. Scout describes the thread; it never labels one person a bot. |
 | **Provenance** | Right-click any image → **Check image with Scout**. Reads C2PA Content Credentials with Adobe's c2pa-web (in the offscreen document; the 9 MB WASM loads only on first use), plus unsigned labels: IPTC digital source type, Stable Diffusion and ComfyUI settings in PNGs, generator names, and what looks like China's AIGC label. Checks the signer against the official C2PA trust list (32 certificates: Google, Adobe, DigiCert, SSL.com, Huawei, vivo, Xiaomi and others; refreshed monthly), and keeps "unknown signer" separate from "altered". Tells apart an edited picture from an edited credential. For Google-hosted images it also checks the original-size file, since the displayed copy is stripped. "Nothing found" is said as exactly that. |
+| **Where this came from** | New in v0.11: who says a post is AI or a camera shot (the platform, the creator or the file), every image and video on a page checked at once, stripped credentials looked up by watermark, and a label history for posts you save. See [Where this came from](#where-this-came-from) below. |
 | **IP-logging links** | Links that exist to record who opens them (Grabify and its decoy domains, IPLogger and its short domains, Blasze, WhatsTheirIP, Canarytokens) never load unseen. Chrome sends the tab to a Scout stop page before any request leaves, wherever the link came from: a page, an email app, a paste. **Open it anyway** allows that site for the rest of the session. The list is partial; Grabify rotates through many innocent-looking domains. |
 | **Ask Scout** | Right-click a link → **Check this link with Scout**: disguised destinations (`brand.com@elsewhere`), bare IPs, IP loggers, shorteners, lookalikes, punycode, domain age. Local, no model call. Select text → **Is this a scam? Ask Scout**: Haiku judges the message (redacted). |
 | **Fine print** | **Read the fine print** finds the page's privacy policy and terms (in several languages), fetches them without cookies, and has Haiku pull out up to eight points: data selling, AI training, tracking, arbitration, auto-renewal, retention, deletion, opt-out. Every point carries a verbatim quote, and Scout checks each quote against the fetched text; one it can't find is marked so. |
@@ -288,6 +289,16 @@ Chrome allows an extension four suggested shortcuts and Scout's capture tools us
 
 **Limits:** ClearURLs' site rules come as regular expressions, and Chrome allows 1,000 of those per extension; Scout uses about 220, one per site plus their exceptions. A site whose pattern Chrome's regex engine can't run is left to the click-time and copy cleaners.
 
+## Where this came from
+
+Platforms read Content Credentials at upload, usually strip them, and put their own conclusion in the page's data. Scout reads both ends.
+
+- **One line per post.** On YouTube, TikTok, Instagram and Threads, a line under a labeled post says what is claimed and by whom: the creator, the platform, or the signer of the file. X, LinkedIn, Facebook and Pinterest are read from the visible label only, so the line can't say who applied it. A post with no label gets no line, because a missing label proves nothing. The switch is in Settings; the lines are off in Quiet mode.
+- **Check every image** (Tools). Reads the credentials and AI metadata of the images and video files on the page, and marks only the ones that say something.
+- **Look for a watermark.** After an image check, Scout can look for Adobe's TrustMark on this device. The first use downloads two models from Adobe (95 MB in all), checks each against a known SHA-256 and keeps them. With an Adobe API key in Settings, a found watermark is used to fetch the lost credentials, which sends that image to Adobe. Without a key, nothing is sent and Scout links to Adobe's own inspect page.
+- **Contradictions.** A file signed as AI on a post with no AI label, or a file signed as a camera capture on a post labeled AI, is flagged in the panel.
+- **Label history.** Posts you save with **Cite + archive**, **Watch for edits** or **Save evidence** are re-read once a day without cookies. Scout notes when a label appears, changes or goes away.
+
 ## Layout
 
 ```
@@ -304,6 +315,8 @@ src/shared/             pure logic: ladder, tripwire, trust, tracker naming, che
 src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals); money.js (checkout integrity, who gets paid, sibling shops, wallet requests and phishing lists)
 src/content/            zap.js (the zapper, injected on demand); recipes.js, wiki.js, ratings.js, snip.js (the area picker, injected on demand); main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
 src/background/research.js  research tools: citations and DOI lookups, archive history and dead-page rescue, transcripts, zaps, clean links
+src/background/origin.js    where this came from: the page check, watermark recovery, contradictions, label history
+src/content/origin-main.js, origin.js, pagecheck.js  platform labels from page data, the line under a post, marks on images
 src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
 data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
@@ -392,6 +405,10 @@ Scout runs on its own. What you decide is how much it says.
 - The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
+- The platform fields behind the provenance lines come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
+- YouTube Shorts get no line on the page; the panel shows the label instead.
+- TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
+- A saved post that its platform hides from signed-out visitors can't be checked daily. Scout checks its label when you open it.
 
 ## Roadmap
 
@@ -406,8 +423,9 @@ Scout runs on its own. What you decide is how much it says.
 9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
 10. ~~v0.7: everyday tools (recipe filter, Wikipedia first, ratings, page capture, screenshots and recording)~~
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
-12. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-13. Trace a quote to its earliest source (a paid Claude search; opt-in)
+12. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
+13. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+14. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -416,7 +434,7 @@ Scout runs on its own. What you decide is how much it says.
 - EasyList rules: GPLv3 / CC BY-SA 3.0, via uBlock Origin Lite
 - Stand-in scripts in `web_accessible_resources/`: GPLv3 (uBlock Origin, Raymond Hill)
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
-- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
+- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · ONNX Runtime Web: MIT (Microsoft) · TrustMark: MIT (Adobe; decoder reimplemented, models downloaded on use) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
 - Clean-link rules: ClearURLs (ClearURLs/rules, LGPL-3.0), in `data/clearurls.json`
 - Citations: doi.org content negotiation (Crossref, DataCite), queried live, not bundled

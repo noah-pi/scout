@@ -1,5 +1,6 @@
 import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
+import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
 import { keys, openSub, setLabel } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 
@@ -124,6 +125,7 @@ async function render() {
   renderInvestigation(tab.investigation);
   renderFinePrint(tab.finePrint);
   renderCensus(tab.census);
+  renderOrigin(tab);
   renderImages(tab.images ?? []);
   renderAsked(tab.asked ?? []);
   renderSpoilers(tab.spoilersHidden ?? 0);
@@ -298,7 +300,7 @@ function renderCensus(census) {
 }
 
 function result(item, subject) {
-  const row = li('row result', el('p', `headline ${TONE[item.tone] ?? ''}`.trim(), item.headline), ...item.lines.map((l) => el('p', '', l)));
+  const row = li('row result', el('p', `headline ${TONE[item.tone] ?? ''}`.trim(), item.headline), ...(item.contradiction ? [el('p', 'headline bad', item.contradiction)] : []), ...item.lines.map((l) => el('p', '', l)));
   if (subject) row.append(el('p', 'where', subject));
   return row;
 }
@@ -312,9 +314,43 @@ function renderImages(images) {
         const u = new URL(img.url);
         where = `${u.hostname} · ${u.pathname.split('/').pop().slice(0, 40)}`;
       } catch {}
-      return result(img, where);
+      const row = result(img, where);
+      const back = img.recovery;
+      if (back) row.append(el('p', `headline ${TONE[back.tone] ?? ''}`.trim(), back.headline), ...back.lines.map((l) => el('p', '', l)));
+      if (back?.watermark) row.append(linkButton('Open Adobe’s inspect page', () => chrome.tabs.create({ url: 'https://contentauthenticity.adobe.com/inspect' })));
+      // Only a file with nothing in it is worth searching for a watermark.
+      if (!back && img.tone === 'none' && img.lines.length) row.append(watermarkButton(img.url));
+      return row;
     }),
   );
+}
+
+function watermarkButton(url) {
+  const button = linkButton('Look for a hidden watermark', (e) => busy(e.currentTarget, async () => ask({ type: 'findWatermark', tabId: await activeTabId(), url }), 'tool-status'));
+  button.title = 'Runs on this device. The first time, Scout downloads Adobe’s two readers from Adobe, 95 MB in all.';
+  return button;
+}
+
+// What the platform says about the post you're on, and what the files on the
+// page say when you ask Scout to check them all.
+function renderOrigin(tab) {
+  const claims = tab.origin ?? [];
+  const here = postOfUrl(tab.originUrl ?? '');
+  const mine = here && claims.find((c) => postKey(c) === postKey(here));
+  const labeled = claims.filter((c) => c.says && c !== mine);
+  const check = tab.pageCheck;
+  $('origin').hidden = !mine && !labeled.length && !check;
+  if ($('origin').hidden) return;
+  const rows = [];
+  if (mine) rows.push(li('row result', el('p', 'headline', claimLine(mine) ?? `No label from ${mine.platform}`)));
+  if (labeled.length) rows.push(li('row', el('span', 'grow', `${plural(labeled.length, 'other post')} here ${labeled.length === 1 ? 'carries' : 'carry'} a label`)));
+  if (check) {
+    const left = [check.failed && `${check.failed} couldn’t be fetched`, check.streamed && `${plural(check.streamed, 'video')} streamed in pieces, with no file to read`, check.total > check.checked + check.failed && `only the first ${check.checked + check.failed} of ${check.total} were checked`].filter(Boolean);
+    rows.push(li('row result', el('p', 'headline', check.found.length ? `${check.found.length} of ${plural(check.checked, 'file')} had something to say` : `Nothing in ${plural(check.checked, 'file')}`), ...left.map((t) => el('p', '', `${t[0].toUpperCase()}${t.slice(1)}.`))));
+    for (const f of check.found) rows.push(result(f, f.url.split('?')[0].split('/').slice(-1)[0].slice(0, 60)));
+  }
+  $('origin-list').replaceChildren(...rows);
+  $('origin-note').textContent = mine && !mine.says ? 'A missing label proves nothing: platforms miss a lot of AI, and posters don’t always say.' : 'Labels come from the platform’s own page data. Most files lose their credentials on upload, so an empty result proves nothing.';
 }
 
 function renderAsked(asked) {
@@ -341,6 +377,11 @@ async function busy(button, work, errorBox) {
   }
 }
 
+$('page-check').onclick = (e) => busy(e.currentTarget, async () => {
+  toolStatus('Reading the images and videos on this page.');
+  const r = await ask({ type: 'checkPage', tabId: await activeTabId() });
+  toolStatus(r.found.length ? `${r.found.length} of ${plural(r.checked, 'file')} had something to say. They’re marked on the page and listed under This page.` : `Checked ${plural(r.checked, 'file')}. None carried credentials or AI metadata, which is usual: most sites strip them.`);
+}, 'tool-status');
 $('investigate').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'investigate', tabId: await activeTabId() }), 'investigation');
 $('fine-print').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'finePrint', tabId: await activeTabId() }), 'fine-print-result');
 $('census-profiles').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusProfiles', tabId: await activeTabId() }), 'census-analysis');
@@ -369,6 +410,7 @@ function fillSettings(settings) {
   form.dailyCap.value = settings.dailyCap;
   form.spoilerCap.value = settings.spoilerCap;
   form.apiKey.placeholder = settings.hasKey ? 'API key saved · paste a new one to replace it' : 'Anthropic API key';
+  form.adobeKey.placeholder = settings.hasAdobeKey ? 'Adobe key saved · paste a new one to replace it' : 'Adobe key (optional)';
   $('omdb-clear').hidden = settings.omdbKeySource !== 'settings';
   form.omdbKey.placeholder = settings.omdbKeySource === 'file' ? 'Using the key in local-config.json · paste one to override it' : settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
 }
@@ -386,10 +428,12 @@ async function saveSettings(form) {
     spoilerCap: form.spoilerCap.value,
   };
   if (form.apiKey.value.trim()) changes.apiKey = form.apiKey.value.trim();
+  if (form.adobeKey.value.trim()) changes.adobeKey = form.adobeKey.value.trim();
   if (form.omdbKey.value.trim()) changes.omdbKey = form.omdbKey.value.trim();
   await ask({ type: 'saveSettings', changes });
   form.apiKey.value = '';
   form.omdbKey.value = '';
+  form.adobeKey.value = '';
   settingsFilled = false;
   $('saved').textContent = changes.apiKey ? 'Key saved.' : 'Saved.';
   clearTimeout(savedTimer);
@@ -679,10 +723,10 @@ $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
   const { watching, tab } = await ask({ type: 'panelState', tabId });
   if (watching) {
     await ask({ type: 'unwatchStory', url: tab.url });
-    toolStatus('Stopped watching this story.');
+    toolStatus('Stopped watching.');
   } else {
     await ask({ type: 'watchStory', tabId });
-    toolStatus('Watching this story for 90 days. Scout fetches it once a day without cookies and tells you if the words change.');
+    toolStatus(postOfUrl(tab.originUrl ?? '') ? 'Watching this post for 90 days. Scout notes when its AI or camera label appears, changes or goes.' : 'Watching this story for 90 days. Scout fetches it once a day without cookies and tells you if the words change.');
   }
 }, 'tool-status');
 $('earliest-check').onclick = async (e) => busy(e.currentTarget, async () => {
@@ -758,6 +802,7 @@ const GUARDS = {
   ],
   visible: [
     ['toasts', 'First-visit notes', 'A small card on arrival: what Scout handled.', 'select'],
+    ['originLines', 'Say where posts came from', 'One line under posts YouTube, TikTok, Instagram or Threads labels as AI or as a camera capture, and who made that claim.'],
     ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site.'],
     ['dateNotes', 'Date old stories', 'A note on articles two or more years old.'],
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker when an email reports your opens.'],
@@ -867,8 +912,8 @@ $('notify-settings').onclick = () => chrome.tabs.create({ url: 'chrome://setting
 
 // ---- Activity ---------------------------------------------------------------
 async function renderWatched() {
-  const watched = await ask({ type: 'getWatched' });
-  $('watched-section').dataset.empty = watched.length ? '' : '1';
+  const [watched, posts] = await Promise.all([ask({ type: 'getWatched' }), ask({ type: 'getSavedPosts' })]);
+  $('watched-section').dataset.empty = watched.length || posts.length ? '' : '1';
   applyLogFilter();
   const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   $('watched-list').replaceChildren(
@@ -885,7 +930,25 @@ async function renderWatched() {
       }
       return li(`row${last?.stealth ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: w.url }).then(renderWatched), 'danger'));
     }),
+    ...posts.map(savedPostRow),
   );
+}
+
+// A saved post: what its label says now, and each time that changed.
+function savedPostRow(p) {
+  const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const changes = p.states.filter((s) => s.change);
+  const text = el('span', 'grow');
+  const title = Object.assign(el('a', '', p.title), { href: p.url, target: '_blank', rel: 'noopener' });
+  const now = p.states.length ? p.now ?? 'No label' : 'Not read yet';
+  text.append(title, el('small', `secondary${changes.length ? ' warn' : ''}`, `${p.platform} · ${now}${p.checkedAt ? ` · checked ${day(p.checkedAt)}` : ''}`));
+  if (p.error) text.append(el('small', 'secondary', p.error));
+  if (changes.length) {
+    const details = el('details');
+    details.append(el('summary', '', plural(changes.length, 'label change')), ...changes.slice(-8).reverse().flatMap((s) => [el('p', 'act-day', day(s.at)), el('p', '', s.change)]));
+    text.append(details);
+  }
+  return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
 }
 
 async function renderActivity() {
