@@ -1,7 +1,7 @@
 import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
-import { keys, openSub, setLabel } from './layout.js';
+import { keys, openSub, placeTools, setLabel, setResult } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
 
@@ -736,7 +736,38 @@ $('peek-restore').onclick = async (e) => busy(e.currentTarget, async () => ask({
 $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'checkUpdate' }), 'tool-status');
 
 // ---- Tools -------------------------------------------------------------------
+// What fits this page, and what Scout already did for it, asked of the page
+// once per address. Nothing here leaves the browser except the YouTube
+// transcript, which goes to YouTube, already playing the video.
+let fitUrl = null;
+async function renderFit(tab) {
+  if (tab.url === fitUrl) return;
+  fitUrl = tab.url;
+  const id = await activeTabId();
+  tab = { ...tab, id };
+  const web = /^https?:/.test(tab.url ?? '');
+  const facts = web ? await chrome.tabs.sendMessage(tab.id, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
+  const misfits = new Set();
+  if (facts) {
+    if (!facts.video) misfits.add('transcript-open');
+    if (!facts.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
+  }
+  placeTools(misfits);
+  setResult('tech-scan', '');
+  setResult('transcript-open', '');
+  if (!web) return;
+  const url = tab.url;
+  ask({ type: 'techScan', tabId: tab.id, quiet: true })
+    .then((r) => url === fitUrl && setResult('tech-scan', r.groups.flatMap((g) => g.items.map((i) => i.name)).slice(0, 3).join(', ') || 'Nothing recognized'))
+    .catch(() => {});
+  if (/(^|\.)youtube\.com\/watch/.test(url.replace(/^https?:\/\//, '')))
+    ask({ type: 'transcript', tabId: tab.id, quiet: true })
+      .then((r) => url === fitUrl && setResult('transcript-open', `Ready, ${plural(r.segments.length, 'line')}`))
+      .catch(() => url === fitUrl && setResult('transcript-open', 'None for this video'));
+}
+
 function renderTools({ xray, peek, watching }, tab) {
+  renderFit(tab);
   $('tools').hidden = !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
   setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
@@ -871,6 +902,7 @@ const GUARDS = {
     ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
     ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],
+    ['pageTools', 'Tools on the page', 'Grab, Cite or Transcript when you point at a table, select text on an article, or pause a video.'],
     ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
     ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
     ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],

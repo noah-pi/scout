@@ -8,6 +8,7 @@ import { rangerSvg } from '../shared/mark.js';
 import { ADDON, SCARCITY, SHAMING, addressKind, affiliateNetwork, dateNote, emailTracker, gmailOriginal, parseDate, replayVendor, unwrap } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
 import { SHOP } from '../shared/shops.js';
+import { installChips } from './chips.js';
 
 if (window.top === window && /^https?:$/.test(location.protocol)) {
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => null);
@@ -541,6 +542,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const { peek } = await chrome.storage.local.get('peek');
     const under = (d) => d && (host === d || host.endsWith(`.${d}`));
     quiet = (shields?.paused ?? []).some(under) || under(peek?.domain);
+    installChips({ enabled: () => guards.pageTools && !quiet, send });
     tellMainWorld();
     deAmp();
     const settle = () => {

@@ -45,6 +45,36 @@ for (const [key, name] of TOOL_GROUPS.filter(([k]) => k !== 'capture')) rest.app
 groups.append(rest);
 // Wrapping rows get borders from .group > * + *; buttons aren't li, so add them.
 for (const g of groups.querySelectorAll('.group')) [...g.children].forEach((c, i) => i && (c.style.borderTop = '1px solid var(--border-soft)'));
+// Tools that don't fit this page wait at the bottom; panel.js decides which.
+const elsewhere = html('<section data-group="elsewhere" hidden><h3 class="group-title">Not on this page</h3><div class="group"></div></section>');
+rest.append(elsewhere);
+export function placeTools(misfits) {
+  for (const t of TOOLS.filter((x) => x.group !== 'capture')) {
+    const b = $(t.id);
+    const home = rest.querySelector(`[data-group="${t.group}"] .group`);
+    const dest = misfits.has(t.id) ? elsewhere.querySelector('.group') : home;
+    if (b.parentElement !== dest) dest.append(b);
+  }
+  // Keep each group in registry order, and rule between rows.
+  for (const g of rest.querySelectorAll('.group')) {
+    const order = TOOLS.map((t) => t.id);
+    [...g.children].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).forEach((c, i) => {
+      g.append(c);
+      c.style.borderTop = i ? '1px solid var(--border-soft)' : '';
+    });
+    g.closest('section').hidden = !g.children.length;
+  }
+}
+// Shows what a tool already found here, in place of where its data goes.
+export function setResult(id, text) {
+  const b = $(id);
+  let r = b?.querySelector('.result');
+  if (!b) return;
+  if (!text) return r?.remove();
+  if (!r) b.querySelector('.t').append((r = html('<span class="result"></span>')));
+  r.textContent = text;
+}
+
 // The citation list belongs to the Cite tools, under Keep.
 rest.querySelector('[data-group="keep"]')?.after($('citations-section'));
 

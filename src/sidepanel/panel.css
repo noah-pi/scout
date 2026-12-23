@@ -440,6 +440,8 @@ input[role='switch']:focus-visible, .btn:focus-visible { border-radius: 999px; }
 .sends .ic { width: 12px; height: 12px; }
 .sends.ai { color: var(--ai); }
 #tool-groups:not(.searching) .search-only { display: none; }
+.tool .result { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-faint); }
+[data-group='elsewhere'] .tool { opacity: .7; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tool kbd { margin-left: 6px; font: 11px var(--mono); color: var(--text-faint); }
 .tool[aria-pressed='true'] .label { color: var(--blue); font-weight: 600; }
