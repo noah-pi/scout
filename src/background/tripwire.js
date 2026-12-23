@@ -17,7 +17,7 @@ export async function localFlags(host) {
       kind: `lookalike:${lookalike.kind}`,
       severity: hard ? 'hard' : 'soft',
       text: hard
-        ? `Looks like ${lookalike.target}, but isn't it (${lookalike.kind}).`
+        ? `The address imitates ${lookalike.target}: ${{ confusable: 'look-alike letters', typo: 'one letter off', 'brand-in-subdomain': 'the brand in front of another domain', 'brand-in-name': 'the brand inside another name' }[lookalike.kind]}.`
         : `Same name as ${lookalike.target}, different suffix.`,
     });
   }

@@ -2,7 +2,7 @@
 // (from the tool registry), the Capture menu and strip, and the Settings home
 // list (from the sub-pages in panel.html). Imported before panel.js runs, so
 // every button panel.js binds to already exists.
-import { TOOLS, TOOL_GROUPS, icon } from '../shared/tools.js';
+import { TOOLS, TOOL_GROUPS, CAPTURE_SCOPES, icon } from '../shared/tools.js';
 import { RANGER } from '../shared/mark.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,35 +17,36 @@ export const keys = (s) => (mac ? s.replace('Alt+Shift+', '⌥⇧') : s);
 
 $('mark').innerHTML = RANGER;
 
-const chip = ({ kind, text }) => `<span class="chip ${kind}">${icon(kind === 'local' ? 'device' : 'up')}${esc(text)}</span>`;
+// Only what leaves the browser is marked, with where it goes in a word or
+// two; on-device is the default and goes unsaid. The tooltip has the detail.
+const sendsMark = ({ kind, text, to }) => (kind === 'local' ? '' : `<span class="sends ${kind}" title="${esc(text)}">${icon('up')}${esc(to ?? text)}</span>`);
 
 // ---- Tools tab ----------------------------------------------------------------
+// One line per tool: icon, name, and where its data goes if anything leaves.
+// Capture lives in the bar; its rows here appear only in search results.
 const groups = $('tool-groups');
 const capture = TOOLS.filter((t) => t.group === 'capture');
-const captureSection = html(`<section id="capture-section" data-group="capture"><h3 class="group-title">Capture</h3><div class="strip tiles"></div><div class="more-tools"></div></section>`);
-for (const t of capture) {
-  const b = t.tile
-    ? html(`<button type="button" class="tile" id="${t.id}" title="${esc(t.about)}${t.shortcut ? ` · ${keys(t.shortcut)}` : ''}" data-search="${esc(`${t.label} ${t.about} capture`)}">${icon(t.icon, 20)}<span class="label">${esc(t.label)}</span></button>`)
-    : html(`<button type="button" class="btn outline small" id="${t.id}" title="${esc(t.about)} · ${esc(t.sends.text)}" data-search="${esc(`${t.label} ${t.about} capture`)}"><span class="label">${esc(t.label)}</span></button>`);
-  captureSection.querySelector(t.tile ? '.tiles' : '.more-tools').append(b);
-}
-captureSection.append(html(`<p class="footnote">The panel steps aside while a capture runs, so the page is clear. Also on the toolbar icon's right-click menu, the page's right-click menu, and ${keys('Alt+Shift+')}S, C and R. Captures stay on this device.</p>`));
+const row = (t) => {
+  const b = html(`<button type="button" class="tool" id="${t.id}" title="${esc(t.about)}${t.sends.kind === 'local' ? '' : ` · ${esc(t.sends.text)}`}" data-search="${esc(`${t.label} ${t.about} ${t.sends.text} ${t.scope ?? ''} ${t.group}`)}" data-sends="${t.sends.kind}">${icon(t.icon)}<span class="t"><span class="label">${esc(t.label)}</span></span>${sendsMark(t.sends)}${t.shortcut ? `<kbd>${keys(t.shortcut)}</kbd>` : ''}</button>`);
+  if (t.id === 'xray' || t.id === 'watch') b.setAttribute('aria-pressed', 'false');
+  return b;
+};
+const section = (key, name, list) => {
+  const sec = html(`<section data-group="${key}"><h3 class="group-title">${esc(name)}</h3><div class="group"></div></section>`);
+  sec.querySelector('.group').append(...list.map(row));
+  return sec;
+};
+const captureSection = html('<div id="capture-section" class="search-only"></div>');
+for (const [scope, name] of CAPTURE_SCOPES) captureSection.append(section(`capture-${scope}`, name, capture.filter((t) => t.scope === scope)));
 groups.append(captureSection);
 
 const rest = html('<div id="tools"></div>');
-for (const [key, name] of TOOL_GROUPS.filter(([k]) => k !== 'capture')) {
-  const section = html(`<section data-group="${key}"><h3 class="group-title">${esc(name)}</h3><div class="group"></div></section>`);
-  for (const t of TOOLS.filter((x) => x.group === key)) {
-    const row = html(`<button type="button" class="tool" id="${t.id}" data-search="${esc(`${t.label} ${t.about} ${t.sends.text}`)}">${icon(t.icon)}<span class="t"><span class="label">${esc(t.label)}</span>${t.shortcut ? `<kbd>${keys(t.shortcut)}</kbd>` : ''}<span class="about">${esc(t.about)}</span>${chip(t.sends)}</span></button>`);
-    // A tool that changes state says so to assistive tech.
-    if (t.id === 'xray' || t.id === 'watch') row.setAttribute('aria-pressed', 'false');
-    section.querySelector('.group').append(row);
-  }
-  rest.append(section);
-}
+for (const [key, name] of TOOL_GROUPS.filter(([k]) => k !== 'capture')) rest.append(section(key, name, TOOLS.filter((x) => x.group === key)));
 groups.append(rest);
 // Wrapping rows get borders from .group > * + *; buttons aren't li, so add them.
 for (const g of groups.querySelectorAll('.group')) [...g.children].forEach((c, i) => i && (c.style.borderTop = '1px solid var(--border-soft)'));
+// The citation list belongs to the Cite tools, under Keep.
+rest.querySelector('[data-group="keep"]')?.after($('citations-section'));
 
 // Changes a tool's visible label without disturbing its icon and chip.
 export function setLabel(id, text) {
@@ -58,7 +59,7 @@ export function setLabel(id, text) {
 $('tool-search').addEventListener('input', (e) => {
   const q = e.target.value.trim().toLowerCase();
   let any = false;
-  for (const section of groups.querySelectorAll('section')) {
+  for (const section of groups.querySelectorAll('section[data-group]')) {
     let shown = 0;
     for (const b of section.querySelectorAll('[data-search]')) {
       const hit = !q || b.dataset.search.toLowerCase().includes(q);
@@ -69,18 +70,42 @@ $('tool-search').addEventListener('input', (e) => {
     any ||= shown > 0;
   }
   $('tools-empty').hidden = any;
+  groups.classList.toggle('searching', Boolean(q));
 });
 
-// ---- Capture: the strip on This page and the menu in the bar ----------------
-// Both press the real buttons in the Tools tab, so there's one code path.
-for (const t of capture.filter((x) => x.tile)) {
-  $('capture-strip').append(html(`<button type="button" class="tile" data-proxy="${t.id}" title="${esc(t.about)}${t.shortcut ? ` · ${keys(t.shortcut)}` : ''}">${icon(t.icon, 20)}<span class="label">${esc(t.label)}</span></button>`));
-}
+// ---- Capture: a split button in the bar, on every tab ----------------------
+// The main half repeats your last capture; the arrow opens every kind,
+// grouped by whose pixels they take. Both press the real buttons in Tools.
 const pop = $('capture-pop');
-capture.forEach((t, i) => {
-  if (i && !capture[i - 1].tile !== !t.tile) pop.append(html('<hr>'));
-  pop.append(html(`<button type="button" role="menuitem" data-proxy="${t.id}">${icon(t.icon)}<span class="label">${esc(t.label)}</span>${t.shortcut ? `<kbd>${keys(t.shortcut)}</kbd>` : ''}</button>`));
-});
+for (const [scope, name] of CAPTURE_SCOPES) {
+  if (pop.children.length) pop.append(html('<hr>'));
+  pop.append(html(`<p class="pop-head">${esc(name)}</p>`));
+  for (const t of capture.filter((x) => x.scope === scope))
+    pop.append(html(`<button type="button" role="menuitem" data-proxy="${t.id}">${icon(t.icon)}<span class="label">${esc(t.label)}</span>${sendsMark(t.sends)}${t.shortcut ? `<kbd>${keys(t.shortcut)}</kbd>` : ''}</button>`));
+}
+const LAST = 'scout-capture-last';
+let last = 'cap-area';
+try {
+  last = localStorage.getItem(LAST) || last;
+} catch {}
+function setRun(id) {
+  const t = capture.find((x) => x.id === id) ?? capture.find((x) => x.id === 'cap-area');
+  last = t.id;
+  const run = $('capture-run');
+  run.dataset.proxy = t.id;
+  run.innerHTML = `${icon(t.icon)}<span class="label">${esc(t.bar)}</span>`;
+  run.title = `${t.about}${t.shortcut ? ` (${keys(t.shortcut)})` : ''}. The arrow has every kind of capture.`;
+}
+setRun(last);
+// Whatever starts a capture here, the bar's button repeats it next time.
+for (const t of capture)
+  $(t.id).addEventListener('click', () => {
+    if (t.id === 'rec-tab' && $(t.id).classList.contains('recording')) return;
+    setRun(t.id);
+    try {
+      localStorage.setItem(LAST, t.id);
+    } catch {}
+  });
 document.addEventListener('click', (e) => {
   const proxy = e.target.closest('[data-proxy]');
   if (proxy) {

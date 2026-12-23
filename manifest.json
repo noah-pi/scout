@@ -332,7 +332,7 @@
       "suggested_key": {
         "default": "Alt+Shift+X"
       },
-      "description": "X-ray: show what Scout blocked, hid or marked on this page"
+      "description": "Mark Scout’s changes: outline what Scout blocked, hid or marked on this page"
     },
     "capture-full": {
       "suggested_key": {

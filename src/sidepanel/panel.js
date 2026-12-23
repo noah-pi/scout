@@ -49,14 +49,15 @@ const LEVEL = {
   idle: { verdict: 'No page open', glyph: `${RING}<path d="M8.5 12h7"/>` },
 };
 
+// One line under the verdict, only when it adds something the verdict and
+// the reasons don't already say.
 function lede(level, tab) {
-  const soft = tab.flags.filter((f) => f.severity === 'soft').length;
   if (level === 'idle') return 'Open a web page and Scout will look it over.';
   if (level === 'trusted') return 'Warnings are off here. Trust lapses after a year, or if the domain changes hands.';
-  if (level === 'stop') return 'Something here doesn’t match. Don’t type anything until you’ve read why.';
-  if (level === 'note') return `${soft === 1 ? 'One thing' : `${soft} things`} on this page could mislead. Read below.`;
+  if (level === 'stop') return 'Don’t type anything here until you’ve read why.';
+  if (level === 'note') return '';
   const stakes = tab.stakes && Object.entries(tab.stakes).filter(([, v]) => v).map(([k]) => ({ password: 'a password', payment: 'card details', otp: 'a one-time code', seed: 'a recovery phrase' })[k]);
-  return stakes?.length ? `This page asks for ${stakes.join(' and ')}. No warning signs so far.` : 'No warning signs on this page.';
+  return stakes?.length ? `It asks for ${stakes.join(' and ')}.` : '';
 }
 
 const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can't tell", likely_safe: 'Nothing wrong found' };
@@ -105,21 +106,34 @@ async function render() {
   $('verdict').textContent = LEVEL[level].verdict;
   $('glyph').innerHTML = LEVEL[level].glyph;
   $('lede').textContent = lede(level, tab);
+  $('lede').hidden = !$('lede').textContent;
   $('host').textContent = tab.host ?? '';
-  // On a page worth a look, the deeper check is offered right in the verdict.
-  $('page-actions').hidden = !(tab.host && (level === 'note' || level === 'stop'));
-  renderChecks(tab, receipts, site);
-  $('trust').hidden = !tab.host;
-  $('trust').textContent = tab.trusted ? 'Stop trusting this site' : level === 'stop' ? 'Trust anyway' : 'Trust this site';
-  $('trust').classList.toggle('danger', level === 'stop');
+  // A warning leads with its reasons, then the way out. Investigate is the
+  // second choice, and the first one on a page that's only worth a look.
+  const warning = Boolean(tab.host && (level === 'note' || level === 'stop'));
+  $('page-actions').hidden = !warning;
+  $('leave').className = `btn ${level === 'stop' ? 'primary' : 'outline'}`;
+  $('investigate-here').className = `btn ${level === 'stop' ? 'outline' : 'primary'}`;
+  $('page-actions').prepend(level === 'stop' ? $('leave') : $('investigate-here'));
+  // Investigate sends the page to Claude, so it needs a key and says where it goes.
+  $('investigate-here').hidden = !settings.hasKey;
+  renderChecks(tab, receipts, site, warning);
+  renderTrust(tab, level);
 
   // Fingerprinting is reported in the label below, with what was read.
-  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting');
+  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info');
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
     ...flags.map((flag) => {
-      const row = li(`row finding ${flag.severity}`, el('span', 'dot'), el('span', 'grow', flag.text));
-      if (flag.severity === 'soft') row.append(linkButton('Not useful', () => ask({ type: 'dismiss', tabId, kind: flag.kind }).then(render)));
+      const row = li(`reason ${flag.severity}`, el('span', 'dot'), el('span', 'grow', flag.text));
+      // A stop's reasons have no dismiss: a quiet × beside a phishing warning
+      // is the wrong thing to make easy.
+      if (flag.severity === 'soft' && level !== 'stop') {
+        const x = Object.assign(el('button', 'icon-btn dismiss'), { type: 'button', title: 'Not useful. Three presses, on any site, and Scout stops raising this kind of note.', onclick: () => ask({ type: 'dismiss', tabId, kind: flag.kind }).then(render) });
+        x.setAttribute('aria-label', 'Not useful');
+        x.innerHTML = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+        row.append(x);
+      }
       return row;
     }),
   );
@@ -135,6 +149,9 @@ async function render() {
   renderShields(tab, site, shields, trusted, extensions);
   renderCalm(tab, shields, pageRules);
   renderRot(state.rot ?? []);
+  // Handled here appears only when Scout handled something.
+  const handled = $('handled-head').nextElementSibling;
+  $('handled-head').parentElement.hidden = ![...handled.children].some((r) => !r.hidden);
 
   $('chrome').textContent =
     protection.safeBrowsing === false
@@ -169,26 +186,39 @@ function pageReceipts(tab, receipts, site) {
   if (!site || !tab.committedAt) return [];
   return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent}`.includes(site));
 }
-function renderChecks(tab, receipts, site) {
+// On a quiet page, one line says what ran and whether anything left the
+// browser. A warning skips it: a list of checks beside a failed one reads
+// like a pass.
+function renderChecks(tab, receipts, site, warning) {
   const checks = tab.host
     ? [
-        'Lookalike domain',
-        Object.values(tab.stakes ?? {}).some(Boolean) && 'Sensitive fields',
-        tab.registeredAt && 'Domain age',
-        tab.checkout && 'Checkout',
-        tab.census && 'Thread accounts',
-        tab.consent && 'Cookie banner',
+        'lookalike domain',
+        Object.values(tab.stakes ?? {}).some(Boolean) && 'sensitive fields',
+        tab.registeredAt && 'domain age',
+        tab.checkout && 'checkout',
+        tab.census && 'thread accounts',
+        tab.consent && 'cookie banner',
       ].filter(Boolean)
     : [];
-  $('checks').hidden = !checks.length;
-  // A plain chip reads as a finding, so the row says these are checks that ran.
-  $('checks').replaceChildren(...(checks.length ? [el('span', 'lead', 'Checked')] : []), ...checks.map((c) => el('span', '', `✓ ${c}`)));
   const sent = pageReceipts(tab, receipts, site);
-  $('page-receipts').replaceChildren(
-    ...(sent.length
-      ? sent.map(receiptRow)
-      : [li('row left-none', Object.assign(el('span'), { innerHTML: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="7.5" rx="1"/><path d="M1 13h14"/></svg>' }), el('span', 'grow', tab.host ? 'Nothing has left this browser for this page. Every check ran on this device.' : 'Nothing to report.'))]),
-  );
+  $('checks').hidden = warning || !checks.length;
+  $('checks').textContent = checks.length ? `Checked ${checks.join(', ')}. ${sent.length ? `${plural(sent.length, 'lookup')} left this browser, listed below.` : 'Nothing left this browser.'}` : '';
+  $('left-section').hidden = !sent.length;
+  $('page-receipts').replaceChildren(...sent.map(receiptRow));
+}
+
+// Trust turns warnings off for a site. On a page that's warning you, it takes
+// a second press that names what it does.
+let trustArmed = null;
+let trustArmedAt = 0;
+function renderTrust(tab, level) {
+  const b = $('trust');
+  b.hidden = !tab.host;
+  const warning = level === 'note' || level === 'stop';
+  const armed = warning && trustArmed === tab.host;
+  b.textContent = tab.trusted ? 'Stop trusting this site' : armed ? `Turn off all warnings for ${tab.host}?` : 'Trust this site';
+  b.classList.toggle('danger', armed);
+  b.dataset.armed = armed ? '1' : '';
 }
 
 // One line under each Settings row, so you can see the state without opening it.
@@ -200,21 +230,23 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
     node.classList.toggle('warn', warn);
   };
   const protective = GUARDS.protective.filter(([k]) => guards[k]).length;
-  sum('protection', `${protective} of ${GUARDS.protective.length} guards on · ${MODES[guards.mode].label} mode`, protective < GUARDS.protective.length);
+  sum('protection', `${protective} of ${GUARDS.protective.length} guards on`, protective < GUARDS.protective.length);
   const paused = Boolean(site && shields.paused.includes(site));
-  sum('site', !tab.host ? 'No site on this tab' : paused ? `${site} · paused` : `${site ?? tab.host} · blocking on`, paused);
+  const pausedCount = shields.paused.length;
+  sum('site', [paused ? `Paused on ${site}` : pausedCount ? `${plural(pausedCount, 'site')} paused` : 'Nothing paused', plural(trusted.length, 'trusted site')].join(' · '), paused);
+  // Pausing doesn't answer a warning, so it isn't offered beside one.
+  $('pause-here').hidden = !tab.host || ['note', 'stop'].includes(tab.trusted ? 'trusted' : tab.level);
+  $('pause-here').textContent = paused ? 'Resume blocking here' : 'Pause blocking here';
   const calmOff = Object.values(shields.calm ?? {}).filter((v) => v === false).length;
   sum('reading', [calmOff ? `Calm: ${calmOff} off` : 'Calm on', shields.everyday?.wikiFirst && 'Wikipedia first', spoilers.enabled && 'spoiler shield'].filter(Boolean).join(' · '));
   const e = shields.everyday ?? {};
   sum('streaming', [e.ratings ? 'Ratings on' : 'Ratings off', e.recipes ? 'recipe filter on' : 'recipe filter off'].join(' · '));
   sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
+  sum('research', [e.citeArchive ? 'Archives what you cite' : 'Cites without archiving', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
   sum('ai', settings.cloud ? `Cloud checks on · ${dollars(spend.usd)} today` : settings.hasKey ? 'Cloud checks off' : 'No key added', false);
-  sum('trust', plural(trusted.length, 'trusted site'));
   const broad = extensions.filter((e) => e.broad).length;
-  const others = extensions.length - broad;
-  sum('extensions', [broad ? `${plural(broad, 'extension')} can read every site` : 'None can read every site', others && `${plural(others, 'other')} worth knowing about`].filter(Boolean).join(' · '), broad > 0);
-  sum('chrome', protection.safeBrowsing === false ? 'Safe Browsing is off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing status unknown', protection.safeBrowsing === false);
+  sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad ? `${plural(broad, 'extension')} can read every site` : 'no extension reads every site'].join(' · '), protection.safeBrowsing === false || broad > 0);
 }
 
 function renderBlocked(tab, blocked) {
@@ -232,7 +264,9 @@ function renderBlocked(tab, blocked) {
     v.textContent = text;
     v.className = `v ${tone}`.trim();
   };
-  value($('blocked-toggle'), trackers ? `${trackers}${companies.length ? ` · ${plural(companies.length, 'company', 'companies')}` : ''}` : 'None', trackers ? '' : 'dim');
+  // "2 · 2 companies" said the count twice; the companies are the news.
+  value($('blocked-toggle'), companies.length ? `${trackers} from ${plural(companies.length, 'company', 'companies')}` : String(trackers));
+  $('blocked-toggle').closest('li').hidden = !trackers;
   const toggle = $('blocked-toggle');
   toggle.disabled = !rows.length;
   if (!rows.length) {
@@ -392,11 +426,37 @@ $('census-profiles').onclick = (e) => busy(e.currentTarget, async () => ask({ ty
 $('census-analyze').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusAnalyze', tabId: await activeTabId() }), 'census-analysis');
 $('rules-refresh').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'refreshPageRules' }), 'rules-status');
 
+$('pause-here').onclick = () => $('pause').click();
 $('trust').onclick = async () => {
+  const at = Date.now();
+  const armedNow = Boolean($('trust').dataset.armed);
   const tabId = await activeTabId();
   const { tab } = await ask({ type: 'panelState', tabId });
+  const warning = tab.level === 'note' || tab.level === 'stop';
+  // A double click is one press: the confirm counts only after a second.
+  if (!tab.trusted && warning && (!armedNow || at - trustArmedAt < 1000)) {
+    if (armedNow || at - trustArmedAt < 1000) return;
+    trustArmed = tab.host;
+    trustArmedAt = at;
+    setTimeout(() => {
+      trustArmed = null;
+      render();
+    }, 6000);
+    return render();
+  }
+  trustArmed = null;
   await ask({ type: tab.trusted ? 'untrust' : 'trust', tabId });
   render();
+};
+// The way out of a page that's warning you: back if there's somewhere to go,
+// a new tab page if not.
+$('leave').onclick = async () => {
+  const tabId = await activeTabId();
+  try {
+    await chrome.tabs.goBack(tabId);
+  } catch {
+    await chrome.tabs.update(tabId, { url: 'chrome://newtab/' });
+  }
 };
 
 // Settings: filled once, so a refresh never clobbers what you're typing.
@@ -513,8 +573,8 @@ function renderShields(tab, site, shields, trusted, extensions) {
   const paused = Boolean(site && shields.paused.includes(site));
   $('pause').hidden = !tab.host;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
-  $('pause').classList.toggle('danger', !paused);
-  $('pause-status').textContent = !tab.host ? 'No site on this tab' : paused ? `Paused on ${site}` : `Blocking on ${site ?? tab.host}`;
+  const others = shields.paused.filter((d) => d !== site);
+  $('pause-status').textContent = `${!tab.host ? 'No site on this tab' : paused ? `Paused on ${site}` : `Blocking on ${site ?? tab.host}`}${others.length ? `. Also paused: ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : ''}`;
 
   $('trusted-list').replaceChildren(
     ...(trusted.length
@@ -638,7 +698,7 @@ seen();
 document.addEventListener('visibilitychange', seen);
 
 // Log filter: everything, or one kind of record.
-const LOG_FILTERS = { all: ['citations', 'watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'], citations: ['citations'] };
+const LOG_FILTERS = { all: ['watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'] };
 let logFilter = 'all';
 $('log-filter').onclick = (e) => {
   const b = e.target.closest('[data-filter]');
@@ -679,7 +739,7 @@ $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'chec
 function renderTools({ xray, peek, watching }, tab) {
   $('tools').hidden = !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
-  setLabel('xray', xray ? 'X-ray on' : 'X-ray');
+  setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
   $('peek').disabled = Boolean(peek);
   $('watch').setAttribute('aria-pressed', String(Boolean(watching)));
   setLabel('watch', watching ? 'Watching for edits' : 'Watch for edits');
@@ -789,31 +849,31 @@ function renderGuards({ shields }, tab, site) {
 // ---- Shields: mode and guards ----------------------------------------------
 const GUARDS = {
   protective: [
-    ['unwrap', 'Unwrap tracked links', 'Google, Facebook, YouTube and others log your clicks through redirect links.'],
-    ['clipboard', 'Clipboard guard', 'Stops fake CAPTCHA pages from loading a malware command for you to paste.'],
-    ['addresses', 'Wallet address check', 'Warns if a pasted crypto address differs from the one you copied.'],
-    ['downloads', 'Download check', 'Pauses disguised files and programs from pages Scout warned about.'],
-    ['notifications', 'Hold back notification prompts', 'Only prompts that arrive before you\'ve clicked anything.'],
-    ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and others that replay your clicks and typing.'],
-    ['ipLoggers', 'Stop IP-logging links', 'Grabify, IPLogger and others that record who opens a link. You can still open one.'],
+    ['unwrap', 'Unwrap tracked links', 'Skips the redirects Google, Facebook and YouTube log clicks through.'],
+    ['clipboard', 'Clipboard guard', 'Stops fake CAPTCHAs from planting a command for you to paste.'],
+    ['addresses', 'Wallet address check', 'Warns if a pasted crypto address isn’t the one you copied.'],
+    ['downloads', 'Download check', 'Holds disguised files from pages Scout warned about.'],
+    ['notifications', 'Hold back notification prompts', 'Ones that arrive before you’ve clicked anything.'],
+    ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and the like.'],
+    ['ipLoggers', 'Stop IP-logging links', 'Grabify and the like. You can still open one.'],
     // research-tools
-    ['cleanLinks', 'Clean links', 'Takes tracking off links you click, type or paste (ClearURLs\' rules) and off links share buttons copy. Gift and friend links keep their token.'],
-    ['deAmp', 'Skip AMP pages', 'Google\'s and Bing\'s AMP copies, and publishers\' own AMP pages, go to the real page.'],
-    ['bannerHeuristic', 'Reject banners no rule knows', 'When no site rule matches a cookie banner, Scout clicks its \u201creject all\u201d button if it has one (18 languages).'],
-    ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404, a gone site or a server error, sends that address to the Internet Archive to look for a copy.'],
+    ['cleanLinks', 'Clean links', 'Strips tracking from links you click, type, paste or share. Gift links keep their token.'],
+    ['deAmp', 'Skip AMP pages', 'Goes to the publisher’s real page.'],
+    ['bannerHeuristic', 'Reject banners no rule knows', 'Clicks a banner’s “reject all”, in 18 languages.'],
+    ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404 or a dead site. Sends the address to the Internet Archive.'],
     // /research-tools
-    ['walletPause', 'Pause risky wallet requests', 'Permits, unlimited approvals and similar signatures wait for you on sites you haven\'t trusted. Sites on the crypto-phishing lists are always paused.'],
+    ['walletPause', 'Pause risky wallet requests', 'Permits and unlimited approvals wait for you on untrusted sites.'],
   ],
   visible: [
-    ['toasts', 'First-visit notes', 'A small card on arrival: what Scout handled.', 'select'],
-    ['originLines', 'Say where posts came from', 'One line under posts YouTube, TikTok, Instagram or Threads labels as AI or as a camera capture, and who made that claim.'],
+    ['toasts', 'Arrival card', 'What Scout handled, in a small card.', 'select'],
+    ['originLines', 'Say where posts came from', 'A line under posts a platform labels AI-made or camera-made.'],
     ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site.'],
-    ['dateNotes', 'Date old stories', 'A note on articles two or more years old.'],
-    ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker when an email reports your opens.'],
-    ['darkPatternMarks', 'Outline dark patterns', 'Countdown timers, invented scarcity, pre-ticked add-ons.'],
-    ['badgeCount', 'Count blocks on the icon', 'Gray number on quiet pages.'],
-    ['unreadDot', 'Blue dot for unseen warnings', 'On the icon until you open the panel.'],
-    ['desktopAlerts', 'Desktop notifications', 'Only for a page stopped in a tab you aren\'t looking at, or a watched story edited. At most six a day.'],
+    ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
+    ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
+    ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],
+    ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
+    ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
+    ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],
   ],
   optin: [
     ['forgetOnClose', 'Forget sites when you close them', 'Cookies and storage cleared a minute after a site\'s last tab closes. Trusted sites are kept. You\'ll be signed out elsewhere.'],
@@ -993,13 +1053,14 @@ function renderEveryday(state, tab) {
   lastEveryday = e;
   const web = /^(https?|file):/.test(tab.url ?? '');
   $('capture-section').hidden = !web;
-  $('capture-strip').hidden = !web;
   $('capture-open').disabled = !web;
+  $('capture-run').disabled = !web;
   $('recipe-section').hidden = !tab.recipe;
   if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
   $('wiki-row').hidden = !tab.wikiLifted;
   const recording = state.recording;
-  setLabel('rec-tab', recording ? 'Stop' : 'Record');
+  setLabel('rec-tab', recording ? 'Stop recording' : 'Record this tab');
+  if ($('capture-run').dataset.proxy === 'rec-tab') $('capture-run').querySelector('.label').textContent = recording ? 'Stop recording' : 'Record tab';
   for (const b of [$('rec-tab'), ...document.querySelectorAll('[data-proxy="rec-tab"]')]) b.classList.toggle('recording', Boolean(recording));
 
   for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
