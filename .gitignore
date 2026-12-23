@@ -5,6 +5,8 @@ node_modules/
 _metadata/
 research_notes/
 reports/
+# The work copy, made by scripts/work.mjs.
+scout-work/
 !data/c2pa-trust.pem
 
 # Your own keys, read by Scout at runtime; never committed.

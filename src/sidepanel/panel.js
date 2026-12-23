@@ -998,9 +998,13 @@ $('rec-tab').onclick = async (e) =>
     // The stream ID is asked for here, from your click, which Chrome
     // accepts; the worker tries on its own if this is refused. The panel then
     // closes so the tab records at full width; a bar on the page has Stop.
-    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
+    // In the work copy tab recording is optional: Chrome asks you once, or a
+    // policy declines it, and then the worker opens Chrome's picker instead.
+    if (!chrome.tabCapture) await chrome.permissions.request({ permissions: ['tabCapture'] }).catch(() => false);
+    const streamId = await chrome.tabCapture?.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
     const r = await pageTool('record', streamId ? { streamId } : {});
-    if (r) captureStatus('Recording this tab, with its sound. Press Stop on the page, or Alt+Shift+R, to finish.');
+    if (r?.picker) captureStatus("Opened the screen recorder. Pick the tab in Chrome's window.");
+    else if (r) captureStatus('Recording this tab, with its sound. Press Stop on the page, or Alt+Shift+R, to finish.');
   }, 'capture-status');
 $('cap-tabs').onclick = async (e) =>
   busy(e.currentTarget, async () => {

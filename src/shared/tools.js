@@ -44,6 +44,26 @@ export const TOOLS = [
   { id: 'peek', group: 'fix', icon: 'eye', label: 'Without Scout', about: 'Reload as if Scout were off, for five minutes', sends: local },
 ];
 
+// What the capture tools do in a copy whose manifest lacks a permission (the
+// work copy, scripts/work.mjs). Labels say what you get, not what's missing.
+const SCROLLS = 'Scrolls through the page, so keep it in front';
+const WITHOUT = {
+  debugger: {
+    'cap-pdf': { label: 'Picture PDF', about: `The whole page as a picture in a PDF; links work, text can't be selected. ${SCROLLS}` },
+    'cap-full': { about: `The whole page as one image. ${SCROLLS}` },
+    'cap-tabs': { about: 'Every tab in this window, joined, as pictures. Each tab comes to the front in turn' },
+    'cap-list-open': { about: 'Paste up to 50 addresses. Each opens in front in turn, saved as a picture' },
+  },
+  tabCapture: {
+    'rec-tab': { about: "Pick this tab in Chrome's share window" },
+  },
+};
+
+export function toolsFor(manifest) {
+  const missing = Object.keys(WITHOUT).filter((p) => !manifest.permissions?.includes(p));
+  return TOOLS.map((t) => Object.assign({}, t, ...missing.map((p) => WITHOUT[p][t.id])));
+}
+
 // Stroke icons on a 16-unit grid, drawn with currentColor.
 export const ICONS = {
   pdf: '<path d="M4 1.8h5.2L12 4.6v9.6H4z"/><path d="M6 11h4"/>',
