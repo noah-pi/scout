@@ -4,7 +4,8 @@
 // idle timer.
 import { Anthropic } from '../../dist/anthropic.js';
 import { Context, Reader, createC2pa, jsQR } from '../../dist/c2pa.js';
-import { sniffMetadata } from '../shared/provenance.js';
+import { mentionsC2pa, sniffMetadata } from '../shared/provenance.js';
+import { decodeTrustMark, trustMarkCrop, trustMarkInput } from '../shared/trustmark.js';
 import { snapshotFromDocument } from '../shared/edits.js';
 import { putClip } from '../shared/clipstore.js';
 
@@ -71,6 +72,132 @@ const loadTrust = () =>
 
 const MAX_IMAGE_BYTES = 40 * 1024 * 1024;
 
+async function readStore(blob, type = blob.type) {
+  try {
+    const anchors = await loadTrust();
+    const context = new Context(anchors ? { verify: { verifyTrust: true }, trust: { trustAnchors: anchors } } : { verify: { verifyTrust: false } });
+    const reader = await Reader.fromBlob(await c2pa(), type || undefined, blob, context);
+    if (!reader) return { store: null, c2paError: null };
+    try {
+      return { store: await reader.manifestStore(), c2paError: null };
+    } finally {
+      await reader.free();
+    }
+  } catch (error) {
+    return { store: null, c2paError: String(error?.message ?? error) };
+  }
+}
+
+// One file of a whole-page check. Most files on a page carry nothing, so the
+// bytes are searched for a manifest first and the full reader runs only on
+// those that have one. A video is read from the start until its credentials
+// would have appeared; only one that has them is fetched whole, because the
+// signature covers all of it.
+const VIDEO_HEAD = 4 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
+async function readMedia({ url, kind }) {
+  if (kind !== 'video') {
+    const res = await fetch(url, { credentials: 'include', cache: 'force-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    if (blob.size > MAX_IMAGE_BYTES) throw new Error('too large');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const meta = sniffMetadata(bytes);
+    return { ...(mentionsC2pa(bytes) ? await readStore(blob) : { store: null }), meta };
+  }
+  const stop = new AbortController();
+  const res = await fetch(url, { credentials: 'include', headers: { range: `bytes=0-${VIDEO_HEAD - 1}` }, signal: stop.signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-range')?.split('/')[1] ?? res.headers.get('content-length')) || 0;
+  const parts = [];
+  let size = 0;
+  for (const reader = res.body.getReader(); size < VIDEO_HEAD; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    size += value.length;
+  }
+  stop.abort();
+  const head = new Uint8Array(await new Blob(parts).arrayBuffer());
+  if (!mentionsC2pa(head)) return { store: null, meta: {} };
+  if (total > MAX_VIDEO_BYTES) return { store: null, meta: {}, unverified: true };
+  const whole = await fetch(url, { credentials: 'include' });
+  if (!whole.ok) throw new Error(`HTTP ${whole.status}`);
+  return { ...(await readStore(await whole.blob())), meta: {} };
+}
+
+// Looks for a TrustMark watermark: the hidden message Adobe's apps put in
+// pictures they sign, which outlives the credentials a platform strips. The
+// decoder networks are Adobe's, fetched from Adobe the first time and kept.
+let ortReady = null;
+const ort = () =>
+  (ortReady ??= import('../../dist/ort.js').then((m) => {
+    m.env.wasm.numThreads = 1;
+    m.env.wasm.wasmPaths = { mjs: chrome.runtime.getURL('dist/ort/ort-wasm-simd-threaded.mjs'), wasm: chrome.runtime.getURL('dist/ort/ort-wasm-simd-threaded.wasm') };
+    return m;
+  }));
+
+async function modelBytes({ file, bytes, sha256 }, host) {
+  const cache = await caches.open('scout-trustmark');
+  const url = host + file;
+  const kept = await cache.match(url);
+  if (kept) return new Uint8Array(await kept.arrayBuffer());
+  const res = await fetch(url, { credentials: 'omit' }).catch(() => null);
+  if (!res?.ok) throw new Error(`Couldn't fetch the watermark reader from Adobe${res ? ` (HTTP ${res.status})` : ''}.`);
+  const data = new Uint8Array(await res.arrayBuffer());
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (data.length !== bytes || hash !== sha256) throw new Error("Adobe's watermark reader has changed since Scout was built, so Scout won't run it.");
+  await cache.put(url, new Response(data));
+  return data;
+}
+
+async function readWatermark({ url, models, host }) {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Couldn't fetch the image (HTTP ${res.status}).`);
+  const bitmap = await createImageBitmap(await res.blob());
+  const { InferenceSession, Tensor } = await ort();
+  for (const model of models) {
+    const { x, y, w, h } = trustMarkCrop(bitmap.width, bitmap.height, model.square);
+    const canvas = new OffscreenCanvas(model.side, model.side);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, x, y, w, h, 0, 0, model.side, model.side);
+    const input = new Tensor('float32', trustMarkInput(ctx.getImageData(0, 0, model.side, model.side).data), [1, 3, model.side, model.side]);
+    const session = await InferenceSession.create(await modelBytes(model, host), { executionProviders: ['wasm'] });
+    try {
+      const out = await session.run({ [session.inputNames[0]]: input });
+      const bits = Object.values(out).find((t) => t.data.length === 100);
+      const mark = bits && decodeTrustMark(bits.data);
+      if (mark) return { ...mark, variant: model.variant };
+    } finally {
+      await session.release();
+    }
+  }
+  return null;
+}
+
+// Asks Adobe for the credentials a watermark points to. Sends a small copy of
+// the picture and the watermark's message, with your own Adobe key.
+async function recoverCredentials({ url, mark, key, matchBase, manifestBase }) {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Couldn't fetch the image (HTTP ${res.status}).`);
+  const bitmap = await createImageBitmap(await res.blob());
+  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const body = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+  const query = new URLSearchParams({ alg: 'com.adobe.icn.dense', hintAlg: `com.adobe.trustmark.${mark.variant}`, hintValue: btoa(mark.value) });
+  const found = await fetch(`${matchBase}/matches/byContent?${query}`, { method: 'POST', credentials: 'omit', headers: { 'x-api-key': key, 'content-type': 'image/jpeg' }, body });
+  if (found.status === 401 || found.status === 403) throw new Error('Adobe rejected the key.');
+  if (!found.ok) throw new Error(`Adobe answered HTTP ${found.status}.`);
+  const { matches = [] } = await found.json();
+  const best = matches.sort((a, b) => (b.similarityScore ?? 0) - (a.similarityScore ?? 0))[0];
+  if (!best?.manifestId) return null;
+  const manifest = await fetch(`${manifestBase}/manifests/${encodeURIComponent(best.manifestId)}`, { credentials: 'omit' });
+  if (!manifest.ok) throw new Error(`Adobe found the credentials but didn't send them (HTTP ${manifest.status}).`);
+  return { similarity: best.similarityScore ?? null, ...(await readStore(await manifest.blob(), 'application/c2pa')) };
+}
+
 // Fetches an image and returns its bytes' metadata plus any C2PA manifest
 // store. Runs here, not in the page, so the page never sees the check.
 async function readImage({ url }) {
@@ -79,19 +206,7 @@ async function readImage({ url }) {
   const blob = await res.blob();
   if (blob.size > MAX_IMAGE_BYTES) throw new Error('Image is too large to check.');
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  let store = null;
-  let c2paError = null;
-  try {
-    const anchors = await loadTrust();
-    const context = new Context(anchors ? { verify: { verifyTrust: true }, trust: { trustAnchors: anchors } } : { verify: { verifyTrust: false } });
-    const reader = await Reader.fromBlob(await c2pa(), blob.type || undefined, blob, context);
-    if (reader) {
-      store = await reader.manifestStore();
-      await reader.free();
-    }
-  } catch (error) {
-    c2paError = String(error?.message ?? error);
-  }
+  const { store, c2paError } = await readStore(blob);
   return { url, type: blob.type, size: blob.size, store, c2paError, head: Array.from(bytes.subarray(0, 16)), meta: sniffMetadata(bytes), qr: await readQr(blob) };
 }
 
@@ -216,7 +331,7 @@ async function nanoSummarize({ text, context = '' }) {
   }
 }
 
-const ops = { claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
+const ops = { readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;

@@ -6,6 +6,7 @@
 //   Clean links       (ClearURLs, Neat URL)       cleanurl.js, rules/clean-urls.json, guard.js, main-world.js
 // Cookie banners (Consent-O-Matic) are the Doorman's job in service-worker.js;
 // this adds the general "reject all" rule for banners no site rule knows.
+import { savedPostFor } from './origin.js';
 import { addReceipt, cached, updateTab } from './store.js';
 import { addSpend, getSettings } from './settings.js';
 import { offscreen } from './escalate.js';
@@ -539,7 +540,8 @@ export function installResearch({ handlers }) {
       if (e.citeArchive !== false) archived = (await archiveNow(item.url).catch(() => ({}))).archived ?? null;
       if (archived) item.archived = archived;
       logActivity({ kind: 'cite', host: safeHost(item.url), text: archived ? 'Archived the page and copied a citation.' : 'Copied a citation.' });
-      const watching = item.type === 'video' ? false : await handlers.watchStory({ tabId }).then(() => true, () => false);
+      // A video on a social platform is watched for its label, not its words.
+      const watching = item.type === 'video' && !savedPostFor(item.url) ? false : await handlers.watchStory({ tabId }).then(() => true, () => false);
       return { item, archived, watching };
     },
     async citeList() {

@@ -102,6 +102,12 @@
       <ul class="group" id="asked-list"></ul>
     </section>
 
+    <section id="origin" hidden>
+      <h3 class="group-title">Where this came from</h3>
+      <ul class="group" id="origin-list"></ul>
+      <p class="footnote" id="origin-note"></p>
+    </section>
+
     <section id="images" hidden>
       <h3 class="group-title">Images</h3>
       <ul class="group" id="image-list"></ul>
@@ -185,12 +191,12 @@
     <!-- /research-tools -->
     <section id="watched-section" data-log="watched">
       <div class="activity-head">
-        <h3 class="group-title">Watched stories</h3>
+        <h3 class="group-title">Watched stories and posts</h3>
         <span class="grow"></span>
         <button type="button" class="btn link" id="watch-check">Check now</button>
       </div>
       <ul class="group" id="watched-list"></ul>
-      <p class="footnote">Stories you cite, or choose to watch, are fetched again once a day for 90 days, without cookies, and compared with the copy Scout kept. A change the page's updated date doesn't admit is marked.</p>
+      <p class="footnote">Stories you cite, or choose to watch, are fetched again once a day for 90 days, without cookies, and compared with the copy Scout kept. A change the page's updated date doesn't admit is marked. Posts on YouTube, TikTok, Instagram and Threads are watched for their AI or camera label instead.</p>
     </section>
     <section data-log="activity">
       <div class="activity-head">
@@ -357,6 +363,11 @@
           <li class="row field"><input type="password" name="apiKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Anthropic API key"></li>
           <li><label class="row switch"><span>Forget the key when Chrome closes</span><input type="checkbox" role="switch" name="keyInSession"></label></li>
         </ul>
+        <h3 class="group-title">Stripped credentials</h3>
+        <ul class="group">
+          <li class="row field"><input type="password" name="adobeKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Adobe Content Authenticity key"></li>
+        </ul>
+        <p class="footnote">Optional, from Adobe. With it, a watermark Scout finds can bring back the credentials it points to; Adobe gets a small copy of that image.</p>
         <h3 class="group-title">Models</h3>
         <ul class="group">
           <li class="row"><span class="grow">Routine</span><select name="quickModel" aria-label="Routine model"></select></li>
