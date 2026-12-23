@@ -25,6 +25,10 @@ await Promise.all([
   // Research tools: the zapper, injected on demand.
   build({ ...shared, entryPoints: ['src/content/zap.js'], outfile: 'dist/zap.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/recbar.js'], outfile: 'dist/recbar.js', format: 'iife' }),
+  // The table grabber and font finder, injected on demand; Times bylines.
+  build({ ...shared, entryPoints: ['src/content/grab.js'], outfile: 'dist/grab.js', format: 'iife' }),
+  build({ ...shared, entryPoints: ['src/content/fontfinder.js'], outfile: 'dist/fontfinder.js', format: 'iife' }),
+  build({ ...shared, entryPoints: ['src/content/bylines.js'], outfile: 'dist/bylines.js', format: 'iife' }),
   // The capture page, with gifenc and pdf-lib, which load nowhere else.
   build({ ...shared, entryPoints: ['src/capture/capture.js'], outfile: 'dist/capture.js', format: 'esm' }),
   // Service-worker side of autoconsent: the main-world snippets and rule filter.

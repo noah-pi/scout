@@ -26,6 +26,8 @@ import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, on
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 import { installResearch } from './research.js';
+import { installTech, stackOf } from './tech.js';
+import { installGrab } from './grab.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -319,13 +321,17 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url, timeStamp }
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   updateTab(tabId, async (current) => {
     // Already set up for this page by an event that arrived first: keep it.
-    if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) return reassess(tabId, current);
+    if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) {
+      current.committedAt = Math.min(current.committedAt, Math.floor(timeStamp));
+      return reassess(tabId, current);
+    }
     return reassess(tabId, await freshTab(url, timeStamp));
   });
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   for (const [origin, id] of tabByOrigin) if (id === tabId) tabByOrigin.delete(origin);
+  pageOrigin.delete(tabId);
   const state = await getTab(tabId);
   await guardHooks.onTabClosed(tabId, state).catch(() => {});
   dropTab(tabId);
@@ -339,10 +345,12 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 // waits a few seconds for that page to commit.
 const tabByOrigin = new Map();
 const waiting = new Map(); // origin -> [{ at, match }]
+const pageOrigin = new Map(); // tabId -> origin of the page it last committed
 chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   const origin = new URL(url).origin;
   tabByOrigin.set(origin, tabId);
+  pageOrigin.set(tabId, origin);
   const held = (waiting.get(origin) ?? []).filter((w) => Date.now() - w.at < 10_000);
   waiting.delete(origin);
   for (const { match } of held) recordMatch(tabId, match.request, match.rule, true);
@@ -369,9 +377,10 @@ chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(async (match) => {
   witnessed(match.request);
   const tabId = await tabForRequest(match.request);
   if (tabId >= 0) return recordMatch(tabId, match.request, match.rule, match.request.tabId < 0);
-  const origin = match.request.initiator;
-  if (origin?.startsWith('http')) waiting.set(origin, [...(waiting.get(origin) ?? []), { at: Date.now(), match }].slice(-200));
+  if (match.request.initiator?.startsWith('http')) hold(match.request, match.rule);
 });
+
+const hold = (request, rule) => waiting.set(request.initiator, [...(waiting.get(request.initiator) ?? []), { at: Date.now(), match: { request, rule } }].slice(-200));
 
 // A second witness. Chrome now and then blocks a request without sending the
 // rule-match event (seen in automated browsers, for requests it files under
@@ -427,7 +436,7 @@ async function witness(details) {
   if (!rule || wasWitnessed(details)) return;
   witnessed(details);
   count(['witnessed']);
-  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, requestId: details.requestId };
+  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, frameId: details.frameId, requestId: details.requestId };
   const tabId = await tabForRequest(request);
   if (tabId >= 0) recordMatch(tabId, request, rule, details.tabId < 0);
 }
@@ -436,10 +445,19 @@ function recordMatch(tabId, request, rule, viaInitiator) {
   request = { ...request, tabId };
   const list = listForRule(rule);
   if (!list) return;
+  // Chrome can report a page's first blocks before it reports the page, whose
+  // commit event would then wipe them. Requests the page itself made name it
+  // as their initiator, so ones for a page this tab hasn't reached wait for it.
+  if (!viaInitiator && request.frameId === 0 && request.type !== 'main_frame' && request.initiator?.startsWith('http')) {
+    const known = pageOrigin.get(tabId);
+    if (known && known !== request.initiator) return hold(request, rule);
+    // Nothing known yet: a new tab, or a worker that just started.
+    viaInitiator = !known;
+  }
   const url = new URL(request.url);
   updateTab(request.tabId, async (current) => {
-    // A tab-less match can beat the page's commit event here; set the page
-    // up first so the commit finds it and keeps what was recorded.
+    // A match can beat the page's commit event here; set the page up first so
+    // the commit finds it and keeps what was recorded.
     const state = viaInitiator ? await atUrl(current, `${request.initiator}/`) : current;
     const tracker = trackerFor(url.hostname, await loadOwners());
     if (list === 'ads') state.ads = (state.ads ?? 0) + 1;
@@ -545,7 +563,11 @@ const handlers = {
 
   async panelState({ tabId }) {
     const tab = await getTab(tabId);
-    const blocked = tab.committedAt ? await blockedSince(tabId, tab.committedAt) : null;
+    // Chrome's count misses blocks from before the page's commit, which it files
+    // under no tab; Scout's own misses any from before its worker was listening.
+    const chromes = tab.committedAt ? await blockedSince(tabId, tab.committedAt) : null;
+    const named = Object.values(tab.trackers).reduce((n, t) => n + t.blocked, 0);
+    const blocked = chromes === null ? null : Math.max(chromes, named);
     return {
       tab,
       blocked,
@@ -767,7 +789,7 @@ const handlers = {
       const state = await atUrl(current, sender.tab.url, timeOrigin);
       const trusted = state.host ? await memory.isTrusted(registrableDomain(state.host)) : false;
       const local = shopFlags(clean, null);
-      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
+      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted, stack: () => stackOf(tabId, registrableDomain(state.host)) }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
       let flags = shopFlags(clean, null, extras.extra);
       if (flags.length && state.host && !trusted) {
         state.registeredAt ??= await registrationOf(state.host);
@@ -856,6 +878,8 @@ installRot({ getShields });
 installKit({ handlers });
 // After installGuards: its one-click cite is replaced by research.js's.
 installResearch({ handlers });
+installTech({ handlers });
+installGrab({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });

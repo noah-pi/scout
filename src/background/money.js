@@ -10,7 +10,7 @@
 //   you haven't trusted, or on any site the public crypto-phishing lists name).
 import { checkoutFlags, isProcessor } from '../shared/checkout.js';
 import { hopFlags, payeeFlags } from '../shared/payee.js';
-import { borrowedImages, kitMatch, printsFrom, recordPrints, siblingFlags } from '../shared/siblings.js';
+import { borrowedImages, describePrint, findSiblings, kitMatch, printsFrom, recordPrints, recordStack, renamedFrom, siblingFlags, twinsAmong } from '../shared/siblings.js';
 import { parseMetaMask, parsePhantom, walletListed, walletVerdict } from '../shared/wallet.js';
 import { ageInDays, registrableDomain } from '../shared/tripwire.js';
 import { addReceipt, cached, updateTab } from './store.js';
@@ -129,9 +129,30 @@ async function verificationRecords(domain) {
   });
 }
 
+// A shop's build, read at most once a week. Null if the page can't be read.
+async function stackFor(domain, index, read) {
+  const kept = index?.stacks?.[domain];
+  if (kept && Date.now() - kept.at < 7 * DAY) return kept.names;
+  const names = await read().catch(() => null);
+  if (names?.length) withIndex((i) => recordStack(i, domain, names)).catch(() => {});
+  return names;
+}
+
+// Shops you've visited that share this site's IDs, for the panel. Reads the
+// index only; looking a site up doesn't put it there.
+export async function siblingsOf({ host, scripts, metas, stack }) {
+  const domain = registrableDomain(host);
+  const { siblings: index } = await chrome.storage.local.get('siblings');
+  const found = findSiblings(index, domain, printsFrom({ host, scripts, metas }));
+  const twins = twinsAmong(found, index?.stacks, stack);
+  return [...found].slice(0, 8).map(([d, keys]) => ({ domain: d, shares: keys.map(describePrint).slice(0, 3), sameParts: twins.get(d) ?? 0, renamed: renamedFrom(d, domain), flagged: index?.flagged?.[d]?.why ?? null }));
+}
+
 // Extra shop signals and flags for the fake-shop check. `suspicious` says
 // whether the page already shows a sign, which gates the DNS lookup.
-export async function shopExtras({ host, facts, suspicious, trusted }) {
+// `stack` reads what the shop is built with, when that's worth the work: to
+// compare it with a sibling's, or to have it on file for the next one.
+export async function shopExtras({ host, facts, suspicious, trusted, stack = async () => null }) {
   const domain = registrableDomain(host);
   const extra = [];
   const flags = [];
@@ -143,7 +164,12 @@ export async function shopExtras({ host, facts, suspicious, trusted }) {
   const prints = printsFrom({ host, scripts: facts.scripts, metas: facts.metas, imageHosts: facts.imageHosts, txt });
   const siblings = prints.length ? await withIndex((index) => recordPrints(index, domain, prints)) : new Map();
   const { siblings: index } = await chrome.storage.local.get('siblings');
-  for (const f of siblingFlags({ domain, siblings, flagged: index?.flagged ?? {} })) {
+  let twins = new Map();
+  if (siblings.size) {
+    const names = await stackFor(domain, index, stack);
+    twins = twinsAmong(siblings, index?.stacks, names ?? []);
+  } else if (prints.length) stackFor(domain, index, stack);
+  for (const f of siblingFlags({ domain, siblings, flagged: index?.flagged ?? {}, twins, suspicious: suspicious && !trusted })) {
     if (f.severity === 'soft') extra.push({ kind: f.kind, text: f.text });
     else flags.push(f);
   }

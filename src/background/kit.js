@@ -558,7 +558,8 @@ async function handoff({ tool, tabId, windowId, streamId }, handlers) {
   if (windowId != null) await chrome.sidePanel.close?.({ windowId }).catch(() => {});
   // Let the page take back the panel's width before measuring it.
   await new Promise((r) => setTimeout(r, 350));
-  const run = HANDOFF[tool] ?? (tool === 'zap' ? () => handlers.zapStart({ tabId }) : null);
+  const starter = { zap: 'zapStart', grab: 'grabStart', font: 'fontStart' }[tool];
+  const run = HANDOFF[tool] ?? (starter ? () => handlers[starter]({ tabId }) : null);
   if (!run) throw new Error(`Unknown tool ${tool}.`);
   try {
     const r = await run(tabId, { streamId });

@@ -531,3 +531,24 @@ input[role='switch']:focus-visible, .btn:focus-visible { border-radius: 999px; }
 #zap-list small { display: block; font-family: var(--mono); overflow-wrap: anywhere; }
 #zap-list small.warn { font-family: inherit; color: var(--warn); }
 /* /research-tools */
+
+/* What it's built with */
+.tech-group { margin-top: 10px; }
+.tech-group h4 { margin: 0 0 5px; font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.tech-items { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.tech-item { padding: 3px 9px; border-radius: 999px; background: var(--fill); font-size: 12.5px; cursor: default; }
+.tech-item small { margin-left: 5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.tech-kin { padding: 8px 10px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--text); }
+.tech-kin.bad { background: var(--danger-soft); }
+
+/* Color picker */
+.color-head { display: flex; gap: 12px; align-items: stretch; }
+.swatch { all: unset; box-sizing: border-box; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--outline); cursor: pointer; }
+.swatch:focus-visible, .color-value:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.swatch.big { width: 84px; height: auto; border-radius: var(--r-md); cursor: default; flex: none; }
+.color-values { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.color-value { all: unset; display: flex; gap: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.color-value:hover { background: var(--fill); }
+.color-value .k { width: 46px; color: var(--text-faint); }
+.color-value code { font-family: var(--mono); font-size: 12px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
