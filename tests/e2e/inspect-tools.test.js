@@ -198,7 +198,15 @@ test('Times front page: bylines from the feed and from the story, none doubled',
   const page = await visit(browser.context, 'https://www.nytimes.com/', 3500);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/nyt.png` });
   const lines = await page.evaluate(() => [...document.querySelectorAll('.scout-byline')].map((n) => [n.previousElementSibling?.textContent, n.textContent]));
-  assert.deepEqual(lines, [['Storm Closes Every Bridge in the City', 'By Jane Doe and John Roe'], ['A Painter Returns to the Sea', 'By Zadie Q. Brush']]);
+  assert.deepEqual(lines, [['Storm Closes Every Bridge in the City', 'Jane Doe and John Roe'], ['A Painter Returns to the Sea', 'Zadie Q. Brush']]);
+  // Another extension signs a story after Scout has: Scout's line steps aside.
+  await page.evaluate(() => {
+    const other = document.createElement('p');
+    other.textContent = 'Zadie Q. Brush';
+    document.querySelector('a[href*="two.html"]').append(other);
+  });
+  await page.waitForTimeout(900);
+  assert.deepEqual(await page.locator('.scout-byline').allTextContents(), ['Jane Doe and John Roe']);
   assert.ok(!server.seen.some((r) => r.url === '/2026/12/23/us/one.html'), 'the feed’s story was not fetched');
   assert.equal(server.seen.find((r) => r.url === '/2026/12/23/arts/two.html').headers.cookie, undefined);
   await browser.probe.evaluate(async () => {

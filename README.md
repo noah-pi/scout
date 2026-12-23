@@ -330,7 +330,7 @@ Point at text for the font, size, weight, line height and color. CSS lists the f
 
 ### Times bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
 
-Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. Written from scratch; no code from the original.
+Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. A story the Times or another extension already signs is left alone. Drawn as the original drew it: the names alone, in the Times' own gray serif. Written from scratch; no code from the original.
 
 ## Where this came from
 
