@@ -86,7 +86,7 @@ async function readFeed(name) {
   } catch {}
 }
 
-// Fetches the stories in `missing` (key -> address), three at a time.
+// Fetches the stories in `missing` (key -> address), six at a time.
 async function fetchBylines(site, missing, read, more) {
   const found = {};
   const queue = Object.entries(missing);
@@ -97,7 +97,7 @@ async function fetchBylines(site, missing, read, more) {
       if (by !== null) found[key] = by;
     }
   };
-  await Promise.all([work(), work(), work()]);
+  await Promise.all(Array.from({ length: 6 }, work));
   return found;
 }
 // What's already known of `asked`, and what isn't.

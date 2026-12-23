@@ -18,6 +18,7 @@ const ONLY_ADS = search(`${card('ad1', AD, 'AdHolder')}${card('ad2', AD, 'AdHold
 const CHANGED = search(Array.from({ length: 20 }, (_, i) => card(`x${i}`, i ? '<i class="AdHolder"></i>' : '')).join(''));
 const PRODUCT = `<!doctype html><title>Lamp</title><div id="centerCol"><h1 id="productTitle">Desk lamp</h1></div>
   <div id="sp_detail"><h2>Products related to this item</h2><span class="sp_desktop_sponsored_label">Sponsored</span></div>
+  <div id="sims-sponsoredProducts2_feature_div_0"><h2>More like this</h2></div>
   <div id="bought" class="a-carousel-container"><div data-asin="D1"><a href="/dp/D1">Bulb</a></div></div><div id="customerReviews">Good.</div>`;
 
 const head = (n, slug, extra = '') => `<div class="card"><h3 id="h${n}"><a href="/news/2026/12/23/${slug}">A long enough headline, number ${n}</a></h3><time>2h ago</time>${extra}</div>`;
@@ -87,7 +88,7 @@ test('Amazon search Scout can’t read: nothing is hidden', async () => {
 
 test('Amazon product page: the sponsored strip goes, the page stays', async () => {
   const page = await visit(browser.context, url('www.amazon.sg', '/Desk-Lamp/dp/B0'), 1200);
-  assert.deepEqual(await hidden(page), ['sp_detail']);
+  assert.deepEqual(await hidden(page), ['sp_detail', 'sims-sponsoredProducts2_feature_div_0']);
   await page.close();
 });
 

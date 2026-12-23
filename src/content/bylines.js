@@ -47,7 +47,12 @@ import { isNewsFront, newsroomOf, storyUrl } from '../shared/newsrooms.js';
     const around = a.closest('h1, h2, h3, h4');
     if (around) return around;
     const lines = [...a.querySelectorAll('p, span, div')].filter((n) => !n.closest('figure, figcaption') && [...n.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim().length > 12));
-    return lines[0] ?? null;
+    if (times) return lines[0] ?? null;
+    // Photo credits and "For subscribers" tags also run past a dozen letters;
+    // the headline is the biggest type in the link.
+    const size = (n) => parseFloat(getComputedStyle(n).fontSize) || 0;
+    if (lines.length) return lines.reduce((best, n) => (size(n) > size(best) || (size(n) === size(best) && words(n).length > words(best).length) ? n : best));
+    return [...a.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim().length > 12) ? a : null;
   }
 
   // The largest box around a story that holds no other story.
@@ -74,12 +79,18 @@ import { isNewsFront, newsroomOf, storyUrl } from '../shared/newsrooms.js';
 
   function stories() {
     const best = new Map(); // path -> { a, head }
+    const heading = (n) => /^H[1-4]$/.test(n.tagName);
+    // Shorter than a sentence, elsewhere, is a topic in a strip of links or a
+    // credit on a picture.
+    const least = times ? 12 : 24;
     for (const a of document.querySelectorAll('a[href]')) {
       if (a.closest('nav, footer, [data-testid*="masthead" i]')) continue;
       const path = storyKey(a.href);
       if (!path) continue;
       const head = headline(a);
-      if (head && words(head).length > 12 && !best.has(path)) best.set(path, { a, head });
+      if (!head || words(head).length <= least) continue;
+      const had = best.get(path);
+      if (!had || (!times && heading(head) && !heading(had.head))) best.set(path, { a, head });
     }
     return best;
   }
@@ -112,7 +123,9 @@ import { isNewsFront, newsroomOf, storyUrl } from '../shared/newsrooms.js';
     place.last = shown;
   }
 
-  // Asked for as a story nears the screen, a batch at a time.
+  // Asked for as a story nears the screen, a batch at a time. The Times' feed
+  // answers most at once; elsewhere every story is a page to fetch, so batches
+  // are small and names appear as they come.
   const near = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
@@ -124,7 +137,7 @@ import { isNewsFront, newsroomOf, storyUrl } from '../shared/newsrooms.js';
   }, { rootMargin: '600px' });
   async function send() {
     timer = null;
-    const paths = [...queue].slice(0, 40);
+    const paths = [...queue].slice(0, times ? 40 : 12);
     paths.forEach((p) => (queue.delete(p), asked.add(p)));
     const ask = times ? { type: 'nytBylines', paths, feed: fed ? null : feedFor(location.pathname) } : { type: 'newsBylines', urls: paths };
     const res = await chrome.runtime.sendMessage(ask).catch(() => null);

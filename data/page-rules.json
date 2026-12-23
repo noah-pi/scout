@@ -126,13 +126,19 @@
             ".puis-sponsored-label-text",
             "[class*='sponsored-badge-container' i]",
             "[class*='sponsoredBadgeContainer' i]",
-            "a[href*='/sspa/click']"
+            "a[href*='/sspa/click']",
+            "[id^='sponsoredProducts']",
+            "[id^='sims-sponsoredProducts']",
+            "[data-csa-c-owner^='sponsored-brands']"
           ],
           "labels": [],
           "blocks": [
             "[id^='sp_detail']",
             "[data-adfeedbackdetails]",
-            ".a-carousel-container"
+            ".a-carousel-container",
+            "[id^='sponsoredProducts']",
+            "[id^='sims-sponsoredProducts']",
+            "[data-csa-c-owner^='sponsored-brands']"
           ],
           "keep": [
             "#buybox",

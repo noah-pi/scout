@@ -22,7 +22,7 @@ test('stories are told from sections, menus and other sites by their address', (
     'https://elpais.com/internacional/2026-12-23/la-tormenta.html',
     'https://www.spiegel.de/ausland/sturm-schliesst-bruecken-a-0f3a2b1c-1234-4abc-9def-001122334455',
   ]) assert.ok(storyUrl(u), u);
-  for (const u of ['https://www.theguardian.com/us-news/live/2026/dec/23/storm-live', 'https://www.cnn.com/politics', 'https://www.bbc.com/news/world', 'https://apnews.com/hub/storms', 'https://abcnews.go.com/US/x/story', 'https://ads.example/2026/12/23/a/b', 'mailto:a@cnn.com']) assert.equal(storyUrl(u), null, u);
+  for (const u of ['https://www.theguardian.com/us-news/live/2026/dec/23/storm-live', 'https://www.cnn.com/politics', 'https://www.cnn.com/2026/12/22/weather/live-news/snow-storm', 'https://www.nbcnews.com/news/us-news/live-blog/storm-rcna616126', 'https://www.bbc.com/news/world', 'https://apnews.com/hub/storms', 'https://abcnews.go.com/US/x/story', 'https://ads.example/2026/12/23/a/b', 'mailto:a@cnn.com']) assert.equal(storyUrl(u), null, u);
   assert.equal(storyUrl('https://www.cnn.com/2026/12/23/us/a-b?utm_source=x#c'), 'https://www.cnn.com/2026/12/23/us/a-b');
   assert.equal(storyUrl('/US/a-b/story?id=12&cid=x', 'https://abcnews.go.com/'), 'https://abcnews.go.com/US/a-b/story?id=12');
   assert.equal(newsroomOf('notcnn.com'), null);

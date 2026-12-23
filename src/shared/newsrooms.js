@@ -9,12 +9,12 @@ import { parseNames } from './cite.js';
 // story's page says is what Scout shows.
 const NEWSROOMS = [
   { name: 'AP', sites: ['apnews.com'], story: /^\/article\/[\w-]+$/ },
-  { name: 'CNN', sites: ['cnn.com'], story: /^\/20\d\d\/\d\d\/\d\d\/[\w-]+(\/[\w-]+)*(\/index\.html)?$/ },
+  { name: 'CNN', sites: ['cnn.com'], story: /^\/20\d\d\/\d\d\/\d\d\/(?!.*\b(video|live-news|gallery)\/)[\w-]+(\/[\w-]+)*(\/index\.html)?$/ },
   { name: 'BBC', sites: ['bbc.com', 'bbc.co.uk'], story: /^\/(\w+\/)+articles\/\w+$/ },
   { name: 'The Guardian', sites: ['theguardian.com'], story: /^\/(?!.*\/(live|gallery|video|audio|crosswords)\/)[\w-]+(\/[\w-]+)*\/20\d\d\/[a-z]{3}\/\d\d\/[\w-]+$/ },
   { name: 'NPR', sites: ['npr.org'], story: /^\/(\w[\w-]*\/)*20\d\d\/\d\d\/\d\d\/[\w-]+(\/[\w-]+)*$/ },
   { name: 'USA Today', sites: ['usatoday.com'], story: /^\/story\/[\w-]+(\/[\w-]+)*\/\d{6,}$/ },
-  { name: 'NBC News', sites: ['nbcnews.com'], story: /^\/[\w-]+(\/[\w-]+)*\/[\w-]+-(rcna|n)\d+$/ },
+  { name: 'NBC News', sites: ['nbcnews.com'], story: /^\/(?!.*\b(video|live-blog)\/)[\w-]+(\/[\w-]+)*\/[\w-]+-(rcna|n)\d+$/ },
   { name: 'CBS News', sites: ['cbsnews.com'], story: /^\/(\w+\/)?news\/[\w-]{12,}$/ },
   { name: 'ABC News', sites: ['abcnews.go.com', 'abcnews.com'], story: /^\/[\w-]+(\/[\w-]+)*\/(story|[\w-]+-\d{6,})$/, query: 'id' },
   { name: 'Fox News', sites: ['foxnews.com'], story: /^\/(?!video|shows|category|person)[\w-]+\/[a-z\d]+(-[a-z\d]+){3,}$/ },
