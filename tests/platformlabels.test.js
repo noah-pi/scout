@@ -20,6 +20,24 @@ test('YouTube: the help article decides, in any language', () => {
   assert.equal(claimLine(yt(youtube('abcdefghijk', section(15446725, 'Mit einer Kamera aufgenommen')))), 'Captured with a camera · YouTube read it in the file');
 });
 
+// Trimmed from a real watch page, December 23, 2026.
+const row = (label, article) => {
+  const sheet = { innertubeCommand: { showSheetCommand: { panelLoadingStrategy: { inlineContent: { sheetViewModel: { content: { linearLayoutViewModel: { items: [{ listItemViewModel: { title: { content: label } } }, { basicContentViewModel: { paragraphs: [{ text: { content: 'Sounds or visuals were altered or fully generated. Learn more', commandRuns: [{ onTap: { innertubeCommand: { urlEndpoint: { url: `//support.google.com/youtube/answer/${article}?hl=en` } } } }] } }] } }] } } } } } } } };
+  return { listItemViewModel: { title: { content: 'How this was made' }, trailingLabel: { content: label, commandRuns: [{ onTap: sheet }] }, rendererContext: { commandContext: { onTap: sheet } } } };
+};
+const listed = (...rows) => ({
+  currentVideoEndpoint: { watchEndpoint: { videoId: 'abcdefghijk' } },
+  engagementPanels: [{ engagementPanelSectionListRenderer: { content: { structuredDescriptionContentRenderer: { items: [{ itemSectionRenderer: { contents: [{ linearLayoutViewModel: { items: [{}, { listViewModel: { listItems: [{ listItemViewModel: { title: { content: 'Date' }, trailingLabel: { content: 'Dec 23, 2026' } } }, ...rows] } }] } }] } }] } } } }],
+});
+
+test('YouTube: the label as a row in the description', () => {
+  assert.equal(yt(listed(row('Made with AI', 15447836))).says, 'ai');
+  assert.equal(yt(listed(row('Mit KI erstellt', 15447836))).by, 'unstated');
+  assert.equal(yt(listed(row('Captured with a camera', 15446725))).says, 'camera');
+  assert.equal(yt(listed(row('Auto-dubbed', 15569972))).says, null);
+  assert.equal(yt(listed()).says, null);
+});
+
 test('YouTube: automatic dubbing is not an AI label, and no section is a reading of "none"', () => {
   assert.equal(yt(youtube('abcdefghijk', section(15569972, 'Auto-dubbed'))).says, null);
   assert.equal(yt(youtube('abcdefghijk')).says, null);
