@@ -81,15 +81,24 @@ function youtube(json) {
   let id = json?.currentVideoEndpoint?.watchEndpoint?.videoId ?? json?.replacementEndpoint?.reelWatchEndpoint?.videoId ?? null;
   for (const o of objects(json)) {
     if (o.structuredDescriptionContentRenderer) described = true;
-    const made = o.howThisWasMadeSectionViewModel;
+    // Two layouts: a section of its own, or (seen live, December 2026) a row
+    // in the description's list whose pop-up holds the help link.
+    const row = o.listItemViewModel?.trailingLabel ? o.listItemViewModel : null;
+    const made = o.howThisWasMadeSectionViewModel ?? row;
     if (!made) continue;
-    const article = JSON.stringify(made).match(/answer(?:\/|\\\/|%2F)(\d+)/)?.[1];
-    const text = `${words(made.bodyHeader)} ${words(made.bodyText)}`;
+    const packed = JSON.stringify(made);
+    const articles = [...packed.matchAll(/answer(?:\/|\\\/|%2F)(\d+)/g)].map((m) => m[1]);
+    // A list row is about anything (date, views) until its link says otherwise.
+    if (row && !articles.some((a) => a === YT_AI || a === YT_CAMERA)) continue;
+    // One video can be dubbed and AI-made; dubbing alone is no AI label.
+    const article = [YT_AI, YT_CAMERA, YT_DUBBED].find((a) => articles.includes(a)) ?? articles[0];
+    const text = row ? '' : `${words(made.bodyHeader)} ${words(made.bodyText)}`;
     if (article === YT_DUBBED) continue;
     const says = article === YT_CAMERA || (!article && /captured (with|using) a camera/i.test(text)) ? 'camera' : article === YT_AI || /made with ai|altered or synthetic|digitally (altered|generated)/i.test(text) ? 'ai' : null;
     if (!says) continue;
     // "Info from OpenAI": YouTube names a signer only for Content Credentials.
-    const signer = words(made.attributionText).replace(/^info from:?\s*/i, '').slice(0, 80) || null;
+    const credit = row ? packed.match(/"content":"(info from[^"\\]{1,90})"/i)?.[1] : made.attributionText;
+    const signer = words(credit).replace(/^info from:?\s*/i, '').slice(0, 80) || null;
     section = { says, signer, by: signer || says === 'camera' ? 'file' : 'unstated', method: null };
   }
   if (!id || (!described && !section)) return [];

@@ -452,7 +452,7 @@ Scout runs on its own. What you decide is how much it says.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
-- The platform fields behind the provenance lines come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
+- YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - YouTube Shorts get no line on the page; the panel shows the label instead.
 - TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
 - A saved post that its platform hides from signed-out visitors can't be checked daily. Scout checks its label when you open it.
@@ -472,8 +472,8 @@ Scout runs on its own. What you decide is how much it says.
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
 12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
 13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
-13. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-14. Trace a quote to its earliest source (a paid Claude search; opt-in)
+14. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+15. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
