@@ -276,6 +276,15 @@
         "dist/origin.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://www.nytimes.com/*"
+      ],
+      "js": [
+        "dist/bylines.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "side_panel": {

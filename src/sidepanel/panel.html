@@ -73,6 +73,8 @@
         <div class="card" id="archive-card" hidden></div>
       </div>
       <!-- /research-tools -->
+      <div class="card" id="tech-card" hidden></div>
+      <div class="card" id="color-card" hidden></div>
     </section>
 
     <section id="recipe-section" hidden>
@@ -133,6 +135,7 @@
         <li class="label-row" id="farbled" hidden><span class="n">Fingerprint defense</span><span class="v ok">On</span></li>
         <li class="label-row" id="zapped-row" hidden><span class="n">Zapped</span><span class="v"></span></li>
         <li class="label-row" id="rescue-row" hidden><span class="n">Archived copy</span><span class="v"></span></li>
+        <li class="label-row" id="bylines-row" hidden><span class="n">Bylines restored</span><span class="v"></span></li>
         <li class="label-row" id="research-row" hidden><span class="n">Research mode</span><span class="v ok">On</span></li>
       </ul>
     </section>
@@ -269,6 +272,12 @@
         <li class="row"><span class="grow">Prefer Wikipedia in<small>A language code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
         <li class="row"><span class="grow">Then lift<small>Other sites to move up after Wikipedia, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
         <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia, with a receipt.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+      </ul>
+
+      <h3 class="group-title">New York Times</h3>
+      <ul class="group">
+        <li><label class="row switch"><span>Bylines on its front pages<small>Who wrote each story, on the homepage and section pages. Read from the Times' feeds and each story's own page, without your cookies.</small></span><input type="checkbox" role="switch" id="ev-nytBylines"></label></li>
+        <li><label class="row switch"><span>Hide “min read”<small>The reading times under headlines.</small></span><input type="checkbox" role="switch" id="ev-nytHideTimes"></label></li>
       </ul>
 
       <h3 class="group-title">Spoilers</h3>

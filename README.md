@@ -63,10 +63,11 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Forget on close** | Opt in: a minute after a site's last tab closes, its cookies and storage are cleared. Trusted sites are kept. |
 | **Honest titles (YouTube)** | Opt in: DeArrow's crowd-sourced titles replace clickbait; the original stays in the tooltip. Sends a four-character hash prefix per video, not the video ID. |
 | **Feed limit** | Opt in: minutes a day per feed site (YouTube, X, Instagram, Facebook, TikTok, Reddit, Threads, LinkedIn, Bluesky). Past it, the page dims behind a note: five more minutes, or leave. |
-| **Settings** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions that can read every site or control the browser. |
+| **Settings** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions: which can read every site, whose cookies each can reach, which control the browser. The ones Chrome installs itself (Google Docs Offline) are left out. |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
+| **Page tools** | New in v0.10: five more. Any table or list as a CSV with its source, what a site is built with, a color picker, a font finder, and bylines back on the New York Times' front pages. See [Page tools](#page-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -289,6 +290,48 @@ Chrome allows an extension four suggested shortcuts and Scout's capture tools us
 
 **Limits:** ClearURLs' site rules come as regular expressions, and Chrome allows 1,000 of those per extension; Scout uses about 220, one per site plus their exceptions. A site whose pattern Chrome's regex engine can't run is left to the click-time and copy cleaners.
 
+## Page tools
+
+Five more extensions, folded in. None needed a new required permission.
+
+| Tool | Where | What leaves the browser |
+|---|---|---|
+| **Grab a table** | Tools → Grab a table; right-click → Grab this table or list | Nothing for the page you're on. **Get next pages** asks the same site for them, as you. The archived copy sends the page's address to the Internet Archive |
+| **What it's built with** | Tools → What it's built with | Nothing |
+| **Color picker** | Tools → Pick a color | Nothing |
+| **Font finder** | Tools → Find a font | Nothing |
+| **Times bylines** | Automatic on nytimes.com front pages (Settings → Reading) | Requests to nytimes.com only, without cookies |
+
+### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
+
+Point at a table or a repeating list and click, or press Enter for the one Scout outlined. ↑ and ↓ choose between nested lists; Esc quits. The rows come up in a sheet: rename or drop columns, then **Save CSV** (to `Downloads/Scout tables/`) or **Copy** into a spreadsheet.
+
+- **Every row carries its source**: the page's address, the time it was read and, unless you untick it, an Internet Archive copy. Only the first page of a multi-page grab is archived, and only public addresses.
+- **Get next pages** follows the site's own "next" link, 20 pages a press with a pause between. A list with no next link gets **Scroll for more**.
+- Cells written to run as spreadsheet formulas (`=HYPERLINK(…)`) are saved as text.
+
+**Limits:** 20,000 rows and 60 columns. Next pages that are built by scripts can't be read from here. Columns the page never named are called after its markup, so some need renaming. A page with no real table may offer a poor guess; point at a row instead.
+
+### What it's built with (replaces [Wappalyzer](https://www.wappalyzer.com))
+
+About 7,100 technologies, from [enthec/webappanalyzer](https://github.com/enthec/webappanalyzer), the open continuation of Wappalyzer's fingerprints. Matched on this machine against script addresses, JavaScript globals, meta tags, page elements, cookie names and response headers.
+
+**It also feeds Sibling shops.** Scout remembers the build of each shop that carries IDs. A shop that shares both an ID and a build with one you saw under another name gets a soft flag, and only when the page already looks suspicious. The same build alone never flags: half the shops on the web run the same three things.
+
+**Limits:** page source, stylesheets, DNS and certificates aren't read, so the open list's rules for those don't fire. Headers are known only for pages loaded after Scout started.
+
+### Color picker (replaces [ColorZilla](https://www.colorzilla.com))
+
+Chrome's own eyedropper, which samples anywhere on the screen. The hex is copied at once; RGB, HSL and OKLCH are a click away, with WCAG contrast against black and white and your last 12 colors.
+
+### Font finder (replaces WhatFont)
+
+Point at text for the font, size, weight, line height and color. CSS lists the fonts a page asks for; Scout measures the text to name the one that was drawn, and says where a web font came from. Click to pin the card and copy the CSS.
+
+### Times bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
+
+Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. Written from scratch; no code from the original.
+
 ## Where this came from
 
 Platforms read Content Credentials at upload, usually strip them, and put their own conclusion in the page's data. Scout reads both ends.
@@ -319,6 +362,9 @@ src/background/origin.js    where this came from: the page check, watermark reco
 src/content/origin-main.js, origin.js, pagecheck.js  platform labels from page data, the line under a post, marks on images
 src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
+src/shared/grab.js, techstack.js, color.js, fonts.js, bylines.js  the page tools' logic; src/content/ has the page side of each, src/sidepanel/inspect-tools.js the panel's
+src/background/tech.js, grab.js  what a site is built with; saving and archiving grabbed tables
+data/tech.json          technology fingerprints (generated)
 data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
 src/background/kit.js   everyday tools: ratings and Wikipedia lookups, page capture (debugger protocol), tab recording
 src/capture/            the capture page: screenshot editor, video trim and GIF, screen recorder, joining tab PDFs (bundled to dist/capture.js with gifenc and pdf-lib)
@@ -405,6 +451,7 @@ Scout runs on its own. What you decide is how much it says.
 - The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
+- The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - YouTube Shorts get no line on the page; the panel shows the label instead.
 - TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
@@ -423,9 +470,10 @@ Scout runs on its own. What you decide is how much it says.
 9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
 10. ~~v0.7: everyday tools (recipe filter, Wikipedia first, ratings, page capture, screenshots and recording)~~
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
-12. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
-13. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-14. Trace a quote to its earliest source (a paid Claude search; opt-in)
+12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
+13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
+14. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+15. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -436,6 +484,7 @@ Scout runs on its own. What you decide is how much it says.
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
 - autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · ONNX Runtime Web: MIT (Microsoft) · TrustMark: MIT (Adobe; decoder reimplemented, models downloaded on use) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
+- Technology fingerprints: enthec/webappanalyzer (GPL-3.0), in `data/tech.json`
 - Clean-link rules: ClearURLs (ClearURLs/rules, LGPL-3.0), in `data/clearurls.json`
 - Citations: doi.org content negotiation (Crossref, DataCite), queried live, not bundled
 - Ratings: OMDb API (your key), Wikidata (CC0) and IndieWire's site search, queried live, not bundled
