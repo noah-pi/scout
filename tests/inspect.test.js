@@ -6,7 +6,7 @@ import { findSiblings, recordPrints, recordStack, siblingFlags, twinsAmong } fro
 import { alignRows, fileName, mergeScroll, safeCell, toCsv, toTsv, uniqueNames, withSource } from '../src/shared/grab.js';
 import { contrast, formats, fromCss, grade } from '../src/shared/color.js';
 import { drawnFace, parseStack, sourceName } from '../src/shared/fonts.js';
-import { bylineFrom, dataBylines, feedBylines, feedFor, isFront, READ_TIME, storyPath, tidyByline } from '../src/shared/bylines.js';
+import { bylineFrom, dataBylines, feedBylines, feedFor, isFront, READ_TIME, plainByline, sameByline, storyPath, tidyByline } from '../src/shared/bylines.js';
 
 const db = JSON.parse(readFileSync(new URL('../data/tech.json', import.meta.url)));
 const compiled = compile(db);
@@ -111,6 +111,11 @@ test('Times bylines from a story’s head, a feed and the page’s data', () => 
   assert.equal(bylineFrom('<meta content="By A &amp; B" name="byl">'), 'By A & B');
   assert.equal(bylineFrom('<meta name="description" content="By chance">'), '');
   assert.equal(tidyByline('Jane Doe'), 'By Jane Doe');
+  assert.equal(plainByline('By Jane Doe and John Roe'), 'Jane Doe and John Roe');
+  assert.equal(plainByline('Photographs by Jane Doe'), 'Photographs by Jane Doe');
+  assert.ok(sameByline('Jane Doe and John Roe', 'By Jane Doe and John Roe'));
+  assert.ok(sameByline('BY JANE DOE, ANN POE AND JOHN ROE', 'By Jane Doe, Ann Poe and John Roe'));
+  assert.ok(!sameByline('Jane Doe', 'By Jane Doe and John Roe'));
   assert.deepEqual(feedBylines('<rss><item><title>T</title><link>https://www.nytimes.com/2026/12/23/us/a.html</link><dc:creator>Jane Doe</dc:creator></item></rss>'), { '/2026/12/23/us/a.html': 'By Jane Doe' });
   assert.deepEqual(dataBylines({ x: [{ node: { url: 'https://www.nytimes.com/2026/12/23/us/a.html', bylines: [{ renderedRepresentation: 'By Jane Doe' }] } }] }), { '/2026/12/23/us/a.html': 'By Jane Doe' });
   assert.equal(feedFor('/'), 'HomePage');

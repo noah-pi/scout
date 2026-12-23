@@ -31,6 +31,15 @@ export function tidyByline(raw) {
   return /^(by|por|written by|photographs by|visuals by|video by|text by)\b/i.test(s) ? s.replace(/^by\b/i, 'By') : `By ${s}`;
 }
 
+// As shown under a headline: the names alone, unless the line says more
+// ("Photographs by …").
+export const plainByline = (by) => by.replace(/^by\s+/i, '');
+
+// Whether a line of text is this byline, however it is punctuated or styled:
+// "BY JANE DOE, JOHN ROE" is "By Jane Doe and John Roe".
+const people = (s) => plainByline(String(s).replace(/\s+/g, ' ').trim()).toLowerCase().split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean).sort().join('|');
+export const sameByline = (text, by) => text.length <= by.length + 20 && people(text) === people(by) && people(by) !== '';
+
 // From a story's HTML, as far as its head. '' when it names no one.
 export function bylineFrom(html) {
   for (const [tag] of String(html).matchAll(/<meta\b[^>]*>/gi)) {
