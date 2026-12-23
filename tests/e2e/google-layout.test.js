@@ -28,6 +28,12 @@ const PAGES = {
   '/show/search': `${HEAD}<div id="page"><div class="M8OgIe">${AI}</div>${RESULT(1)}</div>`,
   // The Overview's wrapper runs the full width, under the rail.
   '/rail/search': `${HEAD}<div id="page"><div id="wrap">${AI}</div>${RESULT(1)}</div>`,
+  // The Overview is a column beside the results, in a tall flex row.
+  '/side/search': `${HEAD}<div id="page" style="display: flex; height: 3000px"><div>${RESULT(1)}</div><div id="aside" style="width: 75px">${AI}</div></div>`,
+  // A panel Google hasn't opened yet: a box, but nothing to see in it.
+  '/closed/search': `${HEAD}<div id="page" style="display: flex; height: 3000px"><div>${RESULT(1)}</div><div id="aside" style="width: 105px"><div id="panel" style="display: none">${AI}</div></div></div>`,
+  // Two Overview blocks whose notes would land in the same place.
+  '/twice/search': `${HEAD}<div id="page"><div id="wrap">${AI}</div><div style="position: absolute; top: 0; left: 0; height: 3000px; display: flex" id="over"><div id="second"><h2>AI Overview</h2><p id="ai2">More</p></div><div style="margin-left: 700px">${RESULT(2)}</div></div>${RESULT(1)}</div><style>#page { position: relative }</style>`,
   // A result that is itself titled "AI Overview".
   '/titled/search': `${HEAD}<div id="page"><div class="col" id="r1"><a href="https://example.org"><h3 id="t"><span>AI Overview</span></h3></a></div>${RESULT(2)}</div>`,
   // Gmail has its own AI Overviews, and no search results at all.
@@ -89,6 +95,33 @@ test('the note lines up with the results, clear of the left rail', async () => {
   const page = await open('/rail/search');
   const left = (sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().left, sel);
   assert.equal(await left('.scout-calm-note'), await left('#r1'));
+});
+
+test('beside the results, the note keeps its shape and its label', async () => {
+  const page = await open('/side/search');
+  const box = await page.locator('.scout-calm-note').boundingBox();
+  assert.ok(box.height < 40, `${box.height}px tall`);
+  assert.equal(await page.locator('.scout-note-show').isVisible(), true);
+  assert.equal(await visible(page, 'r1'), true);
+});
+
+test('an unopened panel gets no note, and folds once it opens', async () => {
+  const page = await open('/closed/search');
+  assert.equal(await page.locator('.scout-calm-note').count(), 0);
+  await page.evaluate(() => (document.getElementById('panel').style.display = ''));
+  await page.waitForTimeout(300);
+  assert.equal(await visible(page, 'ai'), false);
+  assert.equal(await page.locator('.scout-calm-note').count(), 1);
+});
+
+test('notes that would overlap show as one, and Show opens both blocks', async () => {
+  const page = await open('/twice/search');
+  assert.equal(await visible(page, 'ai'), false);
+  assert.equal(await visible(page, 'ai2'), false);
+  assert.equal(await page.locator('.scout-calm-note:visible').count(), 1);
+  await page.click('.scout-calm-note:visible');
+  assert.equal(await visible(page, 'ai'), true);
+  assert.equal(await visible(page, 'ai2'), true);
 });
 
 test('a result titled "AI Overview" keeps its title', async () => {
