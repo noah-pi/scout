@@ -17,23 +17,44 @@ const POWERFUL = {
   downloads: 'can download and open files',
 };
 
-// ext: chrome.management.ExtensionInfo. Returns { risk: 0..3, reasons: [] }.
+// Chrome installs these itself, through the same door other software uses, so
+// it reports them as "sideload" though they come from the Web Store.
+const CHROMES_OWN = new Set(['ghbmnnjooekpmoecnnnilnnbdlolhkhi']); // Google Docs Offline
+
+// The sites a match pattern names: "https://*.google.com/*" -> "google.com".
+const siteOf = (pattern) => pattern.match(/^[^:]+:\/\/(?:\*\.)?([^/*:]+)/)?.[1] ?? null;
+function listSites(hosts) {
+  const sites = [...new Set(hosts.map(siteOf).filter(Boolean))];
+  if (sites.length <= 3) return sites.join(', ');
+  return `${sites.slice(0, 2).join(', ')} and ${sites.length - 2} other sites`;
+}
+
+// ext: chrome.management.ExtensionInfo. Returns { risk: 0..3, broad, reasons: [] };
+// broad: it can read every site.
 export function auditExtension(ext) {
   const reasons = [];
   let risk = 0;
   const hosts = ext.hostPermissions ?? [];
-  if (hosts.some((h) => BROAD_HOSTS.test(h) && !h.includes('.'))) {
+  const broad = hosts.some((h) => BROAD_HOSTS.test(h) && !h.includes('.'));
+  if (broad) {
     reasons.push('can read and change every site you visit');
     risk += 2;
   }
   for (const perm of ext.permissions ?? []) {
-    if (POWERFUL[perm]) {
+    // Chrome hands over cookies only for sites the extension may reach.
+    if (perm === 'cookies' && !broad) {
+      const sites = listSites(hosts);
+      if (sites) {
+        reasons.push(`can read your login cookies on ${sites}`);
+        risk += 1;
+      }
+    } else if (POWERFUL[perm]) {
       reasons.push(POWERFUL[perm]);
       risk += perm === 'debugger' || perm === 'nativeMessaging' || perm === 'proxy' ? 2 : 1;
     }
   }
-  if (ext.installType === 'development' || ext.installType === 'sideload') reasons.push(`installed outside the Chrome Web Store (${ext.installType})`);
-  return { risk: Math.min(3, Math.ceil(risk / 2)), reasons };
+  if (ext.installType === 'development' || (ext.installType === 'sideload' && !CHROMES_OWN.has(ext.id))) reasons.push(`installed outside the Chrome Web Store (${ext.installType})`);
+  return { risk: Math.min(3, Math.ceil(risk / 2)), broad, reasons };
 }
 
 export function auditAll(extensions, selfId) {

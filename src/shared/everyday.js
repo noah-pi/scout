@@ -15,6 +15,9 @@ export const EVERYDAY_DEFAULTS = {
   citeStyle: 'chicago-note',
   citeArchive: true,
   waybackAuto: false,
+  // The New York Times' front pages.
+  nytBylines: true,
+  nytHideTimes: false,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -43,5 +46,7 @@ export function cleanEveryday(value = {}) {
     citeStyle: CITE_STYLES.includes(v.citeStyle) ? v.citeStyle : 'chicago-note',
     citeArchive: v.citeArchive !== false,
     waybackAuto: Boolean(v.waybackAuto),
+    nytBylines: v.nytBylines !== false,
+    nytHideTimes: Boolean(v.nytHideTimes),
   };
 }

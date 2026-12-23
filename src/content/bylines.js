@@ -1,0 +1,152 @@
+// Bylines on the New York Times' front pages: the work of the New York Times
+// Byline Restorer, written fresh. Runs on nytimes.com only. Finds stories by
+// their dated addresses, never by the Times' class names, which change.
+import { READ_TIME, feedFor, isFront, storyPath } from '../shared/bylines.js';
+
+(() => {
+  if (window !== window.top) return;
+  let on = true;
+  let hideTimes = false;
+  const bylines = new Map(); // path -> "By …" or ''
+  const asked = new Set();
+  const queue = new Set();
+  let timer = null;
+  let fed = false;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .scout-byline { display: inline-block; width: 100%; margin: 4px 0 6px; font: 500 11px/1.35 nyt-franklin, 'Franklin Gothic', Helvetica, Arial, sans-serif; letter-spacing: .01em; color: #5a5a5a; text-transform: none; }
+    a:hover .scout-byline { color: inherit; }
+    html.scout-no-times .scout-readtime { display: none !important; }`;
+
+  // The words a link shows as its headline: a heading, or its longest line.
+  const words = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  function headline(a) {
+    const inside = a.querySelector('h1, h2, h3, h4');
+    if (inside) return inside;
+    const around = a.closest('h1, h2, h3, h4');
+    if (around) return around;
+    const lines = [...a.querySelectorAll('p, span, div')].filter((n) => !n.closest('figure, figcaption') && [...n.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim().length > 12));
+    return lines[0] ?? null;
+  }
+
+  // The largest box around a story that holds no other story.
+  function storyBox(el, path) {
+    let box = el;
+    for (let n = el.parentElement, depth = 0; n && n !== document.body && depth < 8; n = n.parentElement, depth++) {
+      if ([...n.querySelectorAll('a[href]')].some((a) => ((p) => p && p !== path)(storyPath(a.href)))) break;
+      box = n;
+    }
+    return box;
+  }
+  // Already signed: the page names a writer in this story's box itself.
+  function signed(box, by) {
+    const text = words(box);
+    if (/(^|[.!?”"\s])By [A-Z][\p{L}'’.-]+ [A-Z]/u.test(text)) return true;
+    const last = by.replace(/^By /, '').split(/,| and /)[0].trim().split(' ').pop();
+    return last.length > 3 && [...box.querySelectorAll('p, span')].some((n) => !n.childElementCount && n.textContent.trim().length < 80 && n.textContent.includes(last) && /^by\b/i.test(n.textContent.trim()));
+  }
+
+  function stories() {
+    const best = new Map(); // path -> { a, head }
+    for (const a of document.querySelectorAll('a[href]')) {
+      if (a.closest('nav, footer, [data-testid*="masthead" i]')) continue;
+      const path = storyPath(a.href);
+      if (!path) continue;
+      const head = headline(a);
+      if (head && words(head).length > 12 && !best.has(path)) best.set(path, { a, head });
+    }
+    return best;
+  }
+
+  function place() {
+    let shown = 0;
+    for (const [path, { head }] of stories()) {
+      const by = bylines.get(path);
+      if (!by) continue;
+      const box = storyBox(head, path);
+      if (box.querySelector('.scout-byline')) {
+        shown++;
+        continue;
+      }
+      if (signed(box, by)) continue;
+      const line = document.createElement('span');
+      line.className = 'scout-byline';
+      line.textContent = by;
+      line.title = 'Byline restored by Scout';
+      head.after(line);
+      shown++;
+    }
+    if (shown !== place.last) chrome.runtime.sendMessage({ type: 'bylinesShown', count: shown }).catch(() => {});
+    place.last = shown;
+  }
+
+  // Asked for as a story nears the screen, a batch at a time.
+  const near = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      const path = e.target.scoutPath;
+      if (path && !bylines.has(path) && !asked.has(path)) queue.add(path);
+    }
+    if (queue.size) timer ??= setTimeout(send, 250);
+  }, { rootMargin: '600px' });
+  async function send() {
+    timer = null;
+    const paths = [...queue].slice(0, 40);
+    paths.forEach((p) => (queue.delete(p), asked.add(p)));
+    const res = await chrome.runtime.sendMessage({ type: 'nytBylines', paths, feed: fed ? null : feedFor(location.pathname) }).catch(() => null);
+    fed = true;
+    for (const [p, by] of Object.entries(res?.value ?? {})) bylines.set(p, by);
+    place();
+    if (queue.size) timer ??= setTimeout(send, 250);
+  }
+
+  function readTimes() {
+    for (const n of document.querySelectorAll('span, p, div')) {
+      if (!n.childElementCount && n.textContent.length < 20 && READ_TIME.test(n.textContent.trim())) n.classList.add('scout-readtime');
+    }
+  }
+
+  let pending = null;
+  function update() {
+    pending = null;
+    if (!isFront(location.pathname)) return;
+    document.documentElement.classList.toggle('scout-no-times', hideTimes);
+    if (hideTimes) readTimes();
+    if (!on) return;
+    for (const [path, { head }] of stories()) {
+      if (bylines.has(path) || head.scoutPath === path) continue;
+      head.scoutPath = path;
+      near.observe(head);
+    }
+    place();
+  }
+  const schedule = () => (pending ??= setTimeout(update, 400));
+
+  function settings(shields) {
+    const e = shields?.everyday ?? {};
+    on = e.nytBylines !== false;
+    hideTimes = Boolean(e.nytHideTimes);
+    if (!on) document.querySelectorAll('.scout-byline').forEach((n) => n.remove());
+    schedule();
+  }
+
+  // The data the page carries for its own scripts, handed over by the worker,
+  // which can read the page's main world.
+  async function start() {
+    const { shields } = await chrome.storage.local.get('shields');
+    (document.head ?? document.documentElement).append(style);
+    if (isFront(location.pathname) && shields?.everyday?.nytBylines !== false) {
+      const res = await chrome.runtime.sendMessage({ type: 'nytPageData' }).catch(() => null);
+      for (const [p, by] of Object.entries(res?.value ?? {})) bylines.set(p, by);
+    }
+    settings(shields);
+    chrome.storage.onChanged.addListener((c, area) => area === 'local' && c.shields && settings(c.shields.newValue));
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  }
+  // After the Times' own scripts have taken over the page, which would
+  // otherwise throw out anything added early.
+  if (document.readyState === 'complete') setTimeout(start, 300);
+  else addEventListener('load', () => setTimeout(start, 300), { once: true });
+})();

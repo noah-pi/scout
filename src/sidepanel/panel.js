@@ -2,8 +2,10 @@ import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
 import { keys, openSub, setLabel } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
+import { installInspectPanel } from './inspect-tools.js';
 
 let researchPanel = null; // set at the end, once the helpers below exist
+let inspectPanel = null;
 
 const $ = (id) => document.getElementById(id);
 const dollars = (usd) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`);
@@ -90,6 +92,7 @@ async function render() {
   renderTools(state, tab);
   renderEveryday(state, tab);
   researchPanel?.render(state, tab);
+  inspectPanel?.render(state, tab);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
@@ -206,8 +209,9 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
   sum('ai', settings.cloud ? `Cloud checks on · ${dollars(spend.usd)} today` : settings.hasKey ? 'Cloud checks off' : 'No key added', false);
   sum('trust', plural(trusted.length, 'trusted site'));
-  const broad = extensions.length;
-  sum('extensions', broad ? `${plural(broad, 'extension')} can read every site` : 'None with broad access', broad > 0);
+  const broad = extensions.filter((e) => e.broad).length;
+  const others = extensions.length - broad;
+  sum('extensions', [broad ? `${plural(broad, 'extension')} can read every site` : 'None can read every site', others && `${plural(others, 'other')} worth knowing about`].filter(Boolean).join(' · '), broad > 0);
   sum('chrome', protection.safeBrowsing === false ? 'Safe Browsing is off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing status unknown', protection.safeBrowsing === false);
 }
 
@@ -1036,3 +1040,6 @@ $('omdb-clear').onclick = async () => {
 
 // --- Research tools: citations, archive history, transcript, zapper, clean links
 researchPanel = installResearchPanel({ ask, $, el, li, linkButton, busy, activeTabId, card, saveEveryday });
+
+// --- What it's built with, the table grabber, color and font
+inspectPanel = installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday });

@@ -26,6 +26,8 @@ import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, on
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 import { installResearch } from './research.js';
+import { installTech, stackOf } from './tech.js';
+import { installGrab } from './grab.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -767,7 +769,7 @@ const handlers = {
       const state = await atUrl(current, sender.tab.url, timeOrigin);
       const trusted = state.host ? await memory.isTrusted(registrableDomain(state.host)) : false;
       const local = shopFlags(clean, null);
-      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
+      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted, stack: () => stackOf(tabId, registrableDomain(state.host)) }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
       let flags = shopFlags(clean, null, extras.extra);
       if (flags.length && state.host && !trusted) {
         state.registeredAt ??= await registrationOf(state.host);
@@ -856,6 +858,8 @@ installRot({ getShields });
 installKit({ handlers });
 // After installGuards: its one-click cite is replaced by research.js's.
 installResearch({ handlers });
+installTech({ handlers });
+installGrab({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });
