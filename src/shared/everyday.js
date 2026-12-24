@@ -18,6 +18,8 @@ export const EVERYDAY_DEFAULTS = {
   // News front pages.
   bylines: true,
   nytHideTimes: false,
+  // YouTube.
+  skipSponsors: true,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -49,5 +51,6 @@ export function cleanEveryday(value = {}) {
     // Before v0.12 this was the Times' alone, as nytBylines.
     bylines: (value.bylines ?? value.nytBylines) !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
+    skipSponsors: v.skipSponsors !== false,
   };
 }

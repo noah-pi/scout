@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "updated": "2026-12-23",
   "note": "Page rules for Scout's calm layer and AI-label filter. Scout fetches this file daily from the repo; it can only hide things (CSS selectors and text patterns, never code). Edit, push, and every install picks it up within a day.",
   "calm": {
@@ -53,10 +53,67 @@
       },
       "note_on_textBlocks": "From the AI Overview heading, Scout folds the largest block that holds no organic result (a link with an h3) and none of the page structure in protect. It folds nothing until a result is on screen outside the block, so results always win over hiding. Class names are a fallback; Google renames them often."
     },
-    "sponsored": {
-      "label": "Hide sponsored listings on Amazon",
+    "googleAds": {
+      "label": "Fold Google's sponsored results",
       "sites": [
-        "amazon.*"
+        "www.google.*"
+      ],
+      "selectors": [],
+      "listings": [
+        {
+          "sites": [
+            "www.google.*"
+          ],
+          "paths": [
+            "search"
+          ],
+          "anchor": "#rso a h3",
+          "ad": [
+            "#tads",
+            "#tadsb",
+            "#bottomads",
+            ".commercial-unit-desktop-top",
+            ".commercial-unit-desktop-rhs:not(.mnr-c)",
+            ".cu-container",
+            "[data-text-ad]",
+            "[data-is-ad='1']",
+            "[data-id^='CarouselPLA-']",
+            "[data-id^='SinglePLA-']"
+          ],
+          "labels": [],
+          "blocks": [
+            "#tads",
+            "#tadsb",
+            "#bottomads",
+            ".commercial-unit-desktop-top",
+            ".commercial-unit-desktop-rhs:not(.mnr-c)",
+            ".cu-container",
+            "[data-text-ad]",
+            "[data-is-ad='1']",
+            "[data-id^='CarouselPLA-']",
+            "[data-id^='SinglePLA-']"
+          ],
+          "keep": [
+            "#rso",
+            "#search",
+            "#center_col",
+            "#rcnt",
+            "#searchform",
+            "main",
+            "[role='navigation']"
+          ],
+          "note": "Google's sponsored results"
+        }
+      ]
+    },
+    "sponsored": {
+      "label": "Hide sponsored listings in shops",
+      "sites": [
+        "amazon.*",
+        "walmart.com",
+        "target.com",
+        "ebay.*",
+        "etsy.com"
       ],
       "selectors": [],
       "listings": [
@@ -153,9 +210,332 @@
             "#imageBlock"
           ],
           "card": "[data-asin]:not([data-asin=''])"
+        },
+        {
+          "sites": [
+            "walmart.com"
+          ],
+          "paths": [
+            "search",
+            "browse"
+          ],
+          "item": ".flex > div[class]:has(> div > div[data-item-id])",
+          "ad": [
+            "a[href*='/sp/track']",
+            "a[href*='wrd.walmart.com/track']",
+            "[data-testid='skyline-ad']",
+            "[data-testid='buy-box-ad']",
+            ".WMXOMPAdController"
+          ],
+          "labels": [
+            "Sponsored"
+          ],
+          "blocks": [
+            "[data-testid='skyline-ad']",
+            "[data-testid='buy-box-ad']",
+            ".WMXOMPAdController"
+          ],
+          "keep": [
+            "h1",
+            "nav",
+            "footer"
+          ]
+        },
+        {
+          "sites": [
+            "target.com"
+          ],
+          "paths": [
+            "s",
+            "c"
+          ],
+          "item": "[data-test='@web/site-top-of-funnel/ProductCardWrapper']",
+          "ad": [
+            "[data-test='sponsored-text']",
+            "[data-test='sponsoredText']",
+            "[data-test*='sponsored_items']",
+            "[data-test='featuredProducts']",
+            "[class^='styles__PubAd']"
+          ],
+          "labels": [
+            "Sponsored"
+          ],
+          "blocks": [
+            "[data-test*='sponsored_items']",
+            "[data-test='featuredProducts']",
+            "[class^='styles__PubAd']"
+          ],
+          "keep": [
+            "h1",
+            "nav",
+            "footer"
+          ]
+        },
+        {
+          "sites": [
+            "ebay.*"
+          ],
+          "paths": [
+            "sch",
+            "b"
+          ],
+          "item": "li.s-item, li.s-card",
+          "ad": [],
+          "labels": [
+            "Sponsored",
+            "Gesponsert",
+            "Sponsorisé",
+            "Patrocinado",
+            "Sponsorizzato",
+            "Gesponsord",
+            "Sponsrad",
+            "Sponsorowane",
+            "Sponsorlu",
+            "スポンサー",
+            "ممول",
+            "प्रायोजित",
+            "Anzeige",
+            "Annonce"
+          ],
+          "scrambled": true,
+          "blocks": [],
+          "keep": [
+            "h1",
+            "nav",
+            "footer"
+          ]
+        },
+        {
+          "sites": [
+            "etsy.com"
+          ],
+          "paths": [
+            "search",
+            "c",
+            "market"
+          ],
+          "item": "[data-search-results-region] li:has([data-listing-id]), #search-results li:has([data-listing-id]), ul[data-results-grid-container] li:has([data-listing-id])",
+          "ad": [
+            "[id^='ad-listing-title-']"
+          ],
+          "labels": [
+            "Ad by Etsy seller",
+            "Ad from Etsy seller",
+            "Ad by *"
+          ],
+          "blocks": [],
+          "keep": [
+            "h1",
+            "nav",
+            "footer"
+          ]
         }
       ],
       "note_on_listings": "An item is a search result; one that holds anything in ad, or a label whose whole text is in labels, is an ad. A block (a carousel or banner) is hidden only if it is marked as an ad outside its cards or every card in it is an ad, and it holds no real result and nothing in keep. With no real result on screen, nothing is hidden."
+    },
+    "feedAds": {
+      "label": "Hide sponsored posts in feeds",
+      "sites": [
+        "facebook.com",
+        "instagram.com",
+        "linkedin.com",
+        "reddit.com",
+        "x.com",
+        "twitter.com"
+      ],
+      "selectors": [
+        "shreddit-ad-post",
+        "shreddit-comments-page-ad",
+        "shreddit-comment-tree-ad",
+        ".promotedlink[data-promoted='true']"
+      ],
+      "listings": [
+        {
+          "sites": [
+            "x.com",
+            "twitter.com"
+          ],
+          "item": "[data-testid='cellInnerDiv'] > div",
+          "ad": [
+            "[data-testid='cellInnerDiv'] > div > div[class] > div[class][data-testid='placementTracking']",
+            "[data-testid='placementTracking']:has([data-testid$='-impression-pixel'])"
+          ],
+          "labels": [],
+          "blocks": [],
+          "keep": [
+            "h1",
+            "[data-testid='tweetTextarea_0']"
+          ],
+          "flat": true
+        },
+        {
+          "sites": [
+            "linkedin.com"
+          ],
+          "item": "div.feed-shared-update-v2, [data-testid='mainFeed'] > div[data-display-contents='true'], [componentkey*='MAIN_FEED'] > div[role='listitem']",
+          "ad": [
+            "[data-sponsored-tracking-url]",
+            "[componentkey*='urn:li:sponsoredContentV2']"
+          ],
+          "labels": [
+            "Sponsored",
+            "Promoted",
+            "Promoted by *",
+            "Gesponsert",
+            "Anzeige",
+            "Promocionado",
+            "Patrocinado",
+            "Publicidad",
+            "Sponsorisé",
+            "Post sponsorisé",
+            "Sponsorisée",
+            "Sponsorizzato",
+            "Post sponsorizzato",
+            "Gesponsord",
+            "Sponsrad",
+            "Marknadsfört",
+            "Sponsoreret",
+            "Promoveret",
+            "Sponsorowane",
+            "Treść promowana",
+            "Sponsorlu",
+            "Promovat",
+            "Dipromosikan",
+            "Bersponsor",
+            "広告",
+            "プロモーション",
+            "광고",
+            "프로모션",
+            "广告",
+            "促銷內容"
+          ],
+          "blocks": [],
+          "keep": [
+            "h1",
+            "main"
+          ],
+          "flat": true
+        },
+        {
+          "sites": [
+            "instagram.com"
+          ],
+          "item": "main article",
+          "ad": [
+            "a[href^='https://www.facebook.com/ads/']"
+          ],
+          "labels": [
+            "Sponsored",
+            "Promoted",
+            "Promoted by *",
+            "Gesponsert",
+            "Anzeige",
+            "Promocionado",
+            "Patrocinado",
+            "Publicidad",
+            "Sponsorisé",
+            "Post sponsorisé",
+            "Sponsorisée",
+            "Sponsorizzato",
+            "Post sponsorizzato",
+            "Gesponsord",
+            "Sponsrad",
+            "Marknadsfört",
+            "Sponsoreret",
+            "Promoveret",
+            "Sponsorowane",
+            "Treść promowana",
+            "Sponsorlu",
+            "Promovat",
+            "Dipromosikan",
+            "Bersponsor",
+            "広告",
+            "プロモーション",
+            "광고",
+            "프로모션",
+            "广告",
+            "促銷內容"
+          ],
+          "blocks": [],
+          "keep": [
+            "h1",
+            "main"
+          ],
+          "flat": true
+        },
+        {
+          "sites": [
+            "facebook.com"
+          ],
+          "item": "[role='feed'] > div, div[data-pagelet^='FeedUnit'], [aria-posinset]",
+          "ad": [
+            "a[href*='/ads/about']",
+            "a[aria-label='Advertiser link']",
+            "a[aria-label='Advertiser']"
+          ],
+          "labels": [
+            "Sponsored",
+            "Promoted",
+            "Promoted by *",
+            "Gesponsert",
+            "Anzeige",
+            "Promocionado",
+            "Patrocinado",
+            "Publicidad",
+            "Sponsorisé",
+            "Post sponsorisé",
+            "Sponsorisée",
+            "Sponsorizzato",
+            "Post sponsorizzato",
+            "Gesponsord",
+            "Sponsrad",
+            "Marknadsfört",
+            "Sponsoreret",
+            "Promoveret",
+            "Sponsorowane",
+            "Treść promowana",
+            "Sponsorlu",
+            "Promovat",
+            "Dipromosikan",
+            "Bersponsor",
+            "広告",
+            "プロモーション",
+            "광고",
+            "프로모션",
+            "广告",
+            "促銷內容"
+          ],
+          "scrambled": true,
+          "blocks": [],
+          "keep": [
+            "h1",
+            "[role='main']",
+            "[role='feed']"
+          ],
+          "flat": true
+        }
+      ]
+    },
+    "contentAds": {
+      "label": "Hide “around the web” ads under articles",
+      "sites": [
+        "*"
+      ],
+      "selectors": [
+        "[id^='taboola']:not(:has(article, main, h1, form, video))",
+        ".trc_related_container:not(:has(article, main, h1, form, video))",
+        ".trc_rbox_container:not(:has(article, main, h1, form, video))",
+        ".OUTBRAIN:not(:has(article, main, h1, form, video))",
+        "[id^='outbrain_widget']:not(:has(article, main, h1, form, video))",
+        ".ob-widget:not(:has(article, main, h1, form, video))",
+        ".revcontent-wrap:not(:has(article, main, h1, form, video))",
+        "[id^='rc-widget-']:not(:has(article, main, h1, form, video))",
+        ".zergnet-widget:not(:has(article, main, h1, form, video))",
+        "[id^='zergnet-widget']:not(:has(article, main, h1, form, video))",
+        "[data-type='_mgwidget']:not(:has(article, main, h1, form, video))",
+        ".mgid-wrapper:not(:has(article, main, h1, form, video))",
+        "[class~='dianomi_context']:not(:has(article, main, h1, form, video))"
+      ]
     },
     "chat": {
       "label": "Hide chat bubbles",

@@ -395,6 +395,26 @@ export function installGuards({ handlers, mergeFlags, reassess, atUrl, getShield
       return out;
     },
 
+    // Sponsor reads in a YouTube video, from SponsorBlock. As with DeArrow,
+    // only a four-character prefix of the video ID's hash leaves the browser;
+    // the page picks its own video out of the answer.
+    async sponsorSegments({ id }) {
+      const { shields, sponsorBase } = await chrome.storage.local.get(['shields', 'sponsorBase']); // sponsorBase: for tests
+      if (shields?.everyday?.skipSponsors === false || !/^[\w-]{11}$/.test(id ?? '')) return [];
+      const prefix = (await sha256(new TextEncoder().encode(id))).slice(0, 4);
+      let fetched = false;
+      const answer = await cached(`sponsor:${prefix}`, 3_600_000, async () => {
+        fetched = true;
+        const res = await fetch(`${sponsorBase || 'https://sponsor.ajay.app'}/api/skipSegments/${prefix}?category=sponsor&actionType=skip`, { credentials: 'omit' });
+        if (res.status === 404) return []; // no video with this prefix has any
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const videos = await res.json();
+        return videos.map((v) => ({ videoID: v.videoID, segments: v.segments.map(({ category, actionType, segment, videoDuration }) => ({ category, actionType, segment, videoDuration })) }));
+      }).catch(() => []);
+      if (fetched) await dailyReceipt('sponsor.ajay.app', 'hash prefixes of YouTube video IDs', 'Sponsor reads to skip (SponsorBlock)');
+      return answer;
+    },
+
     // Feed time: counted while a feed tab is visible.
     async feedTick({ seconds }, sender) {
       if (!sender.tab || !guards.feedLimit) return { limit: 0 };
