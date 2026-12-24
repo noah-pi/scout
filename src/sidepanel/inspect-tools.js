@@ -4,7 +4,7 @@
 import { contrast, formats, grade, parseHex } from '../shared/color.js';
 
 const KEEP_COLORS = 12;
-const SWITCHES = ['bylines', 'nytHideTimes', 'viewImage', 'paperAuto'];
+const SWITCHES = ['bylines', 'nytHideTimes', 'skipSponsors', 'viewImage', 'paperAuto'];
 
 export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday }) {
   const status = (text) => ($('tool-status').textContent = text);
