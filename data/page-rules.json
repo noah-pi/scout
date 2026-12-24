@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "updated": "2026-12-23",
   "note": "Page rules for Scout's calm layer and AI-label filter. Scout fetches this file daily from the repo; it can only hide things (CSS selectors and text patterns, never code). Edit, push, and every install picks it up within a day.",
   "calm": {
@@ -52,6 +52,110 @@
         "note": "Google AI Overview"
       },
       "note_on_textBlocks": "From the AI Overview heading, Scout folds the largest block that holds no organic result (a link with an h3) and none of the page structure in protect. It folds nothing until a result is on screen outside the block, so results always win over hiding. Class names are a fallback; Google renames them often."
+    },
+    "sponsored": {
+      "label": "Hide sponsored listings on Amazon",
+      "sites": [
+        "amazon.*"
+      ],
+      "selectors": [],
+      "listings": [
+        {
+          "sites": [
+            "amazon.*"
+          ],
+          "paths": [
+            "s"
+          ],
+          "item": "[data-component-type='s-search-result'][data-asin]:not([data-asin=''])",
+          "ad": [
+            ".AdHolder",
+            "[data-component-type='sp-sponsored-result']",
+            ".puis-sponsored-label-text",
+            ".s-sponsored-label-text",
+            ".s-widget-sponsored-label-text",
+            "[data-video-type='sponsored']",
+            "a[href*='/sspa/click']"
+          ],
+          "labels": [
+            "Sponsored",
+            "Gesponsert",
+            "Sponsorisé",
+            "Patrocinado",
+            "Sponsorizzato",
+            "Gesponsord",
+            "Sponsrad",
+            "Sponsorowane",
+            "Sponsorlu",
+            "スポンサー",
+            "ممول",
+            "प्रायोजित"
+          ],
+          "blocks": [
+            ".s-main-slot > .s-result-item",
+            ".s-main-slot > .s-widget",
+            "[data-cel-widget*='adplacements' i]",
+            "[data-csa-c-painter*='featured-brand']",
+            "[cel_widget_id*='featured-brands' i]",
+            "[cel_widget_id*='TOP_BANNER' i]"
+          ],
+          "keep": [
+            "#nav-main",
+            "#searchDropdownBox",
+            "#s-refinements",
+            ".s-pagination-container",
+            ".s-main-slot",
+            "#search",
+            ".s-no-results-result"
+          ],
+          "card": "[data-asin]:not([data-asin=''])"
+        },
+        {
+          "sites": [
+            "amazon.*"
+          ],
+          "paths": [
+            "dp",
+            "product"
+          ],
+          "anchor": "#productTitle",
+          "ad": [
+            "[id^='sp_detail']",
+            "[data-adfeedbackdetails]",
+            ".sp_desktop_sponsored_label",
+            ".puis-sponsored-label-text",
+            "[class*='sponsored-badge-container' i]",
+            "[class*='sponsoredBadgeContainer' i]",
+            "a[href*='/sspa/click']",
+            "[id^='sponsoredProducts']",
+            "[id^='sims-sponsoredProducts']",
+            "[data-csa-c-owner^='sponsored-brands']"
+          ],
+          "labels": [],
+          "blocks": [
+            "[id^='sp_detail']",
+            "[data-adfeedbackdetails]",
+            ".a-carousel-container",
+            "[id^='sponsoredProducts']",
+            "[id^='sims-sponsoredProducts']",
+            "[data-csa-c-owner^='sponsored-brands']"
+          ],
+          "keep": [
+            "#buybox",
+            "#desktop_buybox",
+            "#centerCol",
+            "#add-to-cart-button",
+            "#buy-now-button",
+            "#feature-bullets",
+            "#productDescription",
+            "#customerReviews",
+            "#reviewsMedley",
+            "#imageBlock"
+          ],
+          "card": "[data-asin]:not([data-asin=''])"
+        }
+      ],
+      "note_on_listings": "An item is a search result; one that holds anything in ad, or a label whose whole text is in labels, is an ad. A block (a carousel or banner) is hidden only if it is marked as an ad outside its cards or every card in it is an ad, and it holds no real result and nothing in keep. With no real result on screen, nothing is hidden."
     },
     "chat": {
       "label": "Hide chat bubbles",

@@ -94,6 +94,17 @@ export function affiliateNetwork(href) {
   return null;
 }
 
+// A link that pays the site: by where it goes, by the site's own redirect
+// (Wirecutter's /wirecutter/out/link/…), or by the site's own word:
+// rel="sponsored" is how Google asks sites to mark links they're paid for.
+const SHOP_REDIRECT = /\/wirecutter\/out\/link\//;
+export function paidLink(href, rel = '') {
+  const network = affiliateNetwork(href);
+  if (network) return network;
+  if (SHOP_REDIRECT.test(href)) return 'the site’s own redirect';
+  return /(^|\s)sponsored(\s|$)/i.test(rel) && /^https?:/i.test(href) ? 'marked by the site' : null;
+}
+
 // Publication dates, from the page's own metadata. Returns epoch ms or null.
 export function parseDate(value) {
   if (!value) return null;

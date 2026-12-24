@@ -900,7 +900,7 @@ const GUARDS = {
   visible: [
     ['toasts', 'Arrival card', 'What Scout handled, in a small card.', 'select'],
     ['originLines', 'Say where posts came from', 'A line under posts a platform labels AI-made or camera-made.'],
-    ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site.'],
+    ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site, and a count under “best of” headlines.'],
     ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
     ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],

@@ -3,7 +3,7 @@
 // anything fetched passes through validateRules first. Rules can only hide:
 // CSS selectors and short text patterns, never code. Pure.
 
-const MAX = { selectors: 60, selector: 300, texts: 40, text: 80, sites: 40 };
+const MAX = { selectors: 60, selector: 300, texts: 40, text: 80, sites: 40, listings: 12 };
 
 const strings = (list, maxItems, maxLen) =>
   (Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && s.length > 0 && s.length <= maxLen).slice(0, maxItems);
@@ -31,6 +31,19 @@ export function validateRules(raw, isValidSelector = () => true) {
             note: strings([rule.textBlocks.note], 1, 80)[0] ?? null,
           }
         : undefined,
+      // Sponsored listings among a shop's results: which elements are results
+      // (item), what marks one as an ad, and what must never be hidden (keep).
+      listings: (Array.isArray(rule.listings) ? rule.listings : []).slice(0, MAX.listings).map((l) => ({
+        sites: strings(l?.sites, MAX.sites, 80),
+        paths: strings(l?.paths, 10, 40),
+        item: sel([l?.item])[0] ?? null,
+        anchor: sel([l?.anchor])[0] ?? null,
+        card: sel([l?.card])[0] ?? null,
+        ad: sel(l?.ad),
+        labels: strings(l?.labels, MAX.texts, MAX.text),
+        blocks: sel(l?.blocks),
+        keep: sel(l?.keep),
+      })).filter((l) => l.sites.length && (l.item || l.anchor) && (l.ad.length || l.labels.length)),
     };
   }
   const labels = raw.aiLabels ?? {};
