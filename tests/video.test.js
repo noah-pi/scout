@@ -55,6 +55,12 @@ test('DASH with a timeline', () => {
   assert.deepEqual(d.playlists['https://scout.invalid/video.m3u8'].match(/t\d+\.m4s/g), ['t0.m4s', 't20000.m4s', 't40000.m4s']);
 });
 
+test('DASH in several languages keeps the main one, not the biggest', () => {
+  const audio = (lang, bandwidth, role = '') => `<AdaptationSet contentType="audio" lang="${lang}">${role && `<Role value="${role}"/>`}<Representation bandwidth="${bandwidth}" codecs="mp4a.40.2"><BaseURL>${lang}${bandwidth}.mp4</BaseURL></Representation></AdaptationSet>`;
+  const xml = `<MPD type="static" mediaPresentationDuration="PT9S"><Period><AdaptationSet contentType="video"><Representation height="9" codecs="avc1.4d"><BaseURL>v.mp4</BaseURL></Representation></AdaptationSet>${audio('de', 900)}${audio('en', 100, 'main')}${audio('en', 200)}</Period></MPD>`;
+  assert.match(dashToHls(xml, 'https://d.example/m.mpd').playlists['https://scout.invalid/audio.m3u8'], /en200\.mp4/);
+});
+
 test('DASH that is protected or live says so', () => {
   assert.equal(dashToHls(mpd('<ContentProtection schemeIdUri="urn:x"/><Representation/>'), BASE).drm, true);
   assert.equal(dashToHls('<MPD type="dynamic"></MPD>', BASE).live, true);

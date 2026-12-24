@@ -38,9 +38,18 @@ function fetcher(job, signal) {
   return async (url, init = {}) => {
     const { host, protocol } = new URL(url);
     if (!/^https?:$/.test(protocol)) throw fail('bad', 'That isn’t a web address.');
-    if (!ready.has(host)) ready.set(host, chrome.runtime.sendMessage({ type: 'videoHost', job, host }));
-    await ready.get(host);
-    return fetch(url, { credentials: 'include', ...init, signal: init.signal ? AbortSignal.any([signal, init.signal]) : signal });
+    const known = (h) => {
+      if (!ready.has(h)) ready.set(h, chrome.runtime.sendMessage({ type: 'videoHost', job, host: h }));
+      return ready.get(h);
+    };
+    await known(host);
+    const ask = () => fetch(url, { credentials: 'include', ...init, signal: init.signal ? AbortSignal.any([signal, init.signal]) : signal });
+    const res = await ask();
+    // Passed along to a server that also wants to know the page, and refused.
+    const landed = res.redirected ? new URL(res.url).host : host;
+    if (res.status !== 403 || ready.has(landed)) return res;
+    await known(landed);
+    return ask();
   };
 }
 

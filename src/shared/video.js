@@ -187,11 +187,13 @@ export function dashToHls(xml, url) {
       if (!found?.segments.length) continue;
       const entry = { ...found, width: Number(a.width) || 0, height: Number(a.height) || 0, bandwidth: Number(a.bandwidth) || 0, codecs: a.codecs ?? '' };
       if (type === 'video') variants.push(entry);
-      else if (type === 'audio') sounds.push(entry);
+      else if (type === 'audio') sounds.push({ ...entry, lang: a.lang ?? '', main: kids(set, 'Role').some((k) => k.attrs.value === 'main') });
     }
   const video = pickVariant(variants);
   if (!video) return null;
-  const sound = sounds.sort((a, b) => /mp4a/i.test(b.codecs) - /mp4a/i.test(a.codecs) || b.bandwidth - a.bandwidth)[0];
+  // The language marked as the main one, or the first listed; then its best.
+  const lang = (sounds.find((s) => s.main) ?? sounds[0])?.lang;
+  const sound = sounds.filter((s) => s.lang === lang).sort((a, b) => /mp4a/i.test(b.codecs) - /mp4a/i.test(a.codecs) || b.bandwidth - a.bandwidth)[0];
   const playlist = ({ init, segments }) =>
     ['#EXTM3U', '#EXT-X-VERSION:7', `#EXT-X-TARGETDURATION:${Math.ceil(Math.max(...segments.map((s) => s.seconds)))}`, '#EXT-X-PLAYLIST-TYPE:VOD', init && `#EXT-X-MAP:URI="${init}"`, ...segments.flatMap((s) => [`#EXTINF:${s.seconds.toFixed(5)},`, s.url]), '#EXT-X-ENDLIST', ''].filter((l) => l !== null).join('\n');
   const [v, a] = ['https://scout.invalid/video.m3u8', 'https://scout.invalid/audio.m3u8'];
