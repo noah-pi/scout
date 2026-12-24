@@ -106,7 +106,9 @@
         "*://threads.net/*",
         "*://*.threads.net/*",
         "*://threads.com/*",
-        "*://*.threads.com/*"
+        "*://*.threads.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*"
       ],
       "js": [
         "dist/origin-main.js"
@@ -297,7 +299,27 @@
     },
     {
       "matches": [
-        "*://www.nytimes.com/*"
+        "*://www.nytimes.com/*",
+        "*://*.apnews.com/*",
+        "*://*.cnn.com/*",
+        "*://*.bbc.com/*",
+        "*://*.bbc.co.uk/*",
+        "*://*.theguardian.com/*",
+        "*://*.npr.org/*",
+        "*://*.usatoday.com/*",
+        "*://*.nbcnews.com/*",
+        "*://*.cbsnews.com/*",
+        "*://*.abcnews.go.com/*",
+        "*://*.abcnews.com/*",
+        "*://*.foxnews.com/*",
+        "*://*.aljazeera.com/*",
+        "*://*.washingtonpost.com/*",
+        "*://*.latimes.com/*",
+        "*://*.politico.com/*",
+        "*://*.politico.eu/*",
+        "*://*.lemonde.fr/*",
+        "*://*.elpais.com/*",
+        "*://*.spiegel.de/*"
       ],
       "js": [
         "dist/bylines.js"

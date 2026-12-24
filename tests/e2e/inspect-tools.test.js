@@ -211,7 +211,7 @@ test('Times front page: bylines from the feed and from the story, none doubled',
   assert.equal(server.seen.find((r) => r.url === '/2026/12/23/arts/two.html').headers.cookie, undefined);
   await browser.probe.evaluate(async () => {
     const { shields = {} } = await chrome.storage.local.get('shields');
-    await chrome.storage.local.set({ shields: { ...shields, everyday: { ...shields.everyday, nytHideTimes: true, nytBylines: false } } });
+    await chrome.storage.local.set({ shields: { ...shields, everyday: { ...shields.everyday, nytHideTimes: true, bylines: false } } });
   });
   await page.waitForTimeout(900);
   assert.equal(await page.locator('.scout-byline').count(), 0);

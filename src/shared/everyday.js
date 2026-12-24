@@ -15,8 +15,8 @@ export const EVERYDAY_DEFAULTS = {
   citeStyle: 'chicago-note',
   citeArchive: true,
   waybackAuto: false,
-  // The New York Times' front pages.
-  nytBylines: true,
+  // News front pages.
+  bylines: true,
   nytHideTimes: false,
   // "View image" on Google Images; free copies of papers looked up unasked.
   viewImage: true,
@@ -49,7 +49,8 @@ export function cleanEveryday(value = {}) {
     citeStyle: CITE_STYLES.includes(v.citeStyle) ? v.citeStyle : 'chicago-note',
     citeArchive: v.citeArchive !== false,
     waybackAuto: Boolean(v.waybackAuto),
-    nytBylines: v.nytBylines !== false,
+    // Before v0.12 this was the Times' alone, as nytBylines.
+    bylines: (value.bylines ?? value.nytBylines) !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
     viewImage: v.viewImage !== false,
     paperAuto: Boolean(v.paperAuto),

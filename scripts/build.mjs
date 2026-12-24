@@ -29,7 +29,7 @@ await Promise.all([
   // Research tools: the zapper, injected on demand.
   build({ ...shared, entryPoints: ['src/content/zap.js'], outfile: 'dist/zap.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/recbar.js'], outfile: 'dist/recbar.js', format: 'iife' }),
-  // The table grabber and font finder, injected on demand; Times bylines.
+  // The table grabber and font finder, injected on demand; front-page bylines.
   build({ ...shared, entryPoints: ['src/content/grab.js'], outfile: 'dist/grab.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/fontfinder.js'], outfile: 'dist/fontfinder.js', format: 'iife' }),
   build({ ...shared, entryPoints: ['src/content/bylines.js'], outfile: 'dist/bylines.js', format: 'iife' }),
