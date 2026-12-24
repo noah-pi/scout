@@ -1,13 +1,15 @@
 // Tools on the page: one small chip that appears when you point at something
 // a tool can use, and leaves when you move on. Nothing shows when a page
 // loads. Hover a table for a second: Grab table. Select a sentence on an
-// article: Cite, with the quote. Pause a YouTube video: Transcript. Anything
-// that sends data out says where on the chip and waits for the click.
+// article: Cite, with the quote. Pause a YouTube video: Transcript, and Save
+// video. Hover any other video: Save video. Anything that sends data out says
+// where on the chip and waits for the click.
 //
 // Bundled into dist/guard.js (top frame, http and https only). Off with
 // Settings → Protection → Tools on the page, on a paused site, and while you
 // see a site without Scout. Esc hides the chips on this page until reload.
 import { format } from '../shared/cite.js';
+import { findVideos } from '../shared/videofind.js';
 import { TOOL_CSS, h } from './dom.js';
 
 const HOVER_MS = 1000;
@@ -28,6 +30,26 @@ export function isArticle(doc = document) {
 const tableRows = (t) => t.querySelectorAll(':scope > tbody > tr, :scope > thead > tr, :scope > tr').length;
 const grabbable = (t) => t && tableRows(t) >= MIN_ROWS && t.getBoundingClientRect().width >= 200;
 
+// The video under a point, through whatever controls and posters lie over it.
+function videoAt(x, y) {
+  const look = (root, depth) => {
+    for (const el of root.elementsFromPoint(x, y)) {
+      if (el instanceof HTMLVideoElement) return el;
+      const inner = depth && el.shadowRoot && el.shadowRoot !== root ? look(el.shadowRoot, depth - 1) : null;
+      if (inner) return inner;
+    }
+    return null;
+  };
+  return look(document, 4);
+}
+// Big enough to be the thing you're looking at, and not a silent loop that
+// decorates a page. In a post, a silent loop is the GIF someone shared.
+function savable(v) {
+  const r = v.getBoundingClientRect();
+  if (r.width < 220 || r.height < 120) return false;
+  return !(v.loop && v.muted && !v.controls) || Boolean(v.closest('article, [role="article"]'));
+}
+const youtube = () => /(^|\.)youtube\.com$/.test(location.hostname);
 const youtubeWatch = () => /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === '/watch';
 
 // What the panel's Tools tab sorts by.
@@ -56,7 +78,7 @@ export function installChips({ enabled, send }) {
     bar,
   );
   let attached = false;
-  let kind = null; // 'grab' | 'cite' | 'transcript'
+  let kind = null; // 'grab' | 'cite' | 'transcript' | 'video' | 'saving'
   let target = null; // what the chip is about
 
   function button(label, to, onclick, primary = false) {
@@ -95,7 +117,7 @@ export function installChips({ enabled, send }) {
       hide();
     }
   }, true);
-  addEventListener('scroll', () => kind && kind !== 'transcript' && hide(), { capture: true, passive: true });
+  addEventListener('scroll', () => kind && !/^(transcript|saving)$/.test(kind) && hide(), { capture: true, passive: true });
 
   // ---- Tables ----------------------------------------------------------------
   let hoverTimer = null;
@@ -107,9 +129,9 @@ export function installChips({ enabled, send }) {
     hovered = t;
     clearTimeout(hoverTimer);
     if (kind === 'grab' && t !== target) hide();
-    if (!t || !grabbable(t) || kind === 'cite') return;
+    if (!t || !grabbable(t) || /^(cite|saving)$/.test(kind)) return;
     hoverTimer = setTimeout(() => {
-      if (hovered !== t || !on()) return;
+      if (hovered !== t || !on() || kind === 'saving') return;
       show('grab', t, t.getBoundingClientRect(), button('Grab table', null, grab, true));
     }, HOVER_MS);
   }, { passive: true });
@@ -123,7 +145,7 @@ export function installChips({ enabled, send }) {
   // ---- Citations ---------------------------------------------------------------
   let article = null;
   addEventListener('mouseup', (e) => {
-    if (!on() || ours(e)) return;
+    if (!on() || ours(e) || kind === 'saving') return;
     setTimeout(() => {
       const sel = getSelection();
       const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
@@ -185,10 +207,10 @@ export function installChips({ enabled, send }) {
   // A pause on a YouTube video, not the end of one. Gone when it plays again.
   addEventListener('pause', (e) => {
     const v = e.target;
-    if (!on() || !(v instanceof HTMLVideoElement) || !youtubeWatch() || v.ended || v.currentTime < 1) return;
+    if (!on() || kind === 'saving' || !(v instanceof HTMLVideoElement) || !youtubeWatch() || v.ended || v.currentTime < 1) return;
     const player = v.closest('#movie_player, .html5-video-player') ?? v;
     const r = player.getBoundingClientRect();
-    show('transcript', v, { top: r.top + 52, bottom: r.top + 52, right: r.right - 12 }, button('Transcript', null, transcript, true));
+    show('transcript', v, { top: r.top + 52, bottom: r.top + 52, right: r.right - 12 }, button('Transcript', null, transcript, true), button('Save video', null, saveVideo));
   }, true);
   addEventListener('play', (e) => kind === 'transcript' && e.target === target && hide(), true);
   async function transcript() {
@@ -196,7 +218,64 @@ export function installChips({ enabled, send }) {
     await send({ type: 'pageChip', tool: 'transcript' });
   }
 
+  // ---- Save a video ------------------------------------------------------------------
+  // Point at a video for a second. YouTube's own page keeps it beside
+  // Transcript, on a pause, so thumbnails that play on hover stay clear.
+  let videoTimer = null;
+  let overVideo = null;
+  const inside = (v) => {
+    const r = v.getBoundingClientRect();
+    return { top: Math.max(r.top, 0) + 48, bottom: r.top + 48, right: Math.min(r.right, innerWidth) - 10 };
+  };
+  addEventListener('mouseover', (e) => {
+    if (!on() || ours(e) || (youtube() && !location.pathname.startsWith('/shorts/'))) return;
+    const v = videoAt(e.clientX, e.clientY);
+    if (v === overVideo) return;
+    overVideo = v;
+    clearTimeout(videoTimer);
+    if (kind === 'video' && v !== target) hide();
+    if (!v || !savable(v)) return;
+    videoTimer = setTimeout(() => {
+      if (overVideo !== v || !v.isConnected || !on() || /^(cite|saving)$/.test(kind)) return;
+      show('video', v, inside(v), button('Save video', null, saveVideo, true));
+    }, HOVER_MS);
+  }, { passive: true });
+
+  // Pages can reach into the chip, so only your own click counts.
+  async function saveVideo(e) {
+    if (!e.isTrusted) return;
+    const v = target;
+    saying(v, 'Finding the video…');
+    const [video] = await findVideos(v);
+    const r = await send({ type: 'videoSave', video });
+    if (!r?.ok) return ended(v, String(r?.error ?? 'Scout was just updated. Reload the page and try again.').replace(/^Error: /, ''));
+    if (r.value.setup) hide();
+  }
+  // One line by the video, and a button if there's something to press.
+  function saying(v, text, ...buttons) {
+    const rect = v?.isConnected ? inside(v) : { top: 54, bottom: 54, right: innerWidth - 12 };
+    show('saving', v, rect, h('span', { className: 'said', role: 'status' }, text), ...buttons);
+  }
+  let endTimer = null;
+  function ended(v, text, ...buttons) {
+    saying(v, text, ...buttons);
+    clearTimeout(endTimer);
+    endTimer = setTimeout(() => kind === 'saving' && bar.textContent.startsWith(text) && hide(), buttons.length ? 20_000 : 6000);
+  }
+  function videoJob({ job, phase, part, bytes, text, kind: why, url }) {
+    if (!enabled()) return false;
+    const v = kind === 'saving' ? target : null;
+    if (phase === 'saving' || phase === 'updating') {
+      const how = phase === 'updating' ? 'Updating yt-dlp, then trying again…' : typeof part === 'number' ? `Saving… ${Math.min(99, Math.floor(part * 100))}%` : bytes ? `Saving… ${Math.round(bytes / 1e6)} MB` : 'Saving…';
+      saying(v, how, button('Cancel', null, () => (send({ type: 'videoCancel', job }), hide())));
+    } else if (phase === 'failed' && why === 'signin') {
+      ended(v, text, button('Use my sign-in', null, (e) => e.isTrusted && (saying(v, 'Trying with your sign-in…'), send({ type: 'videoSignedIn', url }))));
+    } else ended(v, text);
+    return true;
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+    if (message?.type === 'videoJob') reply(videoJob(message));
     if (message?.type === 'scoutPageFacts') reply(pageFacts());
   });
 }

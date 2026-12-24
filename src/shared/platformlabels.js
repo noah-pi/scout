@@ -57,7 +57,7 @@ export const postKey = (post) => `${post.platform}:${post.id}`;
 // ---- Reading the data -------------------------------------------------------
 
 // Visits every object in a parsed response, without recursion: these run deep.
-function* objects(root, limit = 400_000) {
+export function* objects(root, limit = 400_000) {
   const stack = [root];
   for (let n = 0; stack.length && n < limit; n++) {
     const o = stack.pop();

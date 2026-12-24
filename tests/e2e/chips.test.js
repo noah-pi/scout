@@ -97,7 +97,7 @@ test('Tools sorts by the page and shows what Scout already found', async () => {
   await p.reload();
   await p.waitForTimeout(2500);
   const misfits = await p.evaluate(() => [...document.querySelectorAll('[data-group="elsewhere"] .tool')].map((b) => b.id));
-  assert.deepEqual(misfits, ['transcript-open'], 'an article with no video: only Transcript waits at the bottom');
+  assert.deepEqual(misfits, ['transcript-open', 'video-save'], 'an article with no video: only the video tools wait at the bottom');
   const built = await p.evaluate(() => document.querySelector('#tech-scan .result')?.textContent ?? '');
   assert.ok(built.length > 0, 'What it’s built with ran by itself');
   const log = await browser.ext.send({ type: 'activity' }).catch(() => null);

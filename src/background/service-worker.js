@@ -29,6 +29,7 @@ import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 import { installResearch } from './research.js';
 import { installTech, stackOf } from './tech.js';
 import { installGrab } from './grab.js';
+import { installVideo } from './video.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -883,6 +884,7 @@ installKit({ handlers });
 installResearch({ handlers });
 installTech({ handlers });
 installGrab({ handlers });
+installVideo({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });

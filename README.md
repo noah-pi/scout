@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.11)
+## What works now (v0.12)
 
 | Piece | What it does |
 |---|---|
@@ -302,6 +302,20 @@ Five more extensions, folded in. None needed a new required permission.
 | **Font finder** | Tools → Find a font | Nothing |
 | **Times bylines** | Automatic on nytimes.com front pages (Settings → Reading) | Requests to nytimes.com only, without cookies |
 
+### Save a video (replaces Video DownloadHelper and the YouTube downloaders)
+
+**Point at a video for a second and press Save video**, or use **Save the video** in Tools, which picks the one that's playing. On YouTube the button sits beside Transcript when you pause. You get one MP4 in `Downloads/Scout videos`, named with its title, site and date.
+
+- **A plain file** is copied exactly as the site serves it, so Content Credentials inside it survive. Its source is in the name and the Log.
+- **A stream** (HLS or DASH, which most news sites and social apps use) is joined into one MP4 without re-encoding, with the page's address and the date written in the file. Scout keeps the largest version a Mac opens by itself: H.264 or HEVC with AAC.
+- **In a feed**, Scout matches the stream to the video you pointed at by the ID they share or by running time. If neither fits it says so, because the wrong video is worse than none.
+- **"Saved" is checked.** Scout opens the file and compares its length with the original's before it goes to Downloads.
+- **Protected video (DRM) can't be saved**, and Scout says so. Live video has to finish first.
+
+**YouTube goes through [yt-dlp](https://github.com/yt-dlp/yt-dlp)** on your Mac. The first time, Scout opens a page with two steps: paste one command in Terminal, then allow Scout to talk to the helper. Everything lives in `~/.scout`; `bash helper/install.sh --remove` takes it out. The helper runs only while a video is saving. When yt-dlp fails it updates itself to the latest build and tries once more. Scout also hands it any other site it can't read by itself. If YouTube asks for a sign-in, **Use my sign-in** lets yt-dlp read Chrome's cookies for that one try, and macOS asks you first. YouTube tops out at 1080p here, because its larger versions come only in formats QuickTime doesn't play.
+
+`nativeMessaging` is an optional permission, asked for on that page only. Where a policy blocks it, the page gives you a Terminal command for the video instead. Until Chrome next restarts Scout's background worker after you press Allow (usually within a minute of quiet), YouTube saves run in a tab of their own.
+
 ### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
 
 Point at a table or a repeating list and click, or press Enter for the one Scout outlined. ↑ and ↓ choose between nested lists; Esc quits. The rows come up in a sheet: rename or drop columns, then **Save CSV** (to `Downloads/Scout tables/`) or **Copy** into a spreadsheet.
@@ -360,6 +374,9 @@ src/content/            zap.js (the zapper, injected on demand); recipes.js, wik
 src/background/research.js  research tools: citations and DOI lookups, archive history and dead-page rescue, transcripts, zaps, clean links
 src/background/origin.js    where this came from: the page check, watermark recovery, contradictions, label history
 src/content/origin-main.js, origin.js, pagecheck.js  platform labels from page data, the line under a post, marks on images
+src/background/video.js, src/offscreen/video-entry.js, src/shared/video.js  saving videos: finding the stream, joining it, naming it
+src/video/              the one-time setup page for YouTube
+helper/                 the Mac helper that runs yt-dlp, and its installer
 src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
 src/shared/grab.js, techstack.js, color.js, fonts.js, bylines.js  the page tools' logic; src/content/ has the page side of each, src/sidepanel/inspect-tools.js the panel's
@@ -453,6 +470,7 @@ Scout runs on its own. What you decide is how much it says.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
+- Saving videos was tested with real MP4, HLS, encrypted HLS and DASH files on a local server. None of X, Instagram, TikTok, Reddit or Bluesky has been tried live yet, and for YouTube everything but the final download was.
 - YouTube Shorts get no line on the page; the panel shows the label instead.
 - TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
 - A saved post that its platform hides from signed-out visitors can't be checked daily. Scout checks its label when you open it.
@@ -472,8 +490,9 @@ Scout runs on its own. What you decide is how much it says.
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
 12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
 13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
-14. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-15. Trace a quote to its earliest source (a paid Claude search; opt-in)
+14. ~~v0.12: save a video (files, HLS and DASH in the browser; YouTube through yt-dlp)~~
+15. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+16. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -482,7 +501,7 @@ Scout runs on its own. What you decide is how much it says.
 - EasyList rules: GPLv3 / CC BY-SA 3.0, via uBlock Origin Lite
 - Stand-in scripts in `web_accessible_resources/`: GPLv3 (uBlock Origin, Raymond Hill)
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
-- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · ONNX Runtime Web: MIT (Microsoft) · TrustMark: MIT (Adobe; decoder reimplemented, models downloaded on use) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
+- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · ONNX Runtime Web: MIT (Microsoft) · TrustMark: MIT (Adobe; decoder reimplemented, models downloaded on use) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT · Mediabunny: MPL-2.0 (Vanilagy)
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
 - Technology fingerprints: enthec/webappanalyzer (GPL-3.0), in `data/tech.json`
 - Clean-link rules: ClearURLs (ClearURLs/rules, LGPL-3.0), in `data/clearurls.json`
