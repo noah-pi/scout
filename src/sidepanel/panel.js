@@ -751,7 +751,7 @@ async function renderFit(tab) {
   const facts = web ? await chrome.tabs.sendMessage(tab.id, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
   const misfits = new Set();
   if (facts) {
-    if (!facts.video) misfits.add('transcript-open');
+    if (!facts.video) for (const id of ['transcript-open', 'video-save']) misfits.add(id);
     if (!facts.doi) misfits.add('free-copy');
     if (!facts.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
   }

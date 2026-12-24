@@ -97,7 +97,7 @@ test('Tools sorts by the page and shows what Scout already found', async () => {
   await p.reload();
   await p.waitForTimeout(2500);
   const misfits = await p.evaluate(() => [...document.querySelectorAll('[data-group="elsewhere"] .tool')].map((b) => b.id));
-  assert.deepEqual(misfits.sort(), ['free-copy', 'transcript-open'], 'an article with no video that is no paper: those two wait at the bottom');
+  assert.deepEqual(misfits.sort(), ['free-copy', 'transcript-open', 'video-save'], 'an article with no video that is no paper: those three wait at the bottom');
   const built = await p.evaluate(() => document.querySelector('#tech-scan .result')?.textContent ?? '');
   assert.ok(built.length > 0, 'What it’s built with ran by itself');
   const log = await browser.ext.send({ type: 'activity' }).catch(() => null);

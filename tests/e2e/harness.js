@@ -35,13 +35,14 @@ export function startServer(routes) {
   return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => server.close() })));
 }
 
-export async function launch() {
-  const context = await chromium.launchPersistentContext('', {
+// extension and profile: a changed copy of Scout, or a profile set up beforehand.
+export async function launch({ extension = EXTENSION, profile = '' } = {}) {
+  const context = await chromium.launchPersistentContext(profile, {
     headless: true,
     // Full Chromium in new headless mode; the default headless shell can't load extensions.
     channel: 'chromium',
     executablePath: process.env.SCOUT_CHROMIUM || undefined,
-    args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--host-resolver-rules=MAP * 127.0.0.1'],
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1'],
   });
   let [worker] = context.serviceWorkers();
   worker ??= await context.waitForEvent('serviceworker');

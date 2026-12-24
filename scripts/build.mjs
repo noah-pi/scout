@@ -36,6 +36,8 @@ await Promise.all([
   build({ ...shared, entryPoints: ['src/content/images.js'], outfile: 'dist/images.js', format: 'iife' }),
   // The capture page, with gifenc and pdf-lib, which load nowhere else.
   build({ ...shared, entryPoints: ['src/capture/capture.js'], outfile: 'dist/capture.js', format: 'esm' }),
+  // Saving videos: Mediabunny, loaded only by the offscreen document.
+  build({ ...shared, entryPoints: ['src/offscreen/video-entry.js'], outfile: 'dist/video.js', format: 'esm' }),
   // Service-worker side of autoconsent: the main-world snippets and rule filter.
   build({ ...shared, entryPoints: ['src/background/consent-lib.js'], outfile: 'dist/consent-lib.js', format: 'esm' }),
   // C2PA reading, loaded only by the offscreen document.

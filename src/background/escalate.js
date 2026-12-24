@@ -20,8 +20,8 @@ async function ensureOffscreen() {
   creating ??= chrome.offscreen
     .createDocument({
       url: 'src/offscreen/offscreen.html',
-      reasons: ['DOM_PARSER', 'USER_MEDIA'],
-      justification: 'Runs model calls (Anthropic SDK, Chrome Prompt API) and records tabs you ask Scout to record, outside the service worker.',
+      reasons: ['DOM_PARSER', 'USER_MEDIA', 'BLOBS'],
+      justification: 'Runs model calls (Anthropic SDK, Chrome Prompt API) and records tabs and saves videos you ask Scout to, outside the service worker.',
     })
     .finally(() => (creating = null));
   await creating;

@@ -2,17 +2,28 @@
 // document_start. Bundled to dist/origin-main.js. Reads the data the page
 // already loads for the platform's own provenance label (see
 // src/shared/platformlabels.js) and passes each post's label to Scout. It
-// sends no requests of its own and changes nothing the page receives.
-import { claimsInText, platformOf } from '../shared/platformlabels.js';
+// sends no requests of its own and changes nothing the page receives. The
+// same data holds each video's file address, kept here in case you save one.
+import { claimsInText, platformOf, postOfUrl } from '../shared/platformlabels.js';
+import { videosInText } from '../shared/sitevideos.js';
 
 (() => {
   const platform = platformOf(location.hostname);
   if (!platform) return;
 
   const tell = (claims) => claims.length && window.postMessage({ __scout: 'origin', claims: claims.slice(0, 200) }, '*');
+  const videos = new Map(); // post id -> its file addresses, best first
+  addEventListener('message', (e) => {
+    if (e.source !== window || e.data?.__scoutIn !== 'videos') return;
+    window.postMessage({ __scout: 'videos', ask: e.data.ask, urls: videos.get(postOfUrl(e.data.link, location.href)?.id) ?? [] }, '*');
+  });
   const read = (text) => {
     try {
       tell(claimsInText(text, platform));
+    } catch {}
+    try {
+      for (const { id, urls } of videosInText(text, platform)) videos.set(id, urls);
+      while (videos.size > 400) videos.delete(videos.keys().next().value);
     } catch {}
   };
 
