@@ -344,13 +344,13 @@ Point at text for the font, size, weight, line height and color. CSS lists the f
 
 ### Times bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
 
-Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. Written from scratch; no code from the original.
+Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. A story the Times or another extension already signs is left alone. Drawn as the original drew it: the names alone, in the Times' own gray serif. Written from scratch; no code from the original.
 
 ## Where this came from
 
 Platforms read Content Credentials at upload, usually strip them, and put their own conclusion in the page's data. Scout reads both ends.
 
-- **One line per post.** On YouTube, TikTok, Instagram and Threads, a line under a labeled post says what is claimed and by whom: the creator, the platform, or the signer of the file. X, LinkedIn, Facebook and Pinterest are read from the visible label only, so the line can't say who applied it. A post with no label gets no line, because a missing label proves nothing. The switch is in Settings; the lines are off in Quiet mode.
+- **One line per post.** On YouTube, TikTok, Instagram, Threads and Facebook, a line under a labeled post says what is claimed and by whom: the creator, the platform, or the signer of the file. X, LinkedIn and Pinterest are read from the visible label only, so the line can't say who applied it. A post with no label gets no line, because a missing label proves nothing. The panel counts how many of the posts it read carry a label, so an ordinary feed shows "None of the last 30 posts". The switch is in Settings; the lines are off in Quiet mode.
 - **Check every image** (Tools). Reads the credentials and AI metadata of the images and video files on the page, and marks only the ones that say something.
 - **Look for a watermark.** After an image check, Scout can look for Adobe's TrustMark on this device. The first use downloads two models from Adobe (95 MB in all), checks each against a known SHA-256 and keeps them. With an Adobe API key in Settings, a found watermark is used to fetch the lost credentials, which sends that image to Adobe. Without a key, nothing is sent and Scout links to Adobe's own inspect page.
 - **Contradictions.** A file signed as AI on a post with no AI label, or a file signed as a camera capture on a post labeled AI, is flagged in the panel.
@@ -471,6 +471,7 @@ Scout runs on its own. What you decide is how much it says.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - Saving videos was tested with real MP4, HLS, encrypted HLS and DASH files on a local server. None of X, Instagram, TikTok, Reddit or Bluesky has been tried live yet, and for YouTube everything but the final download was.
+- Facebook's label data is known from another project's notes (October 2026) and Facebook's own scripts. Matching a label to the right post goes by its links and pictures and was tested on a stand-in page. Label history doesn't cover Facebook posts.
 - YouTube Shorts get no line on the page; the panel shows the label instead.
 - TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
 - A saved post that its platform hides from signed-out visitors can't be checked daily. Scout checks its label when you open it.

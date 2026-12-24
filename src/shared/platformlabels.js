@@ -25,7 +25,7 @@ export const platformOf = (host) => HOSTS.find(([, re]) => re.test(String(host).
 
 // Platforms whose page data carries the label. Elsewhere only the visible
 // label can be read, so its absence says even less.
-export const DATA_PLATFORMS = new Set(['YouTube', 'TikTok', 'Instagram', 'Threads']);
+export const DATA_PLATFORMS = new Set(['YouTube', 'TikTok', 'Instagram', 'Threads', 'Facebook']);
 
 const POST_PATHS = {
   YouTube: /^\/(?:shorts|live|embed)\/([\w-]{11})/,
@@ -140,17 +140,110 @@ function meta(json, platform) {
   return out;
 }
 
-const MARKERS = { YouTube: /structuredDescriptionContentRenderer|howThisWasMadeSectionViewModel/, TikTok: /aigcLabelType|"createTime"/, Instagram: /gen_ai_detection_method|ai_label_info/, Threads: /gen_ai_detection_method|ai_label_info/ };
+// ---- Facebook ---------------------------------------------------------------
+
+// A Facebook post goes by many names: its number, a "pfbid" in its address,
+// its photo's or video's number, its picture's file name. The page's data and
+// the drawn post rarely use the same one, so a claim carries them all.
+export function facebookNames(url) {
+  let u;
+  try {
+    u = new URL(url, 'https://www.facebook.com');
+  } catch {
+    return [];
+  }
+  // Pictures come from Meta's image servers, under a name all sizes share.
+  const file = u.pathname.match(/\/(\d+_\d+_\d+_[a-z])\.(?:jpe?g|png|webp)$/i)?.[1];
+  if (file) return [file];
+  // A comment's link names the post it is under; the comment isn't the post.
+  if (platformOf(u.hostname) !== 'Facebook' || u.searchParams.has('comment_id')) return [];
+  const names = [
+    u.pathname.match(/\/(?:posts|permalink|videos|reel)\/(?:[^/]+\/)?(pfbid\w+|\d{6,})/)?.[1],
+    u.searchParams.get('story_fbid'),
+    u.searchParams.get('fbid'),
+    u.pathname.startsWith('/watch') ? u.searchParams.get('v') : null,
+    u.searchParams.get('set')?.match(/^pcb\.(\d+)$/)?.[1],
+  ];
+  return [...new Set(names.filter((n) => /^(pfbid\w{10,120}|\d{6,})$/.test(n ?? '')))];
+}
+
+// "UzpfSTEw…" is base64 for "S:_I<author>:<post>" or "S:_I<author>:VK:<post>".
+function facebookId(id) {
+  if (/^\d{6,}$/.test(id ?? '')) return id;
+  try {
+    return atob(id).match(/^S:_I\d+:(?:VK:)?(\d{6,})/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Other people's words and pictures, inside the post's data.
+const NOT_THE_POST = new Set(['feedback', 'comments', 'comet_ufi_summary_and_actions_renderer', 'comment_rendering_instance']);
+
+function facebook(json) {
+  const posts = new Map();
+  const at = (id) => posts.get(id) ?? posts.set(id, { names: new Set(), claim: null }).get(id);
+  const stack = [[json, null, false]];
+  for (let n = 0; stack.length && n < 400_000; n++) {
+    let [o, owner, media] = stack.pop();
+    if (Array.isArray(o)) {
+      for (const v of o) if (v && typeof v === 'object') stack.push([v, owner, media]);
+      continue;
+    }
+    const own = facebookId(o.post_id) ?? (o.__typename === 'Story' ? facebookId(o.id) : null);
+    if (own) {
+      owner = own;
+      at(owner);
+    }
+    const found = facebookVerdict(o);
+    const about = found && (facebookId(o.story?.id) ?? owner);
+    // Proof in the file says more than a flag repeated without its reason.
+    if (about && (!at(about).claim || (found.by === 'file' && at(about).claim.by !== 'file'))) at(about).claim = found;
+    if (owner) {
+      const { names } = at(owner);
+      for (const key of ['url', 'wwwURL', 'permalink_url']) if (typeof o[key] === 'string' && (own || media)) for (const name of facebookNames(o[key])) names.add(name);
+      if (media) {
+        if (/^(Photo|Video)$/.test(o.__typename ?? o.__isMedia ?? '') && /^\d{6,}$/.test(o.id ?? '')) names.add(o.id);
+        if (typeof o.uri === 'string') for (const name of facebookNames(o.uri)) names.add(name);
+      }
+    }
+    for (const [key, v] of Object.entries(o)) if (v && typeof v === 'object' && !NOT_THE_POST.has(key)) stack.push([v, owner, media || key === 'attachments']);
+  }
+  return [...posts].map(([id, { names, claim }]) => ({ platform: 'Facebook', id, ...(claim ?? { says: null, by: null, signer: null, method: null }), names: [...names].filter((x) => x !== id).slice(0, MAX_NAMES) }));
+}
+
+// The label's own record. Its kinds are listed in Facebook's scripts:
+// PROVENANCE_DETECTED_CREATED and _EDITED (read in the file),
+// PAIGM_CLASSIFIER (Meta's own guess), EXPLICIT_… (made with Meta's tools).
+function facebookVerdict(o) {
+  const found = o.ai_generated_detected_info;
+  const said = o.was_self_disclosed_as_ai_generated === true || o.ai_generated_self_disclosure_info?.was_self_disclosed_as_ai_generated === true;
+  const detected = o.was_detected_as_ai_generated === true || found?.was_detected_as_ai_generated === true;
+  const type = String(found?.gen_ai_transparency_type ?? '').toUpperCase();
+  const kind = /^[A-Z][A-Z_]{2,58}$/.test(type) && !/^NONE$|COMMENT/.test(type) ? type : null;
+  if (!said && !detected && !kind) return null;
+  const by = /^PROVENANCE/.test(kind ?? '') ? 'file' : said ? 'creator' : 'platform';
+  return { says: /EDITED|MODIFIED|RESTYLE/.test(kind ?? '') ? 'edited' : 'ai', by, signer: null, method: kind ?? (said ? 'SELF_DISCLOSED' : 'DETECTED') };
+}
+
+const MAX_NAMES = 24;
+const MARKERS = { Facebook: /"post_id"|_ai_generated/, YouTube: /structuredDescriptionContentRenderer|howThisWasMadeSectionViewModel/, TikTok: /aigcLabelType|"createTime"/, Instagram: /gen_ai_detection_method|ai_label_info/, Threads: /gen_ai_detection_method|ai_label_info/ };
 
 export function readClaims(json, platform) {
-  const found = platform === 'YouTube' ? youtube(json) : platform === 'TikTok' ? tiktok(json) : platform === 'Instagram' || platform === 'Threads' ? meta(json, platform) : [];
+  const found = platform === 'YouTube' ? youtube(json) : platform === 'TikTok' ? tiktok(json) : platform === 'Instagram' || platform === 'Threads' ? meta(json, platform) : platform === 'Facebook' ? facebook(json) : [];
   return mergeClaims([], found);
 }
 
 // One claim per post; a label found anywhere beats a copy of the data without it.
 export function mergeClaims(list, added) {
   const byKey = new Map(list.map((c) => [postKey(c), c]));
-  for (const c of added) if (c.says || !byKey.get(postKey(c))?.says) byKey.set(postKey(c), c);
+  for (const c of added) {
+    const had = byKey.get(postKey(c));
+    const kept = c.says || !had?.says ? c : had;
+    // Facebook sends a post's label and its picture in separate pieces.
+    const names = new Set([...(had?.names ?? []), ...(c.names ?? [])]);
+    byKey.set(postKey(c), names.size ? { ...kept, names: [...names].slice(0, MAX_NAMES) } : kept);
+  }
   return [...byKey.values()];
 }
 
@@ -191,6 +284,7 @@ export function cleanClaim(c) {
     by: says ? pick(c.by, ['creator', 'platform', 'file', 'unstated']) ?? 'unstated' : null,
     signer: says && c.signer ? String(c.signer).slice(0, 80) : null,
     method: says && c.method ? String(c.method).slice(0, 60) : null,
+    ...(Array.isArray(c.names) && c.platform === 'Facebook' ? { names: c.names.filter((n) => typeof n === 'string' && /^\w{6,130}$/.test(n)).slice(0, MAX_NAMES) } : {}),
   };
 }
 

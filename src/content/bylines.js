@@ -1,7 +1,7 @@
 // Bylines on the New York Times' front pages: the work of the New York Times
 // Byline Restorer, written fresh. Runs on nytimes.com only. Finds stories by
 // their dated addresses, never by the Times' class names, which change.
-import { READ_TIME, feedFor, isFront, storyPath } from '../shared/bylines.js';
+import { READ_TIME, feedFor, isFront, plainByline, sameByline, storyPath } from '../shared/bylines.js';
 
 (() => {
   if (window !== window.top) return;
@@ -15,8 +15,8 @@ import { READ_TIME, feedFor, isFront, storyPath } from '../shared/bylines.js';
 
   const style = document.createElement('style');
   style.textContent = `
-    .scout-byline { display: inline-block; width: 100%; margin: 4px 0 6px; font: 500 11px/1.35 nyt-franklin, 'Franklin Gothic', Helvetica, Arial, sans-serif; letter-spacing: .01em; color: #5a5a5a; text-transform: none; }
-    a:hover .scout-byline { color: inherit; }
+    .scout-byline { display: inline-block; width: 100%; vertical-align: top; margin: 5px 0; font: 400 13px/18px nyt-imperial, georgia, 'times new roman', times, serif; letter-spacing: normal; color: #727272; text-transform: none; }
+    a:hover .scout-byline { opacity: .7; }
     html.scout-no-times .scout-readtime { display: none !important; }`;
 
   // The words a link shows as its headline: a heading, or its longest line.
@@ -39,12 +39,15 @@ import { READ_TIME, feedFor, isFront, storyPath } from '../shared/bylines.js';
     }
     return box;
   }
-  // Already signed: the page names a writer in this story's box itself.
+  // Already signed: the Times, or another extension, names the writer in this
+  // story's box. Scout's own line doesn't count.
   function signed(box, by) {
-    const text = words(box);
-    if (/(^|[.!?”"\s])By [A-Z][\p{L}'’.-]+ [A-Z]/u.test(text)) return true;
-    const last = by.replace(/^By /, '').split(/,| and /)[0].trim().split(' ').pop();
-    return last.length > 3 && [...box.querySelectorAll('p, span')].some((n) => !n.childElementCount && n.textContent.trim().length < 80 && n.textContent.includes(last) && /^by\b/i.test(n.textContent.trim()));
+    const own = box.querySelector('.scout-byline');
+    const lines = [...box.querySelectorAll('p, span, div, a, li, address')].filter((n) => !own || (!own.contains(n) && !n.contains(own)));
+    if (lines.some((n) => n.textContent.length < 240 && sameByline(words(n), by))) return true;
+    if (lines.some((n) => !n.childElementCount && /(^|[.!?”"\s])By [A-Z][\p{L}'’.-]+ [A-Z]/u.test(words(n)))) return true;
+    const last = plainByline(by).split(/,| and /)[0].trim().split(' ').pop();
+    return last.length > 3 && lines.some((n) => !n.childElementCount && words(n).length < 80 && /^by\b/i.test(words(n)) && n.textContent.includes(last));
   }
 
   function stories() {
@@ -65,14 +68,19 @@ import { READ_TIME, feedFor, isFront, storyPath } from '../shared/bylines.js';
       const by = bylines.get(path);
       if (!by) continue;
       const box = storyBox(head, path);
-      if (box.querySelector('.scout-byline')) {
+      const own = box.querySelector('.scout-byline');
+      // Checked again each time: another extension may sign the story later.
+      if (signed(box, by)) {
+        own?.remove();
+        continue;
+      }
+      if (own) {
         shown++;
         continue;
       }
-      if (signed(box, by)) continue;
       const line = document.createElement('span');
       line.className = 'scout-byline';
-      line.textContent = by;
+      line.textContent = plainByline(by);
       line.title = 'Byline restored by Scout';
       head.after(line);
       shown++;
