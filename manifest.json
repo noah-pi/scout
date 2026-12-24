@@ -281,6 +281,24 @@
     },
     {
       "matches": [
+        "*://www.google.com/search*",
+        "*://www.google.co.uk/search*",
+        "*://www.google.ca/search*",
+        "*://www.google.com.au/search*",
+        "*://www.google.de/search*",
+        "*://www.google.fr/search*",
+        "*://www.google.es/search*",
+        "*://www.google.it/search*",
+        "*://www.google.co.jp/search*",
+        "*://www.google.com.br/search*"
+      ],
+      "js": [
+        "dist/images.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "*://www.nytimes.com/*",
         "*://*.apnews.com/*",
         "*://*.cnn.com/*",

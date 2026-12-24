@@ -20,6 +20,9 @@ export const EVERYDAY_DEFAULTS = {
   nytHideTimes: false,
   // YouTube.
   skipSponsors: true,
+  // "View image" on Google Images; free copies of papers looked up unasked.
+  viewImage: true,
+  paperAuto: false,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -52,5 +55,7 @@ export function cleanEveryday(value = {}) {
     bylines: (value.bylines ?? value.nytBylines) !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
     skipSponsors: v.skipSponsors !== false,
+    viewImage: v.viewImage !== false,
+    paperAuto: Boolean(v.paperAuto),
   };
 }

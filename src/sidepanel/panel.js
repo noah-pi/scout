@@ -184,7 +184,7 @@ function receiptRow(r) {
 // A quiet verdict with its work shown is one you can audit.
 function pageReceipts(tab, receipts, site) {
   if (!site || !tab.committedAt) return [];
-  return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent}`.includes(site));
+  return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent} ${r.page ?? ''}`.includes(site));
 }
 // On a quiet page, one line says what ran and whether anything left the
 // browser. A warning skips it: a list of checks beside a failed one reads
@@ -752,6 +752,7 @@ async function renderFit(tab) {
   const misfits = new Set();
   if (facts) {
     if (!facts.video) misfits.add('transcript-open');
+    if (!facts.doi) misfits.add('free-copy');
     if (!facts.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
   }
   placeTools(misfits);
@@ -904,7 +905,7 @@ const GUARDS = {
     ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
     ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],
-    ['pageTools', 'Tools on the page', 'Grab, Cite or Transcript when you point at a table, select text on an article, or pause a video.'],
+    ['pageTools', 'Tools on the page', 'Grab, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
     ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
     ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
     ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],

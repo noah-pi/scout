@@ -292,7 +292,7 @@ Chrome allows an extension four suggested shortcuts and Scout's capture tools us
 
 ## Page tools
 
-Five more extensions, folded in. None needed a new required permission.
+Seven more extensions, folded in. None needed a new required permission.
 
 | Tool | Where | What leaves the browser |
 |---|---|---|
@@ -301,6 +301,8 @@ Five more extensions, folded in. None needed a new required permission.
 | **Color picker** | Tools → Pick a color | Nothing |
 | **Font finder** | Tools → Find a font | Nothing |
 | **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
+| **View image** | Automatic on Google Images (Settings → Reading) | Nothing |
+| **Find a free copy** | Tools → Find a free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
 
 ### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
 
@@ -333,6 +335,20 @@ Point at text for the font, size, weight, line height and color. CSS lists the f
 Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. A story the Times or another extension already signs is left alone. Drawn as the original drew it: the names alone, in the Times' own gray serif. Written from scratch; no code from the original.
 
 The same runs on AP, CNN, the BBC, the Guardian, NPR, USA Today, NBC News, CBS News, ABC News, Fox News, Al Jazeera, the Washington Post, the Los Angeles Times, Politico, Le Monde, El País and Der Spiegel (`src/shared/newsrooms.js`). There, stories are recognized by the shape of their address, and names come from each story's own page: its JSON-LD, then its author tags. Only people are named; a story credited to a desk, a wire or the outlet gets no line. Reuters, Bloomberg, the Wall Street Journal and the Financial Times are left out because their bot checks would likely turn the requests away.
+
+### View image (replaces [View Image](https://chromewebstore.google.com/detail/view-image/jpcmhcelnjdmblfmjabdeclccemkghjk))
+
+Puts the button Google removed in 2018 back on the opened picture, with the picture's size. It goes to the full file even while Google still shows its small copy, and sends no referrer, since many sites refuse a picture asked for from Google. When the original's address can't be worked out, no button appears.
+
+**Limits:** ten Google domains, the same as Scout's other search tools. The picture is found by what it is (the biggest one linking out to its page) rather than by Google's class names, which change.
+
+### Find a free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
+
+Reads the paper's DOI from the page and asks [OpenAlex](https://openalex.org), the index Unpaywall's own nonprofit runs. No key, no email address and no cookies go along; Unpaywall's own API asks for an email with each request. The answer names who hosts the copy, whether it's the published version, the accepted manuscript or a preprint, and its license, with other copies listed in the panel.
+
+The original looks up every paper you open. Scout waits for a click; **Settings → Reading → Look for free copies as papers open** makes it automatic, and then a chip appears only when there is a free copy.
+
+**Limits:** only pages that carry a DOI. Answers are kept three days. OpenAlex limits how much one connection can ask in a day.
 
 ## Sponsored listings
 
@@ -473,6 +489,7 @@ Scout runs on its own. What you decide is how much it says.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
 - v0.14's paid results and posts were checked on modeled pages only: Google, Walmart, eBay and Etsy turn automated browsers away, and the feeds need a sign-in. SponsorBlock's live answers were read; skipping was tested on a stand-in video.
+- View image was only checked against a stand-in for Google Images. Find a free copy was checked against OpenAlex itself, on stand-in paper pages.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Of the other newsrooms' bylines, Al Jazeera's were checked live and CNN's and NBC News' against their real pages; the rest are modeled on their addresses. Amazon's listings were checked on real search and product pages, and the “best of” line on a live NBC Select gift guide. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - Facebook's label data is known from another project's notes (October 2026) and Facebook's own scripts. Matching a label to the right post goes by its links and pictures and was tested on a stand-in page. Label history doesn't cover Facebook posts.

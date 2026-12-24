@@ -579,7 +579,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const { peek } = await chrome.storage.local.get('peek');
     const under = (d) => d && (host === d || host.endsWith(`.${d}`));
     quiet = (shields?.paused ?? []).some(under) || under(peek?.domain);
-    installChips({ enabled: () => guards.pageTools && !quiet, send });
+    installChips({ enabled: () => guards.pageTools && !quiet, send, papers: Boolean(shields?.everyday?.paperAuto) });
     tellMainWorld();
     deAmp();
     const settle = () => {

@@ -1,13 +1,16 @@
 // Tools on the page: one small chip that appears when you point at something
 // a tool can use, and leaves when you move on. Nothing shows when a page
 // loads. Hover a table for a second: Grab table. Select a sentence on an
-// article: Cite, with the quote. Pause a YouTube video: Transcript. Anything
+// article: Cite, with the quote. Pause a YouTube video: Transcript. Point at a
+// paper's title: Find free copy; with Settings → Reading → Papers on, a free
+// copy shows by itself, the one chip that arrives unasked. Anything
 // that sends data out says where on the chip and waits for the click.
 //
 // Bundled into dist/guard.js (top frame, http and https only). Off with
 // Settings → Protection → Tools on the page, on a paused site, and while you
 // see a site without Scout. Esc hides the chips on this page until reload.
 import { format } from '../shared/cite.js';
+import { pageDoi } from '../shared/papers.js';
 import { TOOL_CSS, h } from './dom.js';
 
 const HOVER_MS = 1000;
@@ -35,11 +38,12 @@ export function pageFacts(doc = document) {
   return {
     tables: [...doc.querySelectorAll('table')].filter(grabbable).length,
     article: isArticle(doc),
+    doi: pageDoi(doc, location.href),
     video: youtubeWatch() || [...doc.querySelectorAll('video')].some((v) => v.duration > 0 || v.querySelector('track')),
   };
 }
 
-export function installChips({ enabled, send }) {
+export function installChips({ enabled, send, papers = false }) {
   let off = false; // Esc: none on this page until reload
   const on = () => enabled() && !off;
 
@@ -52,11 +56,13 @@ export function installChips({ enabled, send }) {
     .chip { position: fixed; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); pointer-events: auto; font-size: 12px; }
     .chip button { padding: 4px 10px; border: 0; font-size: 12px; }
     .chip .to { font-weight: 500; color: var(--quiet); margin-left: 4px; }
+    .chip .primary .to { color: inherit; opacity: .85; }
     .chip .said { padding: 4px 10px; color: var(--quiet); font-weight: 600; font-size: 12px; white-space: nowrap; }`),
     bar,
   );
   let attached = false;
-  let kind = null; // 'grab' | 'cite' | 'transcript'
+  let kind = null; // 'grab' | 'cite' | 'transcript' | 'paper' | 'free'
+  let resting = null; // redraws the free-copy chip once another one leaves
   let target = null; // what the chip is about
 
   function button(label, to, onclick, primary = false) {
@@ -82,6 +88,7 @@ export function installChips({ enabled, send }) {
   function hide() {
     bar.hidden = true;
     kind = target = null;
+    if (!off) resting?.();
   }
   const say = (text, ms = 1800) => {
     bar.replaceChildren(h('span', { className: 'said', role: 'status' }, text));
@@ -95,7 +102,7 @@ export function installChips({ enabled, send }) {
       hide();
     }
   }, true);
-  addEventListener('scroll', () => kind && kind !== 'transcript' && hide(), { capture: true, passive: true });
+  addEventListener('scroll', () => kind && kind !== 'transcript' && kind !== 'free' && hide(), { capture: true, passive: true });
 
   // ---- Tables ----------------------------------------------------------------
   let hoverTimer = null;
@@ -194,6 +201,58 @@ export function installChips({ enabled, send }) {
   async function transcript() {
     hide();
     await send({ type: 'pageChip', tool: 'transcript' });
+  }
+
+  // ---- Papers ------------------------------------------------------------------------
+  let title = null;
+  let titleTimer = null;
+  addEventListener('mouseover', (e) => {
+    if (!on() || ours(e) || resting) return;
+    const t = e.target.closest?.('h1');
+    if (t === title) return;
+    title = t;
+    clearTimeout(titleTimer);
+    if (kind === 'paper' && t !== target) return void setTimeout(() => kind === 'paper' && !bar.matches(':hover') && title !== target && hide(), 1200);
+    if (!t || kind === 'cite') return;
+    titleTimer = setTimeout(() => {
+      const doi = title === t && on() && pageDoi(document, location.href);
+      if (doi) show('paper', t, wordsOf(t), button('Find free copy', 'OpenAlex', () => findCopy(doi), true));
+    }, HOVER_MS);
+  }, { passive: true });
+  // Beside the words of the title, which rarely fill its box.
+  const wordsOf = (t) => {
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    return range.getBoundingClientRect();
+  };
+  const openCopy = (copy) => {
+    const b = button(copy.pdf ? 'Free PDF' : 'Free copy', copy.where.length > 34 ? `${copy.where.slice(0, 32)}…` : copy.where, () => open(copy.url, '_blank', 'noopener,noreferrer'), true);
+    b.title = [copy.where, copy.version, copy.license].filter(Boolean).join(' · ');
+    return b;
+  };
+  async function findCopy(doi) {
+    const t = target;
+    bar.replaceChildren(h('span', { className: 'said' }, 'Asking OpenAlex…'));
+    const r = await send({ type: 'freeCopy', doi });
+    if (kind !== 'paper' || target !== t) return;
+    if (!r?.ok) return say(r?.error?.replace(/^\w*Error: /, '') ?? 'OpenAlex didn’t answer.', 4000);
+    if (!r.value.copy) return say('No free copy that OpenAlex knows of', 3000);
+    show('paper', t, wordsOf(t), openCopy(r.value.copy));
+  }
+  async function findUnasked() {
+    const doi = on() && pageDoi(document, location.href);
+    const r = doi && (await send({ type: 'freeCopy', doi, auto: true }));
+    const copy = r?.ok && r.value.copy;
+    if (!copy || !on()) return;
+    resting = () => on() && show('free', null, { top: innerHeight / 2, bottom: innerHeight / 2, right: innerWidth - 8 }, openCopy(copy));
+    if (!kind) resting();
+  }
+  if (papers) {
+    // Publishers' own scripts settle first; a tab you never look at asks nothing.
+    const go = () => document.visibilityState === 'visible' && (document.removeEventListener('visibilitychange', go), setTimeout(findUnasked, 1200));
+    document.addEventListener('visibilitychange', go);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true });
+    else go();
   }
 
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
