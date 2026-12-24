@@ -325,6 +325,9 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url, timeStamp }
     // Already set up for this page by an event that arrived first: keep it.
     if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) {
       current.committedAt = Math.min(current.committedAt, Math.floor(timeStamp));
+      // That event knew only the site, and the page's full address is needed to
+      // tell whether you've moved on.
+      current.url = url;
       return reassess(tabId, current);
     }
     return reassess(tabId, await freshTab(url, timeStamp));

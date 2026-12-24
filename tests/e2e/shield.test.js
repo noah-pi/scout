@@ -61,6 +61,26 @@ test('blocks reported before the page itself are kept, and a page left behind ad
   assert.deepEqual(state.requests.map((r) => r.path), ['/early.js']);
 });
 
+test('a block reported just before a new tab’s page leaves the page’s full address on record', async () => {
+  // The first-visit note and the daily rule check compare that address with
+  // the page's, and took a bare one to mean you had moved on.
+  const page = await browser.context.newPage();
+  await page.waitForTimeout(300);
+  const tabId = await browser.probe.evaluate(async () => Math.max(...(await chrome.tabs.query({})).map((t) => t.id)));
+  const site = `http://www.third-news.com:${server.port}`;
+  await browser.context.serviceWorkers()[0].evaluate(async ([tabId, site]) => {
+    chrome.declarativeNetRequest.onRuleMatchedDebug.dispatch({ request: { requestId: 'early', url: 'https://static.hotjar.com/early.js', initiator: site, tabId, frameId: 0, type: 'script', method: 'GET' }, rule: { ruleId: 1, rulesetId: 'easyprivacy' } });
+    const timeStamp = Date.now();
+    for (let i = 0; i < 100 && !(await chrome.storage.session.get(`tab:${tabId}`))[`tab:${tabId}`]?.host; i++) await new Promise((r) => setTimeout(r, 2));
+    chrome.webNavigation.onCommitted.dispatch({ tabId, frameId: 0, url: `${site}/plain`, timeStamp });
+  }, [tabId, site]);
+  await page.waitForTimeout(500);
+  const state = (await browser.ext.session())[`tab:${tabId}`];
+  assert.equal(state.url, `${site}/plain`);
+  assert.deepEqual(state.requests.map((r) => r.path), ['/early.js']);
+  await page.close();
+});
+
 test('a block Chrome never reports as a rule match is still counted', async () => {
   // Rule-match events are ignored here, as when Chrome drops them; webRequest
   // sees the blocked requests, and Scout asks Chrome which of its rules matched.
