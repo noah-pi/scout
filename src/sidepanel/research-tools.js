@@ -180,6 +180,12 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
     await chrome.sidePanel.setOptions({ tabId, path: `src/transcript/transcript.html?tab=${tabId}`, enabled: true });
     location.href = `../transcript/transcript.html?tab=${tabId}`;
   };
+  $('video-save').onclick = (e) =>
+    busy(e.currentTarget, async () => {
+      status('Finding the video…');
+      const r = await ask({ type: 'videoSave', tabId: await activeTabId() });
+      status(r.setup ? 'This site needs the video helper. Its setup page is open.' : 'Saving. The page shows how far along it is.');
+    }, 'research-tool-status');
   $('zap-open').onclick = (e) =>
     busy(e.currentTarget, async () => {
       if (await globalThis.scoutPageTool('zap')) status('Point at what to hide and click. ↑ and ↓ change how much; Esc when done.');

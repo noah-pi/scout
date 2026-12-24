@@ -11,6 +11,7 @@ import { putClip } from '../shared/clipstore.js';
 import { FORMATS, imageKind } from '../shared/save-image.js';
 
 function describe(error) {
+  if (typeof error?.kind === 'string') return { kind: error.kind, message: error.message };
   if (error instanceof Anthropic.AuthenticationError) return { kind: 'auth', message: 'The API key was rejected.' };
   if (error instanceof Anthropic.PermissionDeniedError) return { kind: 'permission', message: error.message };
   if (error instanceof Anthropic.RateLimitError) return { kind: 'rate', message: 'Rate limited; try again shortly.' };
@@ -386,7 +387,10 @@ async function decode(blob, kind) {
   }
 }
 
-const ops = { convertImage, readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
+// Saving a video, with Mediabunny, loaded the first time you save one.
+const video = (op) => async (args) => (await import('../../dist/video.js'))[op](args);
+
+const ops = { convertImage, videoStart: video('videoStart'), videoCancel: video('videoCancel'), videoClear: video('videoClear'), readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;

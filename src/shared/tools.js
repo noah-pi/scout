@@ -46,6 +46,7 @@ export const TOOLS = [
   { id: 'free-copy', group: 'understand', icon: 'unlock', label: 'Find a free copy', about: 'A legal, free version of this paper, from a journal, archive or university', sends: { kind: 'out', text: 'The paper’s DOI to OpenAlex', to: 'OpenAlex' } },
   { id: 'tech-scan', group: 'understand', icon: 'layers', label: 'What it’s built with', about: 'Platform, add-ons, trackers, servers, and shops it shares IDs with', sends: local },
 
+  { id: 'video-save', group: 'keep', icon: 'save', label: 'Save the video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
   { id: 'grab-open', group: 'keep', icon: 'grid', label: 'Grab a table', about: 'Any table or list to a CSV, with its source', sends: { kind: 'out', text: 'Address to Internet Archive, if you keep the link', to: 'Archive, if kept' } },
   { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite', about: 'Edit it, pick a style, add it to your list', sends: { kind: 'out', text: 'Only a DOI, if there is one', to: 'DOI lookup' } },
   { id: 'cite', group: 'keep', icon: 'archive', label: 'Quick cite', about: 'Copies a citation with an archived link, in one step', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
@@ -95,6 +96,7 @@ export const ICONS = {
   zap: '<path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/>',
   link: '<path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.2 6.8a2.8 2.8 0 0 0-4 0L3 9a2.8 2.8 0 0 0 4 4l.9-.9"/>',
   layers: '<path d="M8 2 14 5.2 8 8.4 2 5.2zM2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/>',
+  save: '<path d="M8 2v8M4.8 7 8 10.2 11.2 7M2.5 13.5h11"/>',
   grid: '<rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M2 6.4h12M2 9.7h12M6.4 6.4V13"/>',
   dropper: '<path d="M9.2 4.3l2.5 2.5M8.2 5.3l2.5 2.5-5.4 5.4H2.8v-2.5zM10 3.5l1.2-1.2a1.4 1.4 0 0 1 2.5 1.6L12.5 6"/>',
   type: '<path d="M3 13 7 3h1.4l4 10M4.5 9.6h6.4"/>',

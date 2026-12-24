@@ -18,6 +18,8 @@ export const EVERYDAY_DEFAULTS = {
   // News front pages.
   bylines: true,
   nytHideTimes: false,
+  // YouTube.
+  skipSponsors: true,
   // "View image" on Google Images; free copies of papers looked up unasked.
   viewImage: true,
   paperAuto: false,
@@ -52,6 +54,7 @@ export function cleanEveryday(value = {}) {
     // Before v0.12 this was the Times' alone, as nytBylines.
     bylines: (value.bylines ?? value.nytBylines) !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
+    skipSponsors: v.skipSponsors !== false,
     viewImage: v.viewImage !== false,
     paperAuto: Boolean(v.paperAuto),
   };

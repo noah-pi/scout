@@ -29,6 +29,7 @@ import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 import { installResearch } from './research.js';
 import { installTech, stackOf } from './tech.js';
 import { installGrab } from './grab.js';
+import { installVideo } from './video.js';
 import { installPapers } from './papers.js';
 import { installSaveImage } from './save-image.js';
 
@@ -885,6 +886,7 @@ installKit({ handlers });
 installResearch({ handlers });
 installTech({ handlers });
 installGrab({ handlers });
+installVideo({ handlers });
 installPapers({ handlers });
 installSaveImage({ handlers });
 
