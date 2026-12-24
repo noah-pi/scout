@@ -105,7 +105,9 @@ test('Facebook: a line per labeled post, matched by link or picture, and never o
 });
 
 test('files and posts that disagree are flagged, both ways', async () => {
-  const { tabId } = await browser.ext.tabState();
+  // By site: Scout may still be letting go of the tab the last test closed.
+  const [key] = Object.entries(await browser.ext.session()).find(([k, v]) => k.startsWith('tab:') && v?.host === 'www.tiktok.com');
+  const tabId = Number(key.slice(4));
   const r = await ask({ type: 'checkPage', tabId });
   assert.equal(r.found.length, 2, JSON.stringify(r));
   const camera = r.found.find((f) => f.url.endsWith('/sealed.jpg'));
