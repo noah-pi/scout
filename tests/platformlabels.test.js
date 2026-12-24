@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimChange, claimLine, claimsInHtml, claimsInText, cleanClaim, contradiction, postOfUrl } from '../src/shared/platformlabels.js';
+import { claimChange, claimLine, claimsInHtml, claimsInText, cleanClaim, contradiction, postOfUrl, facebookNames } from '../src/shared/platformlabels.js';
 
 const youtube = (id, section) => ({
   currentVideoEndpoint: { watchEndpoint: { videoId: id } },
@@ -98,4 +98,24 @@ test('label history in words', () => {
   assert.match(claimChange(none, own), /^A label appeared: Made with AI/);
   assert.match(claimChange(own, none), /^The label is gone/);
   assert.match(claimChange(own, { ...own, by: 'platform' }), /changed from/);
+});
+
+test('Facebook: who decided, and what the kinds mean', () => {
+  const read = (o) => claimLine(claimsInText(JSON.stringify({ node: { __typename: 'Story', post_id: '700001', ...o } }), 'Facebook')[0]);
+  const kind = (type) => read({ ai_generated_detected_info: { was_detected_as_ai_generated: true, gen_ai_transparency_type: type } });
+  assert.equal(kind('PROVENANCE_DETECTED_CREATED'), 'Made with AI · Facebook read it in the file');
+  assert.equal(kind('PROVENANCE_DETECTED_EDITED'), 'Edited with AI · Facebook read it in the file');
+  assert.equal(kind('PAIGM_CLASSIFIER'), 'Made with AI · Facebook says so, not the poster');
+  assert.equal(read({ ai_generated_self_disclosure_info: { was_self_disclosed_as_ai_generated: true } }), 'Made with AI · the poster says so');
+  assert.equal(read({ ai_generated_detected_info: { was_detected_as_ai_generated: false, gen_ai_transparency_type: 'NONE' } }), null);
+  assert.equal(read({ feedback: { ai_generated_detected_info: { was_detected_as_ai_generated: true } } }), null, 'a comment is not the post');
+});
+
+test('Facebook: every name of a post, and none from a comment link', () => {
+  assert.deepEqual(facebookNames('/photo/?fbid=123456&set=pcb.654321'), ['123456', '654321']);
+  assert.deepEqual(facebookNames('https://www.facebook.com/nasa/posts/pfbid0abcDEF12345?__cft__=1'), ['pfbid0abcDEF12345']);
+  assert.deepEqual(facebookNames('https://www.facebook.com/reel/123456789/'), ['123456789']);
+  assert.deepEqual(facebookNames('https://www.facebook.com/nasa/posts/pfbid0abcDEF12345?comment_id=9'), []);
+  assert.deepEqual(facebookNames('https://scontent-lax3-1.xx.fbcdn.net/v/t39.30808-6/5123_1023_8123_n.jpg?stp=1'), ['5123_1023_8123_n']);
+  assert.deepEqual(facebookNames('https://example.com/posts/123456789'), []);
 });

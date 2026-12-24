@@ -106,7 +106,9 @@
         "*://threads.net/*",
         "*://*.threads.net/*",
         "*://threads.com/*",
-        "*://*.threads.com/*"
+        "*://*.threads.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*"
       ],
       "js": [
         "dist/origin-main.js"
