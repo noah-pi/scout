@@ -8,6 +8,7 @@ import { mentionsC2pa, sniffMetadata } from '../shared/provenance.js';
 import { decodeTrustMark, trustMarkCrop, trustMarkInput } from '../shared/trustmark.js';
 import { snapshotFromDocument } from '../shared/edits.js';
 import { putClip } from '../shared/clipstore.js';
+import { FORMATS, imageKind } from '../shared/save-image.js';
 
 function describe(error) {
   if (error instanceof Anthropic.AuthenticationError) return { kind: 'auth', message: 'The API key was rejected.' };
@@ -331,7 +332,61 @@ async function nanoSummarize({ text, context = '' }) {
   }
 }
 
-const ops = { readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
+// Any image Chrome can show, as PNG or JPG. A file that already is one is
+// handed over untouched, with its quality and its Content Credentials.
+async function convertImage({ url, format }) {
+  const { mime } = FORMATS[format];
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Couldn't fetch the image (HTTP ${res.status}).`);
+  const blob = await res.blob();
+  if (blob.size > MAX_IMAGE_BYTES) throw new Error('This image is over 40 MB, too large to convert.');
+  const kind = imageKind(new Uint8Array(await blob.slice(0, 16).arrayBuffer()));
+  const { source, width, height } = await decode(blob, kind);
+  let out = blob;
+  if (kind !== mime) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    // JPG has no transparency; without this, clear areas turn black.
+    if (format === 'jpg') {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.drawImage(source, 0, 0, width, height);
+    out = await new Promise((resolve) => canvas.toBlob(resolve, mime, 0.95));
+    if (!out) throw new Error('This image is too big for Chrome to convert.');
+  }
+  source.close?.();
+  const made = URL.createObjectURL(new Blob([out], { type: mime }));
+  setTimeout(() => URL.revokeObjectURL(made), 120_000);
+  return { url: made, width, height, converted: kind !== mime };
+}
+
+async function decode(blob, kind) {
+  const bitmap = await createImageBitmap(blob).catch(() => null);
+  if (bitmap) return { source: bitmap, width: bitmap.width, height: bitmap.height };
+  if (kind === 'image/heic') throw new Error('This is a HEIC photo, which Chrome can’t read.');
+  // Drawings (SVG) have no pixels of their own, so small ones are drawn large.
+  const text = kind ? '' : await blob.text();
+  if (!/<svg[\s>]/i.test(text)) throw new Error('That address didn’t return an image Chrome can read.');
+  const src = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode().catch(() => {
+      throw new Error('Chrome couldn’t draw this SVG.');
+    });
+    const w = img.naturalWidth || 300;
+    const h = img.naturalHeight || 150;
+    const scale = Math.max(1, 1024 / Math.max(w, h));
+    return { source: img, width: Math.round(w * scale), height: Math.round(h * scale) };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+const ops = { convertImage, readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;

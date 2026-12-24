@@ -302,6 +302,7 @@ Seven more extensions, folded in. None needed a new required permission.
 | **Font finder** | Tools → Find a font | Nothing |
 | **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
 | **View image** | Automatic on Google Images (Settings → Reading) | Nothing |
+| **Save image as PNG or JPG** | Right-click any image | A repeat request for the picture, to the site it came from |
 | **Find a free copy** | Tools → Find a free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
 
 ### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
@@ -341,6 +342,14 @@ The same runs on AP, CNN, the BBC, the Guardian, NPR, USA Today, NBC News, CBS N
 Puts the button Google removed in 2018 back on the opened picture, with the picture's size. It goes to the full file even while Google still shows its small copy, and sends no referrer, since many sites refuse a picture asked for from Google. When the original's address can't be worked out, no button appears.
 
 **Limits:** ten Google domains, the same as Scout's other search tools. The picture is found by what it is (the biggest one linking out to its page) rather than by Google's class names, which change.
+
+### Save image as PNG or JPG (replaces Save Image as Type)
+
+Right-click a picture, choose **Save image as PNG** or **Save image as JPG**, and it lands in Downloads. WebP, AVIF, GIF and SVG are converted on your computer. A file that already is what you asked for is saved untouched, so its quality and Content Credentials survive. On Google Images, the opened picture saves from the original site and not from Google's small copy; if that site refuses, Scout saves the small copy and tells you.
+
+Clear areas turn white in a JPG. Small SVGs are drawn at 1,024 pixels on the long side. The name comes from the picture's address, or from its description when the address is only a code.
+
+**Limits:** 40 MB. Animations save their first frame. Converting drops camera data and Content Credentials, so check a picture before you convert it. HEIC can't be read. Some sites refuse a picture asked for outside their page. Pictures a page sets as a background, or covers with another layer, don't get Chrome's image menu; use **Capture an area**.
 
 ### Find a free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
 

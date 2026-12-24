@@ -30,6 +30,7 @@ import { installResearch } from './research.js';
 import { installTech, stackOf } from './tech.js';
 import { installGrab } from './grab.js';
 import { installPapers } from './papers.js';
+import { installSaveImage } from './save-image.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -885,6 +886,7 @@ installResearch({ handlers });
 installTech({ handlers });
 installGrab({ handlers });
 installPapers({ handlers });
+installSaveImage({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });
