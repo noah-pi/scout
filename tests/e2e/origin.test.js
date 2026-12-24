@@ -73,6 +73,37 @@ test('a feed post gets one line saying who claims what; an unlabeled one gets no
   assert.deepEqual(origin.map((c) => [c.id.at(-1), c.says]).sort(), [['1', 'ai'], ['2', null]]);
 });
 
+// The label's record as another project saw it on Facebook in October 2026.
+// The label, the post and its picture arrive in separate pieces.
+const storyId = (n) => Buffer.from(`S:_I100:VK:${n}`).toString('base64');
+const fbStory = (n, more = {}) => ({ __typename: 'Story', id: storyId(n), post_id: String(n), attachments: [{ media: { __typename: 'Photo', id: `9${n}`, image: { uri: `https://scontent.xx.fbcdn.net/v/t39/${n}_1_2_n.jpg?x=1` } } }], ...more });
+const fbLabel = (n, type, self = false) => ({ label: 'deferred', path: ['node'], data: { metadata: [{ __typename: 'CometFeedStoryGenAIContentTransparencyStrategy', was_detected_as_ai_generated: Boolean(type), was_self_disclosed_as_ai_generated: self, ai_generated_detected_info: type && { gen_ai_transparency_type: type }, story: { id: storyId(n) } }] } });
+const fbUnit = (n, link, extra = '') => `<div aria-posinset="${n}" id="u${n}" style="width:500px"><div class="head" style="display:flex"><i style="flex:none;width:120px;height:40px;background:#ccc"></i><div><h4>Someone</h4>1h</div></div><p>Words</p><a href="${link}">photo</a>${extra}</div>`;
+
+test('Facebook: a line per labeled post, matched by link or picture, and never on comments', async (t) => {
+  const page = await browser.context.newPage();
+  t.after(() => page.close());
+  const stream = [{ data: { node: fbStory(700001) } }, fbLabel(700001, 'PROVENANCE_DETECTED_CREATED'), { data: { node: fbStory(700002) } }, fbLabel(700002, null, true), { data: { node: fbStory(700003) } }].map((x) => JSON.stringify(x)).join('\n');
+  await page.route('https://www.facebook.com/**', (route) =>
+    route.fulfill(new URL(route.request().url()).pathname === '/api/graphql/'
+      ? { contentType: 'text/html', body: stream }
+      : { contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><title>fb</title>
+        ${fbUnit(1, '/photo/?fbid=9700001&set=a.1', '<div role="article">A comment <a href="/x/posts/700002?comment_id=5">1h</a></div>')}
+        ${fbUnit(2, '#', '<img src="https://scontent.xx.fbcdn.net/v/t39/700002_1_2_n.jpg?y=2" width="300" height="200">')}
+        ${fbUnit(3, '/x/posts/700003')}${fbUnit(4, '#', '<span>AI info</span>')}
+        <script>{ const x = new XMLHttpRequest(); x.open('POST', '/api/graphql/'); x.send(); }</script>` }));
+  await page.route('https://scontent.xx.fbcdn.net/**', (route) => route.fulfill({ contentType: 'image/jpeg', body: fixture('ai-picture.jpg') }));
+  await page.goto('https://www.facebook.com/');
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(() => [1, 2, 3, 4].map((n) => [...document.querySelectorAll(`#u${n} scout-origin`)].map((l) => l.dataset.text)));
+  assert.deepEqual(seen, [['Made with AI · Facebook read it in the file'], ['Made with AI · the poster says so'], [], ['Made with AI · Facebook’s label doesn’t say who decided']]);
+  assert.equal(await page.evaluate(() => document.querySelector('#u1 .head').nextElementSibling.localName), 'scout-origin');
+  if (process.env.SCOUT_SHOTS) await page.screenshot({ path: `${process.env.SCOUT_SHOTS}/facebook.png` });
+  await browser.probe.reload();
+  await browser.probe.waitForTimeout(800);
+  assert.match(await browser.probe.locator('#origin-list').innerText(), /2 of the last 3 posts read here carry a label/);
+});
+
 test('files and posts that disagree are flagged, both ways', async () => {
   const { tabId } = await browser.ext.tabState();
   const r = await ask({ type: 'checkPage', tabId });

@@ -1,4 +1,4 @@
-// Runs in the page's own world on YouTube, TikTok, Instagram and Threads, at
+// Runs in the page's own world on YouTube, TikTok, Instagram, Threads and Facebook, at
 // document_start. Bundled to dist/origin-main.js. Reads the data the page
 // already loads for the platform's own provenance label (see
 // src/shared/platformlabels.js) and passes each post's label to Scout. It
@@ -16,7 +16,7 @@ import { claimsInText, platformOf } from '../shared/platformlabels.js';
     } catch {}
   };
 
-  const API = { YouTube: /\/youtubei\/v1\/(next|reel)/, TikTok: /\/api\/|\/aweme\//, Instagram: /\/graphql|\/api\//, Threads: /\/graphql|\/api\// }[platform];
+  const API = { YouTube: /\/youtubei\/v1\/(next|reel)/, TikTok: /\/api\/|\/aweme\//, Instagram: /\/graphql|\/api\//, Threads: /\/graphql|\/api\//, Facebook: /\/api\/graphql/ }[platform];
   const wanted = (url) => {
     try {
       const u = new URL(url, location.href);
