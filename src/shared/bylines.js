@@ -19,14 +19,14 @@ export function storyPath(href) {
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const decode = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (all, e) => {
+export const decodeEntities = (s) => s.replace(/&(#x?[\da-f]+|\w+);/gi, (all, e) => {
   if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? all;
   const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all;
 });
 
 export function tidyByline(raw) {
-  const s = decode(String(raw ?? '')).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  const s = decodeEntities(String(raw ?? '')).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   if (!s || s.length > 200) return '';
   return /^(by|por|written by|photographs by|visuals by|video by|text by)\b/i.test(s) ? s.replace(/^by\b/i, 'By') : `By ${s}`;
 }
@@ -54,7 +54,7 @@ export function feedBylines(xml) {
   const out = {};
   for (const [, item] of String(xml).matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
     const pick = (name) => item.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`, 'i'))?.[1].replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, '').trim() ?? '';
-    const path = storyPath(decode(pick('link')));
+    const path = storyPath(decodeEntities(pick('link')));
     const by = tidyByline(pick('dc:creator'));
     if (path && by) out[path] = by;
   }

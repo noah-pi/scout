@@ -5,8 +5,9 @@
 // a mark on a paid link, a date on an old story, a note on a tracked email,
 // a warning beside a swapped wallet address or a poisoned clipboard.
 import { rangerSvg } from '../shared/mark.js';
-import { ADDON, SCARCITY, SHAMING, addressKind, affiliateNetwork, dateNote, emailTracker, gmailOriginal, parseDate, replayVendor, unwrap } from '../shared/guards.js';
+import { ADDON, SCARCITY, SHAMING, addressKind, dateNote, emailTracker, gmailOriginal, paidLink, parseDate, replayVendor, unwrap } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
+import { countLinks, isRoundup, roundupLine } from '../shared/roundup.js';
 import { SHOP } from '../shared/shops.js';
 import { installChips } from './chips.js';
 
@@ -30,6 +31,8 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     css.textContent = `
       a[data-scout-aff]::after { content: '$'; display: inline-block; margin-left: 2px; vertical-align: super;
         font: 700 9px/1 ${FONT}; color: #a4741c; text-decoration: none; }
+      .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; text-transform: none; }
+      .scout-roundup::before { content: '$'; margin-right: 6px; font-weight: 700; color: #a4741c; }
       .scout-date { all: initial; display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 4px 10px;
         border-radius: 999px; background: rgba(61, 107, 142, .1); color: #3d6b8e; font: 600 12px/1.35 ${FONT}; }
       .scout-date b { all: initial; font: 800 9.5px/1 ${FONT}; letter-spacing: 1.6px; text-transform: uppercase; color: inherit; }
@@ -289,17 +292,51 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     for (const a of document.querySelectorAll('a[href]')) {
       if (affSeen.has(a)) continue;
       affSeen.add(a);
-      const network = affiliateNetwork(a.href);
+      const network = paidLink(a.href, a.rel);
       if (!network) continue;
       facts.affiliates.total++;
       facts.affiliates.networks[network] = (facts.affiliates.networks[network] ?? 0) + 1;
       changed = true;
       if (guards.affiliateMarks && !quiet) {
+        style(); // without it the $ never shows
         a.dataset.scoutAff = network;
         if (!a.title) a.title = `Affiliate link (${network}): the site may earn a commission if you buy.`;
       }
     }
     if (changed) report();
+    roundup();
+  }
+
+  // One line under a "best of" headline: how many of its links pay. Counted
+  // over the story, not the menus, footer or sidebars around it.
+  let roundupNote = null;
+  function roundup() {
+    const h1 = document.querySelector('article h1, main h1, h1');
+    let text = '';
+    let count = null;
+    if (guards.affiliateMarks && !quiet && facts.affiliates.total && h1 && isRoundup(h1.textContent)) {
+      const story = h1.closest('main, [role="main"]') ?? document.querySelector('main, [role="main"]') ?? document.body;
+      const links = [...story.querySelectorAll('a[href]')].filter((a) => !a.closest('nav, footer, aside, [role="navigation"], [role="complementary"]'));
+      count = countLinks(links.map((a) => ({ href: a.href, network: paidLink(a.href, a.rel) })), host);
+      text = roundupLine(count);
+    }
+    if (!text) {
+      roundupNote?.remove();
+      roundupNote = null;
+      return;
+    }
+    if (!roundupNote?.isConnected) {
+      style();
+      roundupNote = document.createElement('div');
+      roundupNote.className = 'scout-roundup';
+      const face = getComputedStyle(document.querySelector('main time, time, article p, main p') ?? h1);
+      roundupNote.style.fontFamily = face.fontFamily;
+      roundupNote.style.color = `color-mix(in srgb, ${getComputedStyle(h1).color} 62%, transparent)`;
+      roundupNote.style.textAlign = getComputedStyle(h1).textAlign;
+      h1.after(roundupNote);
+    }
+    if (roundupNote.textContent !== text) roundupNote.textContent = text;
+    roundupNote.title = `Counted by Scout. Paid through: ${count.networks.slice(0, 6).join(', ')}. Each is marked with a small $.`;
   }
 
   // ---- Story dates --------------------------------------------------------

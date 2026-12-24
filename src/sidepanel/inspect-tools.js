@@ -117,11 +117,11 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
   };
 
   // ---- Settings ------------------------------------------------------------------------
-  for (const key of ['nytBylines', 'nytHideTimes']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
+  for (const key of ['bylines', 'nytHideTimes']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
 
   return {
     render(state, tab) {
-      for (const key of ['nytBylines', 'nytHideTimes']) $(`ev-${key}`).checked = state.shields.everyday[key];
+      for (const key of ['bylines', 'nytHideTimes']) $(`ev-${key}`).checked = state.shields.everyday[key];
       $('bylines-row').hidden = !tab.bylines;
       $('bylines-row').querySelector('.v').textContent = tab.bylines ? String(tab.bylines) : '';
       if (tab.url !== lastUrl) {
