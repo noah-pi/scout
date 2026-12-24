@@ -43,6 +43,7 @@ export const TOOLS = [
   { id: 'archive-open', group: 'understand', icon: 'versions', label: 'All archived copies', about: 'Every saved copy, and a rescue for dead links', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
   { id: 'transcript-open', group: 'understand', icon: 'film', label: 'Transcript', about: 'Searchable, with timestamps and key moments', sends: { kind: 'ai', text: 'Key moments to Claude, or on device', to: 'Claude' } },
 
+  { id: 'free-copy', group: 'understand', icon: 'unlock', label: 'Find a free copy', about: 'A legal, free version of this paper, from a journal, archive or university', sends: { kind: 'out', text: 'The paper’s DOI to OpenAlex', to: 'OpenAlex' } },
   { id: 'tech-scan', group: 'understand', icon: 'layers', label: 'What it’s built with', about: 'Platform, add-ons, trackers, servers, and shops it shares IDs with', sends: local },
 
   { id: 'video-save', group: 'keep', icon: 'save', label: 'Save the video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
@@ -105,6 +106,7 @@ export const ICONS = {
   recscreen: '<rect x="1.5" y="2.5" width="13" height="9" rx="1"/><path d="M5.5 14h5M8 11.5V14"/><circle class="fill" cx="8" cy="7" r="2"/>',
   stack: '<rect x="4.5" y="4.5" width="9.5" height="9.5" rx="1"/><path d="M2 11.5V3a1 1 0 0 1 1-1h8.5"/>',
   list: '<path d="M6 4h8M6 8h8M6 12h8"/><circle class="fill" cx="2.8" cy="4" r="1"/><circle class="fill" cx="2.8" cy="8" r="1"/><circle class="fill" cx="2.8" cy="12" r="1"/>',
+  unlock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.6a2.5 2.5 0 0 1 4.8-1"/>',
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
 };
 

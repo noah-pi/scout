@@ -41,6 +41,9 @@ export function validateRules(raw, isValidSelector = () => true) {
         card: sel([l?.card])[0] ?? null,
         ad: sel(l?.ad),
         labels: strings(l?.labels, MAX.texts, MAX.text),
+        scrambled: l?.scrambled === true, // the site hides stray letters in its label
+        flat: l?.flat === true, // flatten instead of removing
+        note: strings([l?.note], 1, 80)[0] ?? null, // leave a line that brings them back
         blocks: sel(l?.blocks),
         keep: sel(l?.keep),
       })).filter((l) => l.sites.length && (l.item || l.anchor) && (l.ad.length || l.labels.length)),
@@ -75,11 +78,14 @@ export function siteMatches(pattern, host) {
 
 export const onSite = (sites, host) => (sites ?? []).some((p) => siteMatches(p, host));
 
-// Exact, case-insensitive match on a short label's whole text.
+// Exact, case-insensitive match on a short label's whole text. A text ending
+// in * matches labels that start with the rest of it ("Promoted by *").
 export function labelMatcher(texts) {
-  const set = new Set(texts.map((t) => t.toLowerCase().replace(/\s+/g, ' ').trim()));
+  const tidy = texts.map((t) => t.toLowerCase().replace(/\s+/g, ' ').trim());
+  const set = new Set(tidy);
+  const starts = tidy.filter((t) => t.length > 5 && t.endsWith('*')).map((t) => t.slice(0, -1));
   return (text) => {
     const t = String(text).toLowerCase().replace(/\s+/g, ' ').trim();
-    return t.length > 0 && t.length <= 60 && set.has(t);
+    return t.length > 0 && t.length <= 60 && (set.has(t) || starts.some((s) => t.length > s.length && t.startsWith(s)));
   };
 }

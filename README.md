@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.13)
+## What works now (v0.15)
 
 | Piece | What it does |
 |---|---|
@@ -19,7 +19,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Stand-ins** | Some pages wait on the tracker they load (`ga()`, `googletag`, `apstag`) and break when it's blocked. For Google Analytics (analytics.js, ga.js), Google Tag Manager and gtag, Scorecard Research, Chartbeat, Google's ad tag and Amazon's ad tag, Scout serves a do-nothing copy from the extension instead, from uBlock Origin's resources. uBO Lite's own 20 redirect rules for EasyPrivacy and EasyList are kept too. The tracker never loads, and it's counted as blocked. Served with `use_dynamic_url`, so pages can't probe for them by a fixed address. |
 | **Ads** | EasyList, from uBO Lite's DNR build: about 3,200 block rules and 500 allow rules. Counted in the panel next to trackers. |
 | **Clean links** | Takes tracking off every address you open, click, type, paste or copy: ClearURLs' rules for about 200 sites plus Scout's own for share buttons, AMP copies sent to the real page, and gift-article tokens always kept. See [Clean links](#clean-links-replaces-clearurls-and-neat-url) below. |
-| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, sponsored listings on Amazon (see [Sponsored listings](#sponsored-listings)), Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
+| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, paid listings, results and posts (see [Sponsored listings](#sponsored-listings)), Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
 | **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. Posts on X and LinkedIn aren't folded. |
 | **Slop filter** | On Google, Bing, DuckDuckGo, Brave Search and Startpage, results from about 1,100 AI-heavy sites (laylavish's CC0 HUGE AI Blocklist) fold to one quiet line; click to show. |
 | **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. A banner no rule knows gets autoconsent's general rule: if it has a "reject all" button (in 18 languages), Scout clicks it. Only autoconsent's own named snippets run in the page, never arbitrary code. |
@@ -292,7 +292,7 @@ Chrome allows an extension four suggested shortcuts and Scout's capture tools us
 
 ## Page tools
 
-Five more extensions, folded in. None needed a new required permission.
+Seven more extensions, folded in. None needed a new required permission.
 
 | Tool | Where | What leaves the browser |
 |---|---|---|
@@ -301,6 +301,8 @@ Five more extensions, folded in. None needed a new required permission.
 | **Color picker** | Tools → Pick a color | Nothing |
 | **Font finder** | Tools → Find a font | Nothing |
 | **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
+| **View image** | Automatic on Google Images (Settings → Reading) | Nothing |
+| **Find a free copy** | Tools → Find a free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
 
 ### Save a video (replaces Video DownloadHelper and the YouTube downloaders)
 
@@ -348,11 +350,38 @@ Puts writers' names back under headlines on the homepage and section pages. Name
 
 The same runs on AP, CNN, the BBC, the Guardian, NPR, USA Today, NBC News, CBS News, ABC News, Fox News, Al Jazeera, the Washington Post, the Los Angeles Times, Politico, Le Monde, El País and Der Spiegel (`src/shared/newsrooms.js`). There, stories are recognized by the shape of their address, and names come from each story's own page: its JSON-LD, then its author tags. Only people are named; a story credited to a desk, a wire or the outlet gets no line. Reuters, Bloomberg, the Wall Street Journal and the Financial Times are left out because their bot checks would likely turn the requests away.
 
+### View image (replaces [View Image](https://chromewebstore.google.com/detail/view-image/jpcmhcelnjdmblfmjabdeclccemkghjk))
+
+Puts the button Google removed in 2018 back on the opened picture, with the picture's size. It goes to the full file even while Google still shows its small copy, and sends no referrer, since many sites refuse a picture asked for from Google. When the original's address can't be worked out, no button appears.
+
+**Limits:** ten Google domains, the same as Scout's other search tools. The picture is found by what it is (the biggest one linking out to its page) rather than by Google's class names, which change.
+
+### Find a free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
+
+Reads the paper's DOI from the page and asks [OpenAlex](https://openalex.org), the index Unpaywall's own nonprofit runs. No key, no email address and no cookies go along; Unpaywall's own API asks for an email with each request. The answer names who hosts the copy, whether it's the published version, the accepted manuscript or a preprint, and its license, with other copies listed in the panel.
+
+The original looks up every paper you open. Scout waits for a click; **Settings → Reading → Look for free copies as papers open** makes it automatic, and then a chip appears only when there is a free copy.
+
+**Limits:** only pages that carry a DOI. Answers are kept three days. OpenAlex limits how much one connection can ask in a day.
+
 ## Sponsored listings
 
 What [De-Sponsor](https://chromewebstore.google.com/detail/gdkfehnloabjkmccddnjckpnlhcdcalh) does, written fresh: paid listings, banners and all-paid carousels disappear from Amazon search, and the sponsored strips from product pages, on every Amazon country site. The selectors are data (`listings` in `data/page-rules.json`), so a redesign is fixed without a new version.
 
 It fails open. Nothing is hidden unless results that aren't ads are on screen; if nearly everything looks like an ad, Scout assumes it is misreading the page and hides nothing; a carousel with even one unpaid pick stays; and anything hidden comes back if it turns out to be real. **Mark Scout's changes** shows what was taken away.
+
+v0.14 runs the same machinery elsewhere, each with its own switch in Calm:
+
+- **Google's sponsored results** fold behind one line, like the AI Overview; **Show** brings them back. Nothing folds until a real result is on screen.
+- **Walmart, Target, eBay and Etsy** search results. eBay pads its label with hidden letters, so Scout reads what's visible.
+- **Taboola, Outbrain and similar** blocks under articles, unless the block holds a story.
+- **Sponsored posts** on Facebook, Instagram, LinkedIn, Reddit and X. These are best effort: the sites disguise the label and change it often.
+
+The marks these sites leave on their ads were checked against AdGuard's published filter list (21 December 2026); the rules are Scout's own. Ordinary banner ads are left to an ad blocker.
+
+### Sponsor reads on YouTube
+
+Scout skips the sponsor segments volunteers have marked in [SponsorBlock](https://sponsor.ajay.app/), and says so in the player with an **Undo**. The request carries a four-character prefix of the video ID's hash, which dozens of videos in the database share, and Scout picks out yours locally. SponsorBlock sees your IP address and that prefix. Off switch: Settings → Streaming and recipes → YouTube. Segment data is SponsorBlock's, CC BY-NC-SA 4.0.
 
 ## Where this came from
 
@@ -476,6 +505,8 @@ Scout runs on its own. What you decide is how much it says.
 - The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
+- v0.14's paid results and posts were checked on modeled pages only: Google, Walmart, eBay and Etsy turn automated browsers away, and the feeds need a sign-in. SponsorBlock's live answers were read; skipping was tested on a stand-in video.
+- View image was only checked against a stand-in for Google Images. Find a free copy was checked against OpenAlex itself, on stand-in paper pages.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Of the other newsrooms' bylines, Al Jazeera's were checked live and CNN's and NBC News' against their real pages; the rest are modeled on their addresses. Amazon's listings were checked on real search and product pages, and the “best of” line on a live NBC Select gift guide. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - Saving videos was tested with real MP4, HLS, encrypted HLS and DASH files on a local server. A real Bluesky video and Google's sample HLS and DASH streams were saved from their own servers, through a stand-in player, in December 2026. X, Instagram, TikTok, Reddit and news sites haven't been tried live. For YouTube, everything but the final download was, and the helper hasn't run on a Mac yet.
@@ -500,9 +531,10 @@ Scout runs on its own. What you decide is how much it says.
 12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
 13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
 14. ~~v0.12: sponsored listings on Amazon, bylines on more front pages, who gets paid in “best of” lists~~
-15. ~~v0.13: save a video (files, HLS and DASH in the browser; YouTube through yt-dlp)~~
-16. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-17. Trace a quote to its earliest source (a paid Claude search; opt-in)
+15. ~~v0.14: Google's sponsored results, four more shops, “around the web” blocks, sponsored posts, YouTube sponsor reads~~
+16. ~~v0.15: save a video (files, HLS and DASH in the browser; YouTube through yt-dlp)~~
+17. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+18. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 

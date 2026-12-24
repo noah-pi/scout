@@ -73,6 +73,7 @@
       <!-- /research-tools -->
       <div class="card" id="tech-card" hidden></div>
       <div class="card" id="color-card" hidden></div>
+      <div class="card" id="paper-card" hidden></div>
     </section>
 
     <section id="recipe-section" hidden>
@@ -279,6 +280,12 @@
         <li class="row"><span class="grow">Prefer Wikipedia in<small>A language code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
         <li class="row"><span class="grow">Then lift<small>Other sites to move up after Wikipedia, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
         <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia, with a receipt.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+        <li><label class="row switch"><span>“View image” on Google Images<small>A button on the opened picture that goes straight to the full-size file.</small></span><input type="checkbox" role="switch" id="ev-viewImage"></label></li>
+      </ul>
+
+      <h3 class="group-title">Papers</h3>
+      <ul class="group">
+        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper's DOI to OpenAlex, with a receipt. Off: Scout looks only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
       </ul>
 
       <h3 class="group-title">News front pages</h3>
@@ -308,6 +315,10 @@
     </section>
 
     <section class="sub-page" data-sub="streaming" data-title="Streaming and recipes" data-icon="film" hidden>
+      <h3 class="group-title">YouTube</h3>
+      <ul class="group">
+        <li><label class="row switch"><span>Skip sponsor reads<small>Times come from SponsorBlock, a volunteer database. For each video, Scout sends sponsor.ajay.app a 4-character code that dozens of sponsored videos share, never the video itself. It does see your IP address.</small></span><input type="checkbox" role="switch" id="ev-skipSponsors"></label></li>
+      </ul>
       <h3 class="group-title">Ratings</h3>
       <ul class="group">
         <li><label class="row switch"><span>Ratings on streaming services<small>Rotten Tomatoes, Metacritic and IndieWire's grade on Netflix, Prime Video, Disney+, HBO Max, Hulu, Apple TV, Paramount+ and Peacock.</small></span><input type="checkbox" role="switch" id="ev-ratings"></label></li>
