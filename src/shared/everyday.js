@@ -18,6 +18,9 @@ export const EVERYDAY_DEFAULTS = {
   // News front pages.
   bylines: true,
   nytHideTimes: false,
+  // "View image" on Google Images; free copies of papers looked up unasked.
+  viewImage: true,
+  paperAuto: false,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -49,5 +52,7 @@ export function cleanEveryday(value = {}) {
     // Before v0.12 this was the Times' alone, as nytBylines.
     bylines: (value.bylines ?? value.nytBylines) !== false,
     nytHideTimes: Boolean(v.nytHideTimes),
+    viewImage: v.viewImage !== false,
+    paperAuto: Boolean(v.paperAuto),
   };
 }
