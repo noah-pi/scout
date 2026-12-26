@@ -97,6 +97,7 @@ async function shoot(tabId, windowId) {
 async function withPage(tabId, fn) {
   const { windowId } = await chrome.tabs.get(tabId);
   const page = await inPage(tabId, setUp);
+  let shotHeight = 0; // of the shot before, in page pixels
   let last = null; // the latest screenful: { bmp, x, y, height }
   const strip = async (area, { fixedOnce = true } = {}) => {
     let canvas;
@@ -112,9 +113,11 @@ async function withPage(tabId, fn) {
           const bmp = await shoot(tabId, windowId);
           const height = (bmp.height * page.viewWidth) / bmp.width;
           // If the page scrolled or its window changed size (an info bar
-          // opening, say) around the shot, take it again.
+          // opening, say) around the shot, take it again. A size that differs
+          // from the page's own but holds from shot to shot has settled.
           const now = await inPage(tabId, measure);
-          const steady = now.y === at.y && now.viewHeight === at.viewHeight && Math.abs(height - at.viewHeight) < 24;
+          const steady = now.y === at.y && now.viewHeight === at.viewHeight && (Math.abs(height - at.viewHeight) < 24 || Math.abs(height - shotHeight) < 1);
+          shotHeight = height;
           if (steady || tries === 4) last = { ...at, bmp, height: Math.min(at.viewHeight, height) };
           else bmp.close();
         }
