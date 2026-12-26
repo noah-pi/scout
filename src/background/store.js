@@ -44,9 +44,10 @@ export async function cached(key, ttlMs, load) {
 
 // Every request that leaves the browser on Scout's behalf gets a receipt:
 // what service, what was sent, and why.
-export async function addReceipt({ service, sent, reason, dryRun = false, usd = null }) {
+export async function addReceipt({ service, sent, reason, dryRun = false, usd = null, page = undefined }) {
   const { receipts = [] } = await chrome.storage.local.get('receipts');
-  receipts.unshift({ at: Date.now(), service, sent, reason, dryRun, usd });
+  // page: the site you were on, when what was sent doesn't name it.
+  receipts.unshift({ at: Date.now(), service, sent, reason, dryRun, usd, page });
   await chrome.storage.local.set({ receipts: receipts.slice(0, RECEIPT_CAP) });
 }
 

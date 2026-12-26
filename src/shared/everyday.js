@@ -15,6 +15,14 @@ export const EVERYDAY_DEFAULTS = {
   citeStyle: 'chicago-note',
   citeArchive: true,
   waybackAuto: false,
+  // News front pages.
+  bylines: true,
+  nytHideTimes: false,
+  // YouTube.
+  skipSponsors: true,
+  // "View image" on Google Images; free copies of papers looked up unasked.
+  viewImage: true,
+  paperAuto: false,
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -43,5 +51,11 @@ export function cleanEveryday(value = {}) {
     citeStyle: CITE_STYLES.includes(v.citeStyle) ? v.citeStyle : 'chicago-note',
     citeArchive: v.citeArchive !== false,
     waybackAuto: Boolean(v.waybackAuto),
+    // Before v0.12 this was the Times' alone, as nytBylines.
+    bylines: (value.bylines ?? value.nytBylines) !== false,
+    nytHideTimes: Boolean(v.nytHideTimes),
+    skipSponsors: v.skipSponsors !== false,
+    viewImage: v.viewImage !== false,
+    paperAuto: Boolean(v.paperAuto),
   };
 }

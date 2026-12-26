@@ -12,17 +12,17 @@ const full = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url
 test('the work manifest differs only in its name and the two permissions', () => {
   const work = workManifest(full);
   assert.deepEqual(full.permissions.filter((p) => !work.permissions.includes(p)), ['debugger', 'tabCapture']);
-  assert.deepEqual(work.optional_permissions, ['tabCapture']);
+  assert.deepEqual(work.optional_permissions, [...(full.optional_permissions ?? []), 'tabCapture']);
   assert.equal(work.key, full.key, 'same ID, same memory, same policy');
   const { name, permissions, optional_permissions, ...rest } = work;
-  const { name: n, permissions: p, ...original } = full;
+  const { name: n, permissions: p, optional_permissions: o, ...original } = full;
   assert.deepEqual(rest, original);
 });
 
 test('tools say what they do in the copy they are in', () => {
   assert.deepEqual(toolsFor(full), TOOLS);
   const work = Object.fromEntries(toolsFor(workManifest(full)).map((t) => [t.id, t]));
-  assert.equal(work['cap-pdf'].label, 'Picture PDF');
+  assert.equal(work['cap-pdf'].label, 'Page as picture PDF');
   assert.match(work['rec-tab'].about, /share window/);
   assert.equal(work['cap-visible'].about, TOOLS.find((t) => t.id === 'cap-visible').about);
 });

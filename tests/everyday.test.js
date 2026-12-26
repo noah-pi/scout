@@ -180,3 +180,17 @@ test('IndieWire: the review among search results, and its grade', async () => {
   assert.equal(t('indiewire', 'B'), 'mixed');
   assert.equal(t('indiewire', 'D+'), 'poor');
 });
+
+test('tip headings: the advice sections a recipe card leaves out', async () => {
+  const { isTipHeading } = await import('../src/shared/recipes.js');
+  for (const t of ['Expert Tips', 'Recipe Notes', 'How to store leftovers', 'Substitutions', 'Make-Ahead and Freezing', 'Frequently Asked Questions', 'Tips & Tricks']) assert.ok(isTipHeading(t), t);
+  for (const t of ['Ingredients', 'Leave a comment', 'Reviews', 'More recipes you’ll love']) assert.ok(!isTipHeading(t), t);
+  assert.ok(!isTipHeading(`Notes ${'x'.repeat(90)}`), 'a sentence, not a heading');
+});
+
+test('schema.org tips are kept apart from the steps', async () => {
+  const { normalizeRecipe } = await import('../src/shared/recipes.js');
+  const r = normalizeRecipe({ name: 'Soup', recipeIngredient: ['1 cup lentils'], recipeInstructions: [{ '@type': 'HowToSection', name: 'Soup', itemListElement: [{ '@type': 'HowToStep', text: 'Simmer.' }, { '@type': 'HowToTip', text: 'Salt late.' }] }] });
+  assert.deepEqual(r.steps, [{ section: 'Soup', text: 'Simmer.' }]);
+  assert.deepEqual(r.tips, ['Salt late.']);
+});

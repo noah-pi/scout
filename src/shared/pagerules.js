@@ -3,7 +3,7 @@
 // anything fetched passes through validateRules first. Rules can only hide:
 // CSS selectors and short text patterns, never code. Pure.
 
-const MAX = { selectors: 60, selector: 300, texts: 40, text: 80, sites: 40 };
+const MAX = { selectors: 60, selector: 300, texts: 40, text: 80, sites: 40, listings: 12 };
 
 const strings = (list, maxItems, maxLen) =>
   (Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && s.length > 0 && s.length <= maxLen).slice(0, maxItems);
@@ -27,9 +27,26 @@ export function validateRules(raw, isValidSelector = () => true) {
             texts: strings(rule.textBlocks.texts, MAX.texts, MAX.text),
             container: sel([rule.textBlocks.container])[0] ?? null,
             boundary: sel([rule.textBlocks.boundary])[0] ?? null,
+            protect: sel([rule.textBlocks.protect])[0] ?? null,
             note: strings([rule.textBlocks.note], 1, 80)[0] ?? null,
           }
         : undefined,
+      // Sponsored listings among a shop's results: which elements are results
+      // (item), what marks one as an ad, and what must never be hidden (keep).
+      listings: (Array.isArray(rule.listings) ? rule.listings : []).slice(0, MAX.listings).map((l) => ({
+        sites: strings(l?.sites, MAX.sites, 80),
+        paths: strings(l?.paths, 10, 40),
+        item: sel([l?.item])[0] ?? null,
+        anchor: sel([l?.anchor])[0] ?? null,
+        card: sel([l?.card])[0] ?? null,
+        ad: sel(l?.ad),
+        labels: strings(l?.labels, MAX.texts, MAX.text),
+        scrambled: l?.scrambled === true, // the site hides stray letters in its label
+        flat: l?.flat === true, // flatten instead of removing
+        note: strings([l?.note], 1, 80)[0] ?? null, // leave a line that brings them back
+        blocks: sel(l?.blocks),
+        keep: sel(l?.keep),
+      })).filter((l) => l.sites.length && (l.item || l.anchor) && (l.ad.length || l.labels.length)),
     };
   }
   const labels = raw.aiLabels ?? {};
@@ -61,11 +78,14 @@ export function siteMatches(pattern, host) {
 
 export const onSite = (sites, host) => (sites ?? []).some((p) => siteMatches(p, host));
 
-// Exact, case-insensitive match on a short label's whole text.
+// Exact, case-insensitive match on a short label's whole text. A text ending
+// in * matches labels that start with the rest of it ("Promoted by *").
 export function labelMatcher(texts) {
-  const set = new Set(texts.map((t) => t.toLowerCase().replace(/\s+/g, ' ').trim()));
+  const tidy = texts.map((t) => t.toLowerCase().replace(/\s+/g, ' ').trim());
+  const set = new Set(tidy);
+  const starts = tidy.filter((t) => t.length > 5 && t.endsWith('*')).map((t) => t.slice(0, -1));
   return (text) => {
     const t = String(text).toLowerCase().replace(/\s+/g, ' ').trim();
-    return t.length > 0 && t.length <= 60 && set.has(t);
+    return t.length > 0 && t.length <= 60 && (set.has(t) || starts.some((s) => t.length > s.length && t.startsWith(s)));
   };
 }

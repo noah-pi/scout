@@ -1,9 +1,12 @@
 import { MODELS } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
-import { keys, openSub, setLabel } from './layout.js';
+import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
+import { keys, openSub, placeTools, setLabel, setResult } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
+import { installInspectPanel } from './inspect-tools.js';
 
 let researchPanel = null; // set at the end, once the helpers below exist
+let inspectPanel = null;
 
 const $ = (id) => document.getElementById(id);
 const dollars = (usd) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`);
@@ -46,14 +49,15 @@ const LEVEL = {
   idle: { verdict: 'No page open', glyph: `${RING}<path d="M8.5 12h7"/>` },
 };
 
+// One line under the verdict, only when it adds something the verdict and
+// the reasons don't already say.
 function lede(level, tab) {
-  const soft = tab.flags.filter((f) => f.severity === 'soft').length;
   if (level === 'idle') return 'Open a web page and Scout will look it over.';
   if (level === 'trusted') return 'Warnings are off here. Trust lapses after a year, or if the domain changes hands.';
-  if (level === 'stop') return 'Something here doesn’t match. Don’t type anything until you’ve read why.';
-  if (level === 'note') return `${soft === 1 ? 'One thing' : `${soft} things`} on this page could mislead. Read below.`;
+  if (level === 'stop') return 'Don’t type anything here until you’ve read why.';
+  if (level === 'note') return '';
   const stakes = tab.stakes && Object.entries(tab.stakes).filter(([, v]) => v).map(([k]) => ({ password: 'a password', payment: 'card details', otp: 'a one-time code', seed: 'a recovery phrase' })[k]);
-  return stakes?.length ? `This page asks for ${stakes.join(' and ')}. No warning signs so far.` : 'No warning signs on this page.';
+  return stakes?.length ? `It asks for ${stakes.join(' and ')}.` : '';
 }
 
 const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can't tell", likely_safe: 'Nothing wrong found' };
@@ -90,6 +94,7 @@ async function render() {
   renderTools(state, tab);
   renderEveryday(state, tab);
   researchPanel?.render(state, tab);
+  inspectPanel?.render(state, tab);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
@@ -101,21 +106,34 @@ async function render() {
   $('verdict').textContent = LEVEL[level].verdict;
   $('glyph').innerHTML = LEVEL[level].glyph;
   $('lede').textContent = lede(level, tab);
+  $('lede').hidden = !$('lede').textContent;
   $('host').textContent = tab.host ?? '';
-  // On a page worth a look, the deeper check is offered right in the verdict.
-  $('page-actions').hidden = !(tab.host && (level === 'note' || level === 'stop'));
-  renderChecks(tab, receipts, site);
-  $('trust').hidden = !tab.host;
-  $('trust').textContent = tab.trusted ? 'Stop trusting this site' : level === 'stop' ? 'Trust anyway' : 'Trust this site';
-  $('trust').classList.toggle('danger', level === 'stop');
+  // A warning leads with its reasons, then the way out. Investigate is the
+  // second choice, and the first one on a page that's only worth a look.
+  const warning = Boolean(tab.host && (level === 'note' || level === 'stop'));
+  $('page-actions').hidden = !warning;
+  $('leave').className = `btn ${level === 'stop' ? 'primary' : 'outline'}`;
+  $('investigate-here').className = `btn ${level === 'stop' ? 'outline' : 'primary'}`;
+  $('page-actions').prepend(level === 'stop' ? $('leave') : $('investigate-here'));
+  // Investigate sends the page to Claude, so it needs a key and says where it goes.
+  $('investigate-here').hidden = !settings.hasKey;
+  renderChecks(tab, receipts, site, warning);
+  renderTrust(tab, level);
 
   // Fingerprinting is reported in the label below, with what was read.
-  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting');
+  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info');
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
     ...flags.map((flag) => {
-      const row = li(`row finding ${flag.severity}`, el('span', 'dot'), el('span', 'grow', flag.text));
-      if (flag.severity === 'soft') row.append(linkButton('Not useful', () => ask({ type: 'dismiss', tabId, kind: flag.kind }).then(render)));
+      const row = li(`reason ${flag.severity}`, el('span', 'dot'), el('span', 'grow', flag.text));
+      // A stop's reasons have no dismiss: a quiet × beside a phishing warning
+      // is the wrong thing to make easy.
+      if (flag.severity === 'soft' && level !== 'stop') {
+        const x = Object.assign(el('button', 'icon-btn dismiss'), { type: 'button', title: 'Not useful. Three presses, on any site, and Scout stops raising this kind of note.', onclick: () => ask({ type: 'dismiss', tabId, kind: flag.kind }).then(render) });
+        x.setAttribute('aria-label', 'Not useful');
+        x.innerHTML = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+        row.append(x);
+      }
       return row;
     }),
   );
@@ -124,12 +142,16 @@ async function render() {
   renderInvestigation(tab.investigation);
   renderFinePrint(tab.finePrint);
   renderCensus(tab.census);
+  renderOrigin(tab);
   renderImages(tab.images ?? []);
   renderAsked(tab.asked ?? []);
   renderSpoilers(tab.spoilersHidden ?? 0);
   renderShields(tab, site, shields, trusted, extensions);
   renderCalm(tab, shields, pageRules);
   renderRot(state.rot ?? []);
+  // Handled here appears only when Scout handled something.
+  const handled = $('handled-head').nextElementSibling;
+  $('handled-head').parentElement.hidden = ![...handled.children].some((r) => !r.hidden);
 
   $('chrome').textContent =
     protection.safeBrowsing === false
@@ -162,28 +184,41 @@ function receiptRow(r) {
 // A quiet verdict with its work shown is one you can audit.
 function pageReceipts(tab, receipts, site) {
   if (!site || !tab.committedAt) return [];
-  return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent}`.includes(site));
+  return receipts.filter((r) => !r.dryRun && r.at >= tab.committedAt - 1000 && `${r.service} ${r.sent} ${r.page ?? ''}`.includes(site));
 }
-function renderChecks(tab, receipts, site) {
+// On a quiet page, one line says what ran and whether anything left the
+// browser. A warning skips it: a list of checks beside a failed one reads
+// like a pass.
+function renderChecks(tab, receipts, site, warning) {
   const checks = tab.host
     ? [
-        'Lookalike domain',
-        Object.values(tab.stakes ?? {}).some(Boolean) && 'Sensitive fields',
-        tab.registeredAt && 'Domain age',
-        tab.checkout && 'Checkout',
-        tab.census && 'Thread accounts',
-        tab.consent && 'Cookie banner',
+        'lookalike domain',
+        Object.values(tab.stakes ?? {}).some(Boolean) && 'sensitive fields',
+        tab.registeredAt && 'domain age',
+        tab.checkout && 'checkout',
+        tab.census && 'thread accounts',
+        tab.consent && 'cookie banner',
       ].filter(Boolean)
     : [];
-  $('checks').hidden = !checks.length;
-  // A plain chip reads as a finding, so the row says these are checks that ran.
-  $('checks').replaceChildren(...(checks.length ? [el('span', 'lead', 'Checked')] : []), ...checks.map((c) => el('span', '', `✓ ${c}`)));
   const sent = pageReceipts(tab, receipts, site);
-  $('page-receipts').replaceChildren(
-    ...(sent.length
-      ? sent.map(receiptRow)
-      : [li('row left-none', Object.assign(el('span'), { innerHTML: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="7.5" rx="1"/><path d="M1 13h14"/></svg>' }), el('span', 'grow', tab.host ? 'Nothing has left this browser for this page. Every check ran on this device.' : 'Nothing to report.'))]),
-  );
+  $('checks').hidden = warning || !checks.length;
+  $('checks').textContent = checks.length ? `Checked ${checks.join(', ')}. ${sent.length ? `${plural(sent.length, 'lookup')} left this browser, listed below.` : 'Nothing left this browser.'}` : '';
+  $('left-section').hidden = !sent.length;
+  $('page-receipts').replaceChildren(...sent.map(receiptRow));
+}
+
+// Trust turns warnings off for a site. On a page that's warning you, it takes
+// a second press that names what it does.
+let trustArmed = null;
+let trustArmedAt = 0;
+function renderTrust(tab, level) {
+  const b = $('trust');
+  b.hidden = !tab.host;
+  const warning = level === 'note' || level === 'stop';
+  const armed = warning && trustArmed === tab.host;
+  b.textContent = tab.trusted ? 'Stop trusting this site' : armed ? `Turn off all warnings for ${tab.host}?` : 'Trust this site';
+  b.classList.toggle('danger', armed);
+  b.dataset.armed = armed ? '1' : '';
 }
 
 // One line under each Settings row, so you can see the state without opening it.
@@ -195,20 +230,23 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
     node.classList.toggle('warn', warn);
   };
   const protective = GUARDS.protective.filter(([k]) => guards[k]).length;
-  sum('protection', `${protective} of ${GUARDS.protective.length} guards on · ${MODES[guards.mode].label} mode`, protective < GUARDS.protective.length);
+  sum('protection', `${protective} of ${GUARDS.protective.length} guards on`, protective < GUARDS.protective.length);
   const paused = Boolean(site && shields.paused.includes(site));
-  sum('site', !tab.host ? 'No site on this tab' : paused ? `${site} · paused` : `${site ?? tab.host} · blocking on`, paused);
+  const pausedCount = shields.paused.length;
+  sum('site', [paused ? `Paused on ${site}` : pausedCount ? `${plural(pausedCount, 'site')} paused` : 'Nothing paused', plural(trusted.length, 'trusted site')].join(' · '), paused);
+  // Pausing doesn't answer a warning, so it isn't offered beside one.
+  $('pause-here').hidden = !tab.host || ['note', 'stop'].includes(tab.trusted ? 'trusted' : tab.level);
+  $('pause-here').textContent = paused ? 'Resume blocking here' : 'Pause blocking here';
   const calmOff = Object.values(shields.calm ?? {}).filter((v) => v === false).length;
   sum('reading', [calmOff ? `Calm: ${calmOff} off` : 'Calm on', shields.everyday?.wikiFirst && 'Wikipedia first', spoilers.enabled && 'spoiler shield'].filter(Boolean).join(' · '));
   const e = shields.everyday ?? {};
   sum('streaming', [e.ratings ? 'Ratings on' : 'Ratings off', e.recipes ? 'recipe filter on' : 'recipe filter off'].join(' · '));
   sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
+  sum('research', [e.citeArchive ? 'Archives what you cite' : 'Cites without archiving', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
   sum('ai', settings.cloud ? `Cloud checks on · ${dollars(spend.usd)} today` : settings.hasKey ? 'Cloud checks off' : 'No key added', false);
-  sum('trust', plural(trusted.length, 'trusted site'));
-  const broad = extensions.length;
-  sum('extensions', broad ? `${plural(broad, 'extension')} can read every site` : 'None with broad access', broad > 0);
-  sum('chrome', protection.safeBrowsing === false ? 'Safe Browsing is off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing status unknown', protection.safeBrowsing === false);
+  const broad = extensions.filter((e) => e.broad).length;
+  sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad ? `${plural(broad, 'extension')} can read every site` : 'no extension reads every site'].join(' · '), protection.safeBrowsing === false || broad > 0);
 }
 
 function renderBlocked(tab, blocked) {
@@ -226,7 +264,9 @@ function renderBlocked(tab, blocked) {
     v.textContent = text;
     v.className = `v ${tone}`.trim();
   };
-  value($('blocked-toggle'), trackers ? `${trackers}${companies.length ? ` · ${plural(companies.length, 'company', 'companies')}` : ''}` : 'None', trackers ? '' : 'dim');
+  // "2 · 2 companies" said the count twice; the companies are the news.
+  value($('blocked-toggle'), companies.length ? `${trackers} from ${plural(companies.length, 'company', 'companies')}` : String(trackers));
+  $('blocked-toggle').closest('li').hidden = !trackers;
   const toggle = $('blocked-toggle');
   toggle.disabled = !rows.length;
   if (!rows.length) {
@@ -298,7 +338,7 @@ function renderCensus(census) {
 }
 
 function result(item, subject) {
-  const row = li('row result', el('p', `headline ${TONE[item.tone] ?? ''}`.trim(), item.headline), ...item.lines.map((l) => el('p', '', l)));
+  const row = li('row result', el('p', `headline ${TONE[item.tone] ?? ''}`.trim(), item.headline), ...(item.contradiction ? [el('p', 'headline bad', item.contradiction)] : []), ...item.lines.map((l) => el('p', '', l)));
   if (subject) row.append(el('p', 'where', subject));
   return row;
 }
@@ -312,9 +352,45 @@ function renderImages(images) {
         const u = new URL(img.url);
         where = `${u.hostname} · ${u.pathname.split('/').pop().slice(0, 40)}`;
       } catch {}
-      return result(img, where);
+      const row = result(img, where);
+      const back = img.recovery;
+      if (back) row.append(el('p', `headline ${TONE[back.tone] ?? ''}`.trim(), back.headline), ...back.lines.map((l) => el('p', '', l)));
+      if (back?.watermark) row.append(linkButton('Open Adobe’s inspect page', () => chrome.tabs.create({ url: 'https://contentauthenticity.adobe.com/inspect' })));
+      // Only a file with nothing in it is worth searching for a watermark.
+      if (!back && img.tone === 'none' && img.lines.length) row.append(watermarkButton(img.url));
+      return row;
     }),
   );
+}
+
+function watermarkButton(url) {
+  const button = linkButton('Look for a hidden watermark', (e) => busy(e.currentTarget, async () => ask({ type: 'findWatermark', tabId: await activeTabId(), url }), 'tool-status'));
+  button.title = 'Runs on this device. The first time, Scout downloads Adobe’s two readers from Adobe, 95 MB in all.';
+  return button;
+}
+
+// What the platform says about the post you're on, and what the files on the
+// page say when you ask Scout to check them all.
+function renderOrigin(tab) {
+  const claims = tab.origin ?? [];
+  const here = postOfUrl(tab.originUrl ?? '');
+  const mine = here && claims.find((c) => postKey(c) === postKey(here));
+  const others = claims.filter((c) => c !== mine);
+  const labeled = others.filter((c) => c.says);
+  const check = tab.pageCheck;
+  $('origin').hidden = !mine && !others.length && !check;
+  if ($('origin').hidden) return;
+  const rows = [];
+  if (mine) rows.push(li('row result', el('p', 'headline', claimLine(mine) ?? `No label from ${mine.platform}`)));
+  // The count shows Scout is reading a feed whose posts carry no labels.
+  if (others.length) rows.push(li('row', el('span', 'grow', `${labeled.length || 'None'} of the last ${plural(others.length, 'post')} read here ${labeled.length === 1 ? 'carries' : 'carry'} a label`)));
+  if (check) {
+    const left = [check.failed && `${check.failed} couldn’t be fetched`, check.streamed && `${plural(check.streamed, 'video')} streamed in pieces, with no file to read`, check.total > check.checked + check.failed && `only the first ${check.checked + check.failed} of ${check.total} were checked`].filter(Boolean);
+    rows.push(li('row result', el('p', 'headline', check.found.length ? `${check.found.length} of ${plural(check.checked, 'file')} had something to say` : `Nothing in ${plural(check.checked, 'file')}`), ...left.map((t) => el('p', '', `${t[0].toUpperCase()}${t.slice(1)}.`))));
+    for (const f of check.found) rows.push(result(f, f.url.split('?')[0].split('/').slice(-1)[0].slice(0, 60)));
+  }
+  $('origin-list').replaceChildren(...rows);
+  $('origin-note').textContent = (mine && !mine.says) || (!mine && !labeled.length && !check) ? 'A missing label proves nothing: platforms miss a lot of AI, and posters don’t always say.' : 'Labels come from the platform’s own page data. Most files lose their credentials on upload, so an empty result proves nothing.';
 }
 
 function renderAsked(asked) {
@@ -341,17 +417,48 @@ async function busy(button, work, errorBox) {
   }
 }
 
+$('page-check').onclick = (e) => busy(e.currentTarget, async () => {
+  toolStatus('Reading the images and videos on this page.');
+  const r = await ask({ type: 'checkPage', tabId: await activeTabId() });
+  toolStatus(r.found.length ? `${r.found.length} of ${plural(r.checked, 'file')} had something to say. They’re marked on the page and listed under This page.` : `Checked ${plural(r.checked, 'file')}. None carried credentials or AI metadata, which is usual: most sites strip them.`);
+}, 'tool-status');
 $('investigate').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'investigate', tabId: await activeTabId() }), 'investigation');
 $('fine-print').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'finePrint', tabId: await activeTabId() }), 'fine-print-result');
 $('census-profiles').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusProfiles', tabId: await activeTabId() }), 'census-analysis');
 $('census-analyze').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusAnalyze', tabId: await activeTabId() }), 'census-analysis');
 $('rules-refresh').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'refreshPageRules' }), 'rules-status');
 
+$('pause-here').onclick = () => $('pause').click();
 $('trust').onclick = async () => {
+  const at = Date.now();
+  const armedNow = Boolean($('trust').dataset.armed);
   const tabId = await activeTabId();
   const { tab } = await ask({ type: 'panelState', tabId });
+  const warning = tab.level === 'note' || tab.level === 'stop';
+  // A double click is one press: the confirm counts only after a second.
+  if (!tab.trusted && warning && (!armedNow || at - trustArmedAt < 1000)) {
+    if (armedNow || at - trustArmedAt < 1000) return;
+    trustArmed = tab.host;
+    trustArmedAt = at;
+    setTimeout(() => {
+      trustArmed = null;
+      render();
+    }, 6000);
+    return render();
+  }
+  trustArmed = null;
   await ask({ type: tab.trusted ? 'untrust' : 'trust', tabId });
   render();
+};
+// The way out of a page that's warning you: back if there's somewhere to go,
+// a new tab page if not.
+$('leave').onclick = async () => {
+  const tabId = await activeTabId();
+  try {
+    await chrome.tabs.goBack(tabId);
+  } catch {
+    await chrome.tabs.update(tabId, { url: 'chrome://newtab/' });
+  }
 };
 
 // Settings: filled once, so a refresh never clobbers what you're typing.
@@ -369,6 +476,7 @@ function fillSettings(settings) {
   form.dailyCap.value = settings.dailyCap;
   form.spoilerCap.value = settings.spoilerCap;
   form.apiKey.placeholder = settings.hasKey ? 'API key saved · paste a new one to replace it' : 'Anthropic API key';
+  form.adobeKey.placeholder = settings.hasAdobeKey ? 'Adobe key saved · paste a new one to replace it' : 'Adobe key (optional)';
   $('omdb-clear').hidden = settings.omdbKeySource !== 'settings';
   form.omdbKey.placeholder = settings.omdbKeySource === 'file' ? 'Using the key in local-config.json · paste one to override it' : settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
 }
@@ -386,10 +494,12 @@ async function saveSettings(form) {
     spoilerCap: form.spoilerCap.value,
   };
   if (form.apiKey.value.trim()) changes.apiKey = form.apiKey.value.trim();
+  if (form.adobeKey.value.trim()) changes.adobeKey = form.adobeKey.value.trim();
   if (form.omdbKey.value.trim()) changes.omdbKey = form.omdbKey.value.trim();
   await ask({ type: 'saveSettings', changes });
   form.apiKey.value = '';
   form.omdbKey.value = '';
+  form.adobeKey.value = '';
   settingsFilled = false;
   $('saved').textContent = changes.apiKey ? 'Key saved.' : 'Saved.';
   clearTimeout(savedTimer);
@@ -465,8 +575,8 @@ function renderShields(tab, site, shields, trusted, extensions) {
   const paused = Boolean(site && shields.paused.includes(site));
   $('pause').hidden = !tab.host;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
-  $('pause').classList.toggle('danger', !paused);
-  $('pause-status').textContent = !tab.host ? 'No site on this tab' : paused ? `Paused on ${site}` : `Blocking on ${site ?? tab.host}`;
+  const others = shields.paused.filter((d) => d !== site);
+  $('pause-status').textContent = `${!tab.host ? 'No site on this tab' : paused ? `Paused on ${site}` : `Blocking on ${site ?? tab.host}`}${others.length ? `. Also paused: ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : ''}`;
 
   $('trusted-list').replaceChildren(
     ...(trusted.length
@@ -578,12 +688,19 @@ for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check'
 $('investigate-here').onclick = () => $('investigate').click();
 
 // Opening the panel is seeing what waited: the icon's blue dot clears.
+// The panel follows Chrome's mode too, so it can set the toolbar icon's.
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+const tellScheme = () => chrome.runtime.sendMessage({ type: 'scheme', dark: darkMode.matches }).catch(() => {});
+tellScheme();
+darkMode.addEventListener('change', tellScheme);
+chrome.storage.local.get('iconScheme').then(({ iconScheme = 'dark' }) => ($('icon-scheme').value = iconScheme));
+$('icon-scheme').onchange = (e) => chrome.runtime.sendMessage({ type: 'iconScheme', value: e.target.value }).catch(() => {});
 const seen = () => document.visibilityState === 'visible' && chrome.runtime.sendMessage({ type: 'seen' }).catch(() => {});
 seen();
 document.addEventListener('visibilitychange', seen);
 
 // Log filter: everything, or one kind of record.
-const LOG_FILTERS = { all: ['citations', 'watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'], citations: ['citations'] };
+const LOG_FILTERS = { all: ['watched', 'activity', 'sent'], warnings: ['activity'], sent: ['sent'], watched: ['watched'] };
 let logFilter = 'all';
 $('log-filter').onclick = (e) => {
   const b = e.target.closest('[data-filter]');
@@ -621,10 +738,42 @@ $('peek-restore').onclick = async (e) => busy(e.currentTarget, async () => ask({
 $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'checkUpdate' }), 'tool-status');
 
 // ---- Tools -------------------------------------------------------------------
+// What fits this page, and what Scout already did for it, asked of the page
+// once per address. Nothing here leaves the browser except the YouTube
+// transcript, which goes to YouTube, already playing the video.
+let fitUrl = null;
+async function renderFit(tab) {
+  if (tab.url === fitUrl) return;
+  fitUrl = tab.url;
+  const id = await activeTabId();
+  tab = { ...tab, id };
+  const web = /^https?:/.test(tab.url ?? '');
+  const facts = web ? await chrome.tabs.sendMessage(tab.id, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
+  const misfits = new Set();
+  if (facts) {
+    if (!facts.video) for (const id of ['transcript-open', 'video-save']) misfits.add(id);
+    if (!facts.doi) misfits.add('free-copy');
+    if (!facts.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
+  }
+  placeTools(misfits);
+  setResult('tech-scan', '');
+  setResult('transcript-open', '');
+  if (!web) return;
+  const url = tab.url;
+  ask({ type: 'techScan', tabId: tab.id, quiet: true })
+    .then((r) => url === fitUrl && setResult('tech-scan', r.groups.flatMap((g) => g.items.map((i) => i.name)).slice(0, 3).join(', ') || 'Nothing recognized'))
+    .catch(() => {});
+  if (/(^|\.)youtube\.com\/watch/.test(url.replace(/^https?:\/\//, '')))
+    ask({ type: 'transcript', tabId: tab.id, quiet: true })
+      .then((r) => url === fitUrl && setResult('transcript-open', `Ready, ${plural(r.segments.length, 'line')}`))
+      .catch(() => url === fitUrl && setResult('transcript-open', 'None for this video'));
+}
+
 function renderTools({ xray, peek, watching }, tab) {
+  renderFit(tab);
   $('tools').hidden = !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
-  setLabel('xray', xray ? 'X-ray on' : 'X-ray');
+  setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
   $('peek').disabled = Boolean(peek);
   $('watch').setAttribute('aria-pressed', String(Boolean(watching)));
   setLabel('watch', watching ? 'Watching for edits' : 'Watch for edits');
@@ -672,10 +821,10 @@ $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
   const { watching, tab } = await ask({ type: 'panelState', tabId });
   if (watching) {
     await ask({ type: 'unwatchStory', url: tab.url });
-    toolStatus('Stopped watching this story.');
+    toolStatus('Stopped watching.');
   } else {
     await ask({ type: 'watchStory', tabId });
-    toolStatus('Watching this story for 90 days. Scout fetches it once a day without cookies and tells you if the words change.');
+    toolStatus(postOfUrl(tab.originUrl ?? '') ? 'Watching this post for 90 days. Scout notes when its AI or camera label appears, changes or goes.' : 'Watching this story for 90 days. Scout fetches it once a day without cookies and tells you if the words change.');
   }
 }, 'tool-status');
 $('earliest-check').onclick = async (e) => busy(e.currentTarget, async () => {
@@ -734,30 +883,32 @@ function renderGuards({ shields }, tab, site) {
 // ---- Shields: mode and guards ----------------------------------------------
 const GUARDS = {
   protective: [
-    ['unwrap', 'Unwrap tracked links', 'Google, Facebook, YouTube and others log your clicks through redirect links.'],
-    ['clipboard', 'Clipboard guard', 'Stops fake CAPTCHA pages from loading a malware command for you to paste.'],
-    ['addresses', 'Wallet address check', 'Warns if a pasted crypto address differs from the one you copied.'],
-    ['downloads', 'Download check', 'Pauses disguised files and programs from pages Scout warned about.'],
-    ['notifications', 'Hold back notification prompts', 'Only prompts that arrive before you\'ve clicked anything.'],
-    ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and others that replay your clicks and typing.'],
-    ['ipLoggers', 'Stop IP-logging links', 'Grabify, IPLogger and others that record who opens a link. You can still open one.'],
+    ['unwrap', 'Unwrap tracked links', 'Skips the redirects Google, Facebook and YouTube log clicks through.'],
+    ['clipboard', 'Clipboard guard', 'Stops fake CAPTCHAs from planting a command for you to paste.'],
+    ['addresses', 'Wallet address check', 'Warns if a pasted crypto address isn’t the one you copied.'],
+    ['downloads', 'Download check', 'Holds disguised files from pages Scout warned about.'],
+    ['notifications', 'Hold back notification prompts', 'Ones that arrive before you’ve clicked anything.'],
+    ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and the like.'],
+    ['ipLoggers', 'Stop IP-logging links', 'Grabify and the like. You can still open one.'],
     // research-tools
-    ['cleanLinks', 'Clean links', 'Takes tracking off links you click, type or paste (ClearURLs\' rules) and off links share buttons copy. Gift and friend links keep their token.'],
-    ['deAmp', 'Skip AMP pages', 'Google\'s and Bing\'s AMP copies, and publishers\' own AMP pages, go to the real page.'],
-    ['bannerHeuristic', 'Reject banners no rule knows', 'When no site rule matches a cookie banner, Scout clicks its \u201creject all\u201d button if it has one (18 languages).'],
-    ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404, a gone site or a server error, sends that address to the Internet Archive to look for a copy.'],
+    ['cleanLinks', 'Clean links', 'Strips tracking from links you click, type, paste or share. Gift links keep their token.'],
+    ['deAmp', 'Skip AMP pages', 'Goes to the publisher’s real page.'],
+    ['bannerHeuristic', 'Reject banners no rule knows', 'Clicks a banner’s “reject all”, in 18 languages.'],
+    ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404 or a dead site. Sends the address to the Internet Archive.'],
     // /research-tools
-    ['walletPause', 'Pause risky wallet requests', 'Permits, unlimited approvals and similar signatures wait for you on sites you haven\'t trusted. Sites on the crypto-phishing lists are always paused.'],
+    ['walletPause', 'Pause risky wallet requests', 'Permits and unlimited approvals wait for you on untrusted sites.'],
   ],
   visible: [
-    ['toasts', 'First-visit notes', 'A small card on arrival: what Scout handled.', 'select'],
-    ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site.'],
-    ['dateNotes', 'Date old stories', 'A note on articles two or more years old.'],
-    ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker when an email reports your opens.'],
-    ['darkPatternMarks', 'Outline dark patterns', 'Countdown timers, invented scarcity, pre-ticked add-ons.'],
-    ['badgeCount', 'Count blocks on the icon', 'Gray number on quiet pages.'],
-    ['unreadDot', 'Blue dot for unseen warnings', 'On the icon until you open the panel.'],
-    ['desktopAlerts', 'Desktop notifications', 'Only for a page stopped in a tab you aren\'t looking at, or a watched story edited. At most six a day.'],
+    ['toasts', 'Arrival card', 'What Scout handled, in a small card.', 'select'],
+    ['originLines', 'Say where posts came from', 'A line under posts a platform labels AI-made or camera-made.'],
+    ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site, and a count under “best of” headlines.'],
+    ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
+    ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
+    ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],
+    ['pageTools', 'Tools on the page', 'Grab, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
+    ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
+    ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
+    ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],
   ],
   optin: [
     ['forgetOnClose', 'Forget sites when you close them', 'Cookies and storage cleared a minute after a site\'s last tab closes. Trusted sites are kept. You\'ll be signed out elsewhere.'],
@@ -860,8 +1011,8 @@ $('notify-settings').onclick = () => chrome.tabs.create({ url: 'chrome://setting
 
 // ---- Activity ---------------------------------------------------------------
 async function renderWatched() {
-  const watched = await ask({ type: 'getWatched' });
-  $('watched-section').dataset.empty = watched.length ? '' : '1';
+  const [watched, posts] = await Promise.all([ask({ type: 'getWatched' }), ask({ type: 'getSavedPosts' })]);
+  $('watched-section').dataset.empty = watched.length || posts.length ? '' : '1';
   applyLogFilter();
   const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   $('watched-list').replaceChildren(
@@ -878,7 +1029,25 @@ async function renderWatched() {
       }
       return li(`row${last?.stealth ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: w.url }).then(renderWatched), 'danger'));
     }),
+    ...posts.map(savedPostRow),
   );
+}
+
+// A saved post: what its label says now, and each time that changed.
+function savedPostRow(p) {
+  const day = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const changes = p.states.filter((s) => s.change);
+  const text = el('span', 'grow');
+  const title = Object.assign(el('a', '', p.title), { href: p.url, target: '_blank', rel: 'noopener' });
+  const now = p.states.length ? p.now ?? 'No label' : 'Not read yet';
+  text.append(title, el('small', `secondary${changes.length ? ' warn' : ''}`, `${p.platform} · ${now}${p.checkedAt ? ` · checked ${day(p.checkedAt)}` : ''}`));
+  if (p.error) text.append(el('small', 'secondary', p.error));
+  if (changes.length) {
+    const details = el('details');
+    details.append(el('summary', '', plural(changes.length, 'label change')), ...changes.slice(-8).reverse().flatMap((s) => [el('p', 'act-day', day(s.at)), el('p', '', s.change)]));
+    text.append(details);
+  }
+  return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
 }
 
 async function renderActivity() {
@@ -919,13 +1088,14 @@ function renderEveryday(state, tab) {
   lastEveryday = e;
   const web = /^(https?|file):/.test(tab.url ?? '');
   $('capture-section').hidden = !web;
-  $('capture-strip').hidden = !web;
   $('capture-open').disabled = !web;
+  $('capture-run').disabled = !web;
   $('recipe-section').hidden = !tab.recipe;
   if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
   $('wiki-row').hidden = !tab.wikiLifted;
   const recording = state.recording;
-  setLabel('rec-tab', recording ? 'Stop' : 'Record');
+  setLabel('rec-tab', recording ? 'Stop recording' : 'Record this tab');
+  if ($('capture-run').dataset.proxy === 'rec-tab') $('capture-run').querySelector('.label').textContent = recording ? 'Stop recording' : 'Record tab';
   for (const b of [$('rec-tab'), ...document.querySelectorAll('[data-proxy="rec-tab"]')]) b.classList.toggle('recording', Boolean(recording));
 
   for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
@@ -979,6 +1149,7 @@ $('cap-pdf').onclick = capture('pdf', (r) => `Saved to Downloads/${r.saved}${r.p
 $('cap-full').onclick = capture('full', () => 'Opened in a new tab to edit and save.');
 $('cap-visible').onclick = capture('visible', () => 'Opened in a new tab to edit and save.');
 $('cap-area').onclick = capture('area', () => 'Opened in a new tab to edit and save.');
+$('cap-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#shot') });
 $('rec-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
 $('rec-tab').onclick = async (e) =>
   busy(e.currentTarget, async () => {
@@ -1032,3 +1203,6 @@ $('omdb-clear').onclick = async () => {
 
 // --- Research tools: citations, archive history, transcript, zapper, clean links
 researchPanel = installResearchPanel({ ask, $, el, li, linkButton, busy, activeTabId, card, saveEveryday });
+
+// --- What it's built with, the table grabber, color and font
+inspectPanel = installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday });

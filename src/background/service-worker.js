@@ -12,7 +12,7 @@ import { shopFlags } from '../shared/shops.js';
 import { installMoney, markFlagged, refreshWalletLists, rememberShop, shopExtras } from './money.js';
 import { validateRules } from '../shared/pagerules.js';
 import { ageInDays } from '../shared/tripwire.js';
-import { originalUrl, summarizeProvenance } from '../shared/provenance.js';
+import { mentionsAi, originalUrl, summarizeProvenance } from '../shared/provenance.js';
 import { getSpend, publicSettings, saveSettings } from './settings.js';
 import { pageFlags } from '../shared/assessment.js';
 import { normalizeEntry } from '../shared/spoilers.js';
@@ -21,11 +21,16 @@ import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
 import { currentGuards, installGuards, researchStatus } from './guards.js';
 import { installWatch } from './watch.js';
 import { installRot, ruleRot } from './rot.js';
+import { clashFor, installOrigin, isSavedPost } from './origin.js';
 import { count, logActivity, onLog } from './activity.js';
 import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, onRepaint, unreadBadge } from './alerts.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
 import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
 import { installResearch } from './research.js';
+import { installTech, stackOf } from './tech.js';
+import { installGrab } from './grab.js';
+import { installVideo } from './video.js';
+import { installPapers } from './papers.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -73,6 +78,43 @@ const BADGE = {
 };
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+
+// The toolbar icon is a bare glyph in Chrome's own toolbar-icon gray, so it
+// sits beside the puzzle piece like one of Chrome's. Pages and the panel
+// report Chrome's light or dark mode; the last one seen is kept.
+const ICONS = {
+  light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
+  dark: { 16: 'icons/dark/icon-16.png', 32: 'icons/dark/icon-32.png' },
+};
+// Light glyphs for a dark toolbar by default, since Scout's user is nearly
+// always in dark mode. Settings → Chrome can pick the light-toolbar set, or
+// Automatic, which follows what pages report.
+let toolbarDark = null;
+let reportedDark = false;
+let iconScheme = 'dark';
+async function applyIcon() {
+  const dark = iconScheme === 'auto' ? reportedDark : iconScheme === 'dark';
+  if (dark === toolbarDark) return false;
+  toolbarDark = dark;
+  await chrome.action.setIcon({ path: dark ? ICONS.dark : ICONS.light }).catch(() => {});
+  await chrome.storage.local.set({ toolbarDark: dark });
+  return true;
+}
+async function setScheme(dark) {
+  reportedDark = Boolean(dark);
+  await chrome.storage.local.set({ reportedDark });
+  return applyIcon();
+}
+async function setIconScheme(value) {
+  iconScheme = ['light', 'dark', 'auto'].includes(value) ? value : 'dark';
+  await chrome.storage.local.set({ iconScheme });
+  return applyIcon();
+}
+const iconReady = chrome.storage.local.get(['reportedDark', 'iconScheme']).then(({ reportedDark: dark, iconScheme: pinned }) => {
+  reportedDark = Boolean(dark);
+  iconScheme = pinned ?? 'dark';
+  return applyIcon();
+});
 installAlerts();
 
 // Page rules (calm layer, AI labels) refresh daily from the public repo.
@@ -130,8 +172,6 @@ function addAsked(tabId, entry) {
     return s;
   }).then(() => entry);
 }
-
-const hasAiHints = (meta) => Boolean(meta?.sources?.length || meta?.sdParameters || meta?.comfyWorkflow || meta?.aigcLabel || meta?.generators?.length);
 
 async function freshTab(url, committedAt) {
   const state = emptyTab(url);
@@ -282,13 +322,17 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url, timeStamp }
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   updateTab(tabId, async (current) => {
     // Already set up for this page by an event that arrived first: keep it.
-    if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) return reassess(tabId, current);
+    if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) {
+      current.committedAt = Math.min(current.committedAt, Math.floor(timeStamp));
+      return reassess(tabId, current);
+    }
     return reassess(tabId, await freshTab(url, timeStamp));
   });
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   for (const [origin, id] of tabByOrigin) if (id === tabId) tabByOrigin.delete(origin);
+  pageOrigin.delete(tabId);
   const state = await getTab(tabId);
   await guardHooks.onTabClosed(tabId, state).catch(() => {});
   dropTab(tabId);
@@ -302,10 +346,12 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 // waits a few seconds for that page to commit.
 const tabByOrigin = new Map();
 const waiting = new Map(); // origin -> [{ at, match }]
+const pageOrigin = new Map(); // tabId -> origin of the page it last committed
 chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   const origin = new URL(url).origin;
   tabByOrigin.set(origin, tabId);
+  pageOrigin.set(tabId, origin);
   const held = (waiting.get(origin) ?? []).filter((w) => Date.now() - w.at < 10_000);
   waiting.delete(origin);
   for (const { match } of held) recordMatch(tabId, match.request, match.rule, true);
@@ -332,9 +378,10 @@ chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(async (match) => {
   witnessed(match.request);
   const tabId = await tabForRequest(match.request);
   if (tabId >= 0) return recordMatch(tabId, match.request, match.rule, match.request.tabId < 0);
-  const origin = match.request.initiator;
-  if (origin?.startsWith('http')) waiting.set(origin, [...(waiting.get(origin) ?? []), { at: Date.now(), match }].slice(-200));
+  if (match.request.initiator?.startsWith('http')) hold(match.request, match.rule);
 });
+
+const hold = (request, rule) => waiting.set(request.initiator, [...(waiting.get(request.initiator) ?? []), { at: Date.now(), match: { request, rule } }].slice(-200));
 
 // A second witness. Chrome now and then blocks a request without sending the
 // rule-match event (seen in automated browsers, for requests it files under
@@ -390,7 +437,7 @@ async function witness(details) {
   if (!rule || wasWitnessed(details)) return;
   witnessed(details);
   count(['witnessed']);
-  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, requestId: details.requestId };
+  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, frameId: details.frameId, requestId: details.requestId };
   const tabId = await tabForRequest(request);
   if (tabId >= 0) recordMatch(tabId, request, rule, details.tabId < 0);
 }
@@ -399,10 +446,19 @@ function recordMatch(tabId, request, rule, viaInitiator) {
   request = { ...request, tabId };
   const list = listForRule(rule);
   if (!list) return;
+  // Chrome can report a page's first blocks before it reports the page, whose
+  // commit event would then wipe them. Requests the page itself made name it
+  // as their initiator, so ones for a page this tab hasn't reached wait for it.
+  if (!viaInitiator && request.frameId === 0 && request.type !== 'main_frame' && request.initiator?.startsWith('http')) {
+    const known = pageOrigin.get(tabId);
+    if (known && known !== request.initiator) return hold(request, rule);
+    // Nothing known yet: a new tab, or a worker that just started.
+    viaInitiator = !known;
+  }
   const url = new URL(request.url);
   updateTab(request.tabId, async (current) => {
-    // A tab-less match can beat the page's commit event here; set the page
-    // up first so the commit finds it and keeps what was recorded.
+    // A match can beat the page's commit event here; set the page up first so
+    // the commit finds it and keeps what was recorded.
     const state = viaInitiator ? await atUrl(current, `${request.initiator}/`) : current;
     const tracker = trackerFor(url.hostname, await loadOwners());
     if (list === 'ads') state.ads = (state.ads ?? 0) + 1;
@@ -422,6 +478,8 @@ function recordMatch(tabId, request, rule, viaInitiator) {
 }
 
 const handlers = {
+  scheme: ({ dark }) => iconReady.then(() => setScheme(dark)),
+  iconScheme: ({ value }) => iconReady.then(() => setIconScheme(value)),
   async stakes({ stakes, page, timeOrigin }, sender) {
     const tabId = sender.tab.id;
     return updateTab(tabId, async (current) => {
@@ -506,7 +564,11 @@ const handlers = {
 
   async panelState({ tabId }) {
     const tab = await getTab(tabId);
-    const blocked = tab.committedAt ? await blockedSince(tabId, tab.committedAt) : null;
+    // Chrome's count misses blocks from before the page's commit, which it files
+    // under no tab; Scout's own misses any from before its worker was listening.
+    const chromes = tab.committedAt ? await blockedSince(tabId, tab.committedAt) : null;
+    const named = Object.values(tab.trackers).reduce((n, t) => n + t.blocked, 0);
+    const blocked = chromes === null ? null : Math.max(chromes, named);
     return {
       tab,
       blocked,
@@ -528,7 +590,7 @@ const handlers = {
       xray: ((await chrome.storage.session.get('xrayTabs')).xrayTabs ?? []).includes(tabId),
       version: chrome.runtime.getManifest().version,
       recording: (await chrome.storage.session.get('recording')).recording ?? null,
-      watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) : false,
+      watching: tab.url ? Boolean((await chrome.storage.local.get('watched')).watched?.[tab.url.split('#')[0]]) || (await isSavedPost(tab.originUrl ?? tab.url)) : false,
     };
   },
 
@@ -605,9 +667,11 @@ const handlers = {
       if (original) {
         const better = await offscreen('readImage', { url: original }).catch(() => null);
         triedOriginal = true;
-        if (better?.store || hasAiHints(better?.meta)) read = better;
+        if (better?.store || mentionsAi(better?.meta)) read = better;
       }
       entry = { url, ...summarizeProvenance({ ...read, triedOriginal }), at: Date.now() };
+      const clash = await clashFor(tabId, url, entry);
+      if (clash) entry.contradiction = clash;
       // A QR code's link gets the same checks as a link you right-click.
       for (const code of (read.qr ?? []).slice(0, 2)) {
         if (!/^https?:\/\//i.test(code)) {
@@ -728,7 +792,7 @@ const handlers = {
       const state = await atUrl(current, sender.tab.url, timeOrigin);
       const trusted = state.host ? await memory.isTrusted(registrableDomain(state.host)) : false;
       const local = shopFlags(clean, null);
-      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
+      const extras = state.host ? await shopExtras({ host: state.host, facts: clean, suspicious: local.length > 0, trusted, stack: () => stackOf(tabId, registrableDomain(state.host)) }).catch(() => ({ extra: [], flags: [] })) : { extra: [], flags: [] };
       let flags = shopFlags(clean, null, extras.extra);
       if (flags.length && state.host && !trusted) {
         state.registeredAt ??= await registrationOf(state.host);
@@ -812,11 +876,17 @@ const handlers = {
 
 const guardHooks = installGuards({ handlers, mergeFlags, reassess, atUrl, getShields });
 installWatch({ handlers });
+// After guards and watch: posts on social platforms are watched for their label.
+installOrigin({ handlers });
 installMoney({ handlers, mergeFlags, reassess, atUrl });
 installRot({ getShields });
 installKit({ handlers });
 // After installGuards: its one-click cite is replaced by research.js's.
 installResearch({ handlers });
+installTech({ handlers });
+installGrab({ handlers });
+installVideo({ handlers });
+installPapers({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });

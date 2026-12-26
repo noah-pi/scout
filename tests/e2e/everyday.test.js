@@ -240,6 +240,7 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   await page.mouse.down();
   await page.mouse.move(350, 250, { steps: 5 });
   await page.mouse.up();
+  await page.keyboard.press('Enter'); // the selection waits to be adjusted
   assert.ok((await pending).ok);
   let editor = await opened;
   await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150
@@ -250,6 +251,7 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
   await page.waitForTimeout(500);
   await page.mouse.click(250, 200);
+  await page.mouse.dblclick(250, 200); // a double-click takes it
   assert.ok((await pending).ok);
   editor = await opened;
   await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150

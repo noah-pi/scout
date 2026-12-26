@@ -10,8 +10,10 @@
 //   data/ai-sites.json            AI-heavy sites for the search slop filter (laylavish HUGE AI Blocklist, CC0)
 //   data/c2pa-trust.pem           the official C2PA trust list (c2pa-org/conformance-public)
 //   data/clearurls.json           ClearURLs' tracking-parameter rules (LGPL-3.0); rules/clean-urls.json is built from it
+//   data/tech.json                what sites are built with (enthec/webappanalyzer, GPL-3.0), for "What it's built with"
 import { readdirSync, writeFileSync } from 'node:fs';
 import { buildCleanRules } from './clean-rules.mjs';
+import { compactTech } from '../src/shared/techstack.js';
 
 const UBOL = 'https://raw.githubusercontent.com/uBlockOrigin/uBOL-home/main/chromium/rulesets/main';
 const EASYPRIVACY = `${UBOL}/easyprivacy.json`;
@@ -20,6 +22,8 @@ const C2PA_TRUST = 'https://raw.githubusercontent.com/c2pa-org/conformance-publi
 const AI_SITES = 'https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/main/list_uBlacklist.txt';
 const CLEARURLS = 'https://gitlab.com/ClearURLs/rules/-/raw/master/data.min.json';
 const ENTITY_MAP = 'https://raw.githubusercontent.com/duckduckgo/tracker-radar/main/build-data/generated/entity_map.json';
+
+const WEBAPP = 'https://raw.githubusercontent.com/enthec/webappanalyzer/main/src';
 
 const out = (path) => new URL(`../${path}`, import.meta.url);
 
@@ -98,4 +102,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const clean = buildCleanRules(clearurls);
   writeFileSync(out('rules/clean-urls.json'), `${JSON.stringify(clean.rules, null, 2)}\n`);
   console.log(`clean links: ${Object.keys(clearurls.providers ?? {}).length} ClearURLs sites, ${clean.rules.length} Chrome rules (${clean.regexCount} regex)`);
+
+  const technologies = {};
+  for (const letter of '_abcdefghijklmnopqrstuvwxyz') Object.assign(technologies, await json(`${WEBAPP}/technologies/${letter}.json`));
+  const tech = compactTech(technologies, await json(`${WEBAPP}/categories.json`));
+  writeFileSync(out('data/tech.json'), JSON.stringify(tech) + '\n');
+  console.log(`tech: ${tech.tech.length} fingerprints in ${Object.keys(tech.cats).length} categories`);
 }

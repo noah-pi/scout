@@ -31,7 +31,7 @@ export function workManifest(manifest) {
     ...rest,
     name: `${manifest.name} (work)`,
     permissions: permissions.filter((p) => !drop.includes(p)),
-    optional_permissions: ['tabCapture'],
+    optional_permissions: [...(manifest.optional_permissions ?? []), 'tabCapture'],
   };
 }
 
@@ -47,8 +47,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     rmSync(out, { recursive: true });
   }
   mkdirSync(out, { recursive: true });
-  for (const part of ['data', 'dist', 'icons', 'rules', 'src', 'web_accessible_resources', 'local-config.json']) {
-    if (existsSync(join(root, part))) cpSync(join(root, part), join(out, part), { recursive: true });
+  for (const part of ['data', 'dist', 'helper', 'icons', 'rules', 'src', 'web_accessible_resources', 'local-config.json']) {
+    if (existsSync(join(root, part))) cpSync(join(root, part), join(out, part), { recursive: true, filter: (from) => !/__pycache__|\.DS_Store/.test(from) });
   }
   const manifest = workManifest(JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')));
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

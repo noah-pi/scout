@@ -50,3 +50,11 @@ test('registeredAt reads the RDAP registration event', () => {
   assert.equal(registeredAt({}), null);
   assert.equal(ageInDays('2026-10-01T00:00:00Z', Date.parse('2026-10-11T00:00:00Z')), 10);
 });
+
+test('a confusable or one-typo brand inside a hyphenated name is caught', () => {
+  assert.deepEqual(findLookalike('paypa1-secure.com', DEFAULT_PROTECTED), { kind: 'brand-in-name', target: 'paypal.com' });
+  assert.equal(findLookalike('apply-now.com', DEFAULT_PROTECTED), null, 'an ordinary word one letter off a brand is not a lookalike');
+  assert.equal(findLookalike('rnicrosoft-login.com', DEFAULT_PROTECTED)?.target, 'microsoft.com');
+  assert.equal(findLookalike('apple-pie-recipes.com', DEFAULT_PROTECTED)?.kind, 'brand-in-name', 'unchanged: an exact brand part already counted');
+  assert.equal(findLookalike('happy-dogs.com', DEFAULT_PROTECTED), null);
+});

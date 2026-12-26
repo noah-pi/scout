@@ -14,6 +14,8 @@ const DAY = 86_400_000;
 export function expectations(rules, host, path) {
   const out = [];
   for (const [key, r] of Object.entries(rules.calm ?? {})) {
+    // A shop's rule is only expected to match on the pages it names.
+    if (r.listings?.length && !r.listings.some((l) => onSite(l.sites, host) && l.item && path.split('/').some((part) => l.paths.includes(part)))) continue;
     if (r.sites.includes('*') || !onSite(r.sites, host)) continue;
     if (key === 'aiOverviews' && !path.startsWith('/search')) continue;
     out.push({ key, label: r.label, sites: r.sites });

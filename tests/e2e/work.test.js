@@ -41,7 +41,7 @@ const read = (editor, points) => editor.evaluate((pts) => pts.map(([x, y]) => [.
 test('it loads without the two permissions, and the panel says so', async () => {
   const apis = await browser.probe.evaluate(() => [typeof chrome.debugger, typeof chrome.tabCapture, chrome.runtime.getManifest().name]);
   assert.deepEqual(apis, ['undefined', 'undefined', 'Scout (work)']);
-  assert.equal(await browser.probe.textContent('#cap-pdf .label'), 'Picture PDF');
+  assert.equal(await browser.probe.textContent('#cap-pdf .label'), 'Page as picture PDF');
   assert.match(await browser.probe.textContent('#work-note'), /PDFs are pictures/);
 });
 

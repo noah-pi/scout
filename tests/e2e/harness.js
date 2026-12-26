@@ -35,8 +35,10 @@ export function startServer(routes) {
   return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => server.close() })));
 }
 
-export async function launch({ extension = EXTENSION, ...options } = {}) {
-  const context = await chromium.launchPersistentContext('', {
+// extension and profile: a changed copy of Scout, or a profile set up
+// beforehand. Anything else goes to Playwright.
+export async function launch({ extension = EXTENSION, profile = '', ...options } = {}) {
+  const context = await chromium.launchPersistentContext(profile, {
     headless: true,
     // Full Chromium in new headless mode; the default headless shell can't load extensions.
     channel: 'chromium',

@@ -6,7 +6,7 @@ test('broad host access and powerful permissions raise risk', () => {
   const a = auditExtension({ hostPermissions: ['<all_urls>'], permissions: ['debugger', 'cookies'] });
   assert.equal(a.risk, 3);
   assert.deepEqual(a.reasons, ['can read and change every site you visit', 'can drive any tab like a remote control (debugger)', 'can read your login cookies']);
-  assert.deepEqual(auditExtension({ hostPermissions: ['https://*.example.com/*'], permissions: ['storage'] }), { risk: 0, reasons: [] });
+  assert.deepEqual(auditExtension({ hostPermissions: ['https://*.example.com/*'], permissions: ['storage'] }), { risk: 0, broad: false, reasons: [] });
 });
 
 test('auditAll skips Scout, disabled extensions, apps and harmless ones, riskiest first', () => {
@@ -18,4 +18,18 @@ test('auditAll skips Scout, disabled extensions, apps and harmless ones, riskies
     { id: 'd', name: 'Notes', enabled: true, type: 'extension', permissions: ['storage'] },
   ];
   assert.deepEqual(auditAll(list, 'self').map((e) => e.name), ['Coupon Helper', 'Dark Reader']);
+});
+
+test('cookie access is named for the sites it covers, not as a blanket claim', () => {
+  const gmail = auditExtension({ hostPermissions: ['https://mail.google.com/*'], permissions: ['cookies'] });
+  assert.equal(gmail.broad, false);
+  assert.deepEqual(gmail.reasons, ['can read your login cookies on mail.google.com']);
+  const keepa = auditExtension({ hostPermissions: ['*://*.keepa.com/*', '*://*.amazon.com/*', '*://*.amazon.de/*', '*://*.amazon.fr/*'], permissions: ['cookies'] });
+  assert.deepEqual(keepa.reasons, ['can read your login cookies on keepa.com, amazon.com and 2 other sites']);
+  assert.deepEqual(auditExtension({ hostPermissions: [], permissions: ['cookies'] }).reasons, [], 'no sites, no cookies');
+});
+
+test('Google Docs Offline, which Chrome installs itself, is no sideload; anything else is', () => {
+  assert.deepEqual(auditExtension({ id: 'ghbmnnjooekpmoecnnnilnnbdlolhkhi', name: 'Google Docs Offline', installType: 'sideload' }).reasons, []);
+  assert.match(auditExtension({ id: 'aaaabbbbccccddddeeeeffffgggghhhh', name: 'Google Docs Offline', installType: 'sideload' }).reasons[0], /sideload/);
 });

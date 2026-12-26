@@ -58,7 +58,14 @@ export function findLookalike(host, protectedDomains) {
     }
     // paypal-login.com, secure-chase.net. Hyphen-separated parts only, so
     // amazonaws.com doesn't read as Amazon.
-    if (targetName.length >= 4 && name.split('-').length > 1 && name.split('-').includes(targetName)) {
+    // paypa1-secure.com counts too: each part is read through the confusable
+    // skeleton. No one-typo test on parts: apply-now.com isn't Apple.
+    const parts = name.split('-');
+    if (
+      targetName.length >= 4 &&
+      parts.length > 1 &&
+      parts.some((p) => p === targetName || skeleton(p) === skeleton(targetName))
+    ) {
       return { kind: 'brand-in-name', target };
     }
   }

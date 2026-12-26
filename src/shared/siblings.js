@@ -7,6 +7,7 @@
 // with different names share an operator, or when one shares an operator
 // with a shop Scout already caught. Nothing here leaves the browser. Pure.
 import { registrableDomain as rd } from './tripwire.js';
+import { sameBuild } from './techstack.js';
 
 const registrableDomain = (host) => (host ? rd(String(host)) : '');
 
@@ -126,7 +127,45 @@ const describe = (key) => {
 
 const label = (domain) => domain.split('.')[0].replace(/-/g, '');
 
-export function siblingFlags({ domain, siblings, flagged = {} }) {
+// Reads the index without adding to it: who else carries these prints.
+export function findSiblings(index, domain, prints) {
+  const siblings = new Map();
+  for (const { type, id } of prints) {
+    const key = `${type}:${id}`;
+    const others = Object.keys(index?.prints?.[key] ?? {}).filter((d) => d !== domain);
+    if (others.length + 1 > PLATFORM_WIDE) continue;
+    for (const d of others) siblings.set(d, [...(siblings.get(d) ?? []), key]);
+  }
+  return siblings;
+}
+
+export const MAX_STACKS = 600;
+// What each shop is built with, so a renamed copy can be told from a
+// coincidence. index.stacks: { [domain]: { at, names } }
+export function recordStack(index, domain, names, now = Date.now()) {
+  index.stacks ??= {};
+  index.stacks[domain] = { at: now, names: names.slice(0, 80) };
+  const domains = Object.keys(index.stacks);
+  if (domains.length > MAX_STACKS) for (const d of domains.sort((a, b) => index.stacks[a].at - index.stacks[b].at).slice(0, domains.length - MAX_STACKS)) delete index.stacks[d];
+}
+
+// Of these siblings, the ones made of the same parts: domain -> how many.
+export function twinsAmong(siblings, stacks = {}, names = []) {
+  const twins = new Map();
+  for (const d of siblings.keys()) {
+    const n = sameBuild(names, stacks[d]?.names);
+    if (n) twins.set(d, n);
+  }
+  return twins;
+}
+
+export const describePrint = (key) => describe(key);
+export const renamedFrom = (a, b) => label(a) !== label(b);
+
+// twins: siblings built from the same parts. The same build never flags a
+// shop by itself (thousands of honest stores share a theme and its apps); it
+// backs up a shared ID. suspicious: the page already shows a warning sign.
+export function siblingFlags({ domain, siblings, flagged = {}, twins = new Map(), suspicious = false }) {
   if (!siblings?.size) return [];
   const flags = [];
   const caught = [...siblings.keys()].find((d) => flagged[d]);
@@ -135,7 +174,7 @@ export function siblingFlags({ domain, siblings, flagged = {} }) {
     flags.push({
       kind: 'shop:sibling-of-flagged',
       severity: 'hard',
-      text: `Shares its ${describe(siblings.get(caught)[0])} with ${caught}, which Scout flagged on ${when} (${String(flagged[caught].why ?? 'fake shop').slice(0, 80)}). Same operator, new name.`,
+      text: `Shares its ${describe(siblings.get(caught)[0])} with ${caught}, which Scout flagged on ${when} (${String(flagged[caught].why ?? 'fake shop').slice(0, 80)}).${twins.has(caught) ? ` Built from the same ${twins.get(caught)} parts, too.` : ''} Same operator, new name.`,
     });
   }
   const renamed = [...siblings.keys()].filter((d) => label(d) !== label(domain));
@@ -144,11 +183,18 @@ export function siblingFlags({ domain, siblings, flagged = {} }) {
     flags.push({
       kind: 'shop:network',
       severity: 'soft',
-      text: `Shares its ${describe(shared)} with ${renamed.length} other shops you've visited under different names (${renamed.slice(0, 3).join(', ')}${renamed.length > 3 ? '…' : ''}). Fake-shop operators run many storefronts at once.`,
+      text: `Shares its ${describe(shared)} with ${renamed.length} other shops you've visited under different names (${renamed.slice(0, 3).join(', ')}${renamed.length > 3 ? '…' : ''}). ${renamed.some((d) => twins.has(d)) ? 'At least one is built from the same parts. ' : ''}Fake-shop operators run many storefronts at once.`,
     });
   } else if (!caught) {
     const [d, keys] = [...siblings.entries()][0];
-    flags.push({ kind: 'shop:sibling', severity: 'info', text: `Shares its ${describe(keys[0])} with ${d}, a shop you visited before.` });
+    const twin = renamed.find((r) => twins.has(r));
+    if (twin && suspicious) {
+      flags.push({
+        kind: 'shop:twin',
+        severity: 'soft',
+        text: `The same shop as ${twin} under a new name: it shares its ${describe(siblings.get(twin)[0])} and is built from the same ${twins.get(twin)} parts.`,
+      });
+    } else flags.push({ kind: 'shop:sibling', severity: 'info', text: `Shares its ${describe(keys[0])} with ${d}, a shop you visited before.${twins.has(d) ? ` Both are built from the same ${twins.get(d)} parts.` : ''}` });
   }
   return flags;
 }

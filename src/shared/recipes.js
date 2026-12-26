@@ -23,6 +23,31 @@ export const CARD_SELECTORS = [
   '[itemtype="https://schema.org/Recipe"]',
 ];
 
+// Where the card plugins keep the cook's notes, inside the card.
+export const NOTE_SELECTORS = [
+  '.wprm-recipe-notes-container',
+  '.wprm-recipe-notes',
+  '.tasty-recipes-notes',
+  '.mv-create-notes',
+  '.zlrecipe-notes',
+  '#zlrecipe-notes',
+  '.cooked-recipe-notes',
+  '.recipe-notes',
+  '[class*="recipe-notes"]',
+  '[class*="recipe-tips"]',
+];
+
+// Headings in the post that open the advice a recipe card leaves out: tips,
+// notes, swaps, storage, make-ahead, questions. Short headings only, so a
+// sentence that happens to say "notes" doesn't count.
+const TIP_WORDS = /\b(tips?|notes?|secrets?|tricks?|hints?|advice|substitut\w*|swaps?|variations?|make[- ]ahead|ahead of time|storage|store|storing|freez\w*|reheat\w*|leftovers?|faqs?|frequently asked|questions|troubleshoot\w*|what (?:to|you'?ll) need to know|before you (?:start|begin))\b/i;
+const NOT_TIPS = /\b(comments?|reviews?|related|more recipes|you may also|newsletter|subscribe|shop|about me|privacy|footnotes?)\b/i;
+
+export function isTipHeading(text) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > 2 && t.length <= 80 && TIP_WORDS.test(t) && !NOT_TIPS.test(t);
+}
+
 const isType = (node, type) => {
   const t = node?.['@type'];
   const list = Array.isArray(t) ? t : [t];
@@ -96,7 +121,7 @@ export function parseServings(value) {
   return null;
 }
 
-function steps(instructions) {
+function steps(instructions, tips = []) {
   const out = [];
   const walk = (node, section) => {
     if (!node) return;
@@ -107,6 +132,8 @@ function steps(instructions) {
     }
     if (Array.isArray(node)) return node.forEach((n) => walk(n, section));
     if (isType(node, 'HowToSection')) return walk(node.itemListElement, plain(node.name) || section);
+    // schema.org's HowToTip: advice between the steps, not a step.
+    if (isType(node, 'HowToTip')) return void (node.text || node.name ? tips.push(plain(node.text ?? node.name)) : null);
     if (node.text || node.name) out.push({ section, text: plain(node.text ?? node.name) });
     else if (node.itemListElement) walk(node.itemListElement, section);
   };
@@ -121,6 +148,7 @@ function image(value) {
 }
 
 export function normalizeRecipe(r) {
+  const tips = [];
   const author = Array.isArray(r.author) ? r.author[0] : r.author;
   return {
     name: plain(r.name) || 'Recipe',
@@ -133,7 +161,8 @@ export function normalizeRecipe(r) {
     cook: parseDuration(r.cookTime),
     total: parseDuration(r.totalTime) ?? ((parseDuration(r.prepTime) ?? 0) + (parseDuration(r.cookTime) ?? 0) || null),
     ingredients: (Array.isArray(r.recipeIngredient ?? r.ingredients) ? r.recipeIngredient ?? r.ingredients : [r.recipeIngredient ?? r.ingredients]).map(plain).filter(Boolean),
-    steps: steps(r.recipeInstructions),
+    steps: steps(r.recipeInstructions, tips),
+    tips,
     rating: r.aggregateRating ? { value: Number(r.aggregateRating.ratingValue) || null, count: Number(r.aggregateRating.ratingCount ?? r.aggregateRating.reviewCount) || null } : null,
     calories: plain(r.nutrition?.calories),
   };

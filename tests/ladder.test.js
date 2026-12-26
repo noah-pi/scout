@@ -63,3 +63,13 @@ test('an always-stop hard flag stops without stakes', () => {
   assert.equal(assess({ flags: [{ kind: 'clipboard-command', severity: 'hard', always: true }] }).level, 'stop');
   assert.equal(assess({ flags: [{ kind: 'lookalike', severity: 'hard' }] }).level, 'note');
 });
+
+test('naming a brand and posting the form elsewhere stops a login page', () => {
+  const brand = { kind: 'brand-mention', severity: 'soft', text: 'b' };
+  const form = { kind: 'form-elsewhere', severity: 'soft', text: 'f' };
+  assert.equal(assess({ stakes: { password: true }, flags: [brand, form] }).level, 'stop');
+  assert.equal(assess({ stakes: { password: true }, flags: [brand] }).level, 'note');
+  assert.equal(assess({ flags: [brand, form] }).level, 'quiet');
+  assert.equal(assess({ stakes: { password: true }, flags: [brand, form] }).escalate, null, 'a stop needs no cloud check');
+  assert.equal(assess({ stakes: { password: true }, flags: [brand, form], dismissals: { 'form-elsewhere': 3, 'brand-mention': 3 } }).level, 'stop', 'dismissals elsewhere never disarm it');
+});

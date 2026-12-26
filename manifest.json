@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scout",
-  "version": "0.9.1",
+  "version": "0.15.1",
   "description": "Quiet until it matters: trackers, scams, bots and provenance, explained. Plus the everyday tools: recipes first, Wikipedia first, ratings, page capture and recording.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7r1GAzX/6MKB5MaepzMQ1QMD+IHEkFkCjyFUo86r2LkXvYQg4ypDiQzMKDvA1Ui8PT4/FCfkPY2HGR3S5S9kgJSDOICskvLQahA/nWPa7aBqDDhkPhlz16EymPgXpGrdCzKDpq2gjH93IQaOcQ+8CyWygA2fGrDyHj8eEUAVAyuFgPiYcz7HXfQSAUO/IvZcSU4r6yHYcZAJU1b8lTLgG/Znuy6UlEuik+n2mPak9CIOevnnZKSSwxMTYzvq2WbcMMRDokcZl6xfduStv8uic6tHRChTHBevpioVk47kH0yxZE3tYbAMZmw+UqRdEbx6zeKnvfeQjOc/0JOP0oPeJQIDAQAB",
   "minimum_chrome_version": "138",
@@ -26,6 +26,9 @@
     "unlimitedStorage",
     "webNavigation",
     "webRequest"
+  ],
+  "optional_permissions": [
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -94,6 +97,27 @@
       "world": "MAIN",
       "run_at": "document_start",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://tiktok.com/*",
+        "*://*.tiktok.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://threads.net/*",
+        "*://*.threads.net/*",
+        "*://threads.com/*",
+        "*://*.threads.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*"
+      ],
+      "js": [
+        "dist/origin-main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
     },
     {
       "matches": [
@@ -229,6 +253,81 @@
         "dist/ratings.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://tiktok.com/*",
+        "*://*.tiktok.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://threads.net/*",
+        "*://*.threads.net/*",
+        "*://threads.com/*",
+        "*://*.threads.com/*",
+        "*://x.com/*",
+        "*://*.x.com/*",
+        "*://twitter.com/*",
+        "*://*.twitter.com/*",
+        "*://linkedin.com/*",
+        "*://*.linkedin.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*",
+        "*://pinterest.com/*",
+        "*://*.pinterest.com/*"
+      ],
+      "js": [
+        "dist/origin.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://www.google.com/search*",
+        "*://www.google.co.uk/search*",
+        "*://www.google.ca/search*",
+        "*://www.google.com.au/search*",
+        "*://www.google.de/search*",
+        "*://www.google.fr/search*",
+        "*://www.google.es/search*",
+        "*://www.google.it/search*",
+        "*://www.google.co.jp/search*",
+        "*://www.google.com.br/search*"
+      ],
+      "js": [
+        "dist/images.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://www.nytimes.com/*",
+        "*://*.apnews.com/*",
+        "*://*.cnn.com/*",
+        "*://*.bbc.com/*",
+        "*://*.bbc.co.uk/*",
+        "*://*.theguardian.com/*",
+        "*://*.npr.org/*",
+        "*://*.usatoday.com/*",
+        "*://*.nbcnews.com/*",
+        "*://*.cbsnews.com/*",
+        "*://*.abcnews.go.com/*",
+        "*://*.abcnews.com/*",
+        "*://*.foxnews.com/*",
+        "*://*.aljazeera.com/*",
+        "*://*.washingtonpost.com/*",
+        "*://*.latimes.com/*",
+        "*://*.politico.com/*",
+        "*://*.politico.eu/*",
+        "*://*.lemonde.fr/*",
+        "*://*.elpais.com/*",
+        "*://*.spiegel.de/*"
+      ],
+      "js": [
+        "dist/bylines.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "side_panel": {
@@ -237,8 +336,8 @@
   "action": {
     "default_title": "Scout",
     "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png",
+      "16": "icons/dark/icon-16.png",
+      "32": "icons/dark/icon-32.png",
       "48": "icons/icon-48.png"
     }
   },
@@ -276,7 +375,7 @@
       "suggested_key": {
         "default": "Alt+Shift+X"
       },
-      "description": "X-ray: show what Scout blocked, hid or marked on this page"
+      "description": "Mark Scout’s changes: outline what Scout blocked, hid or marked on this page"
     },
     "capture-full": {
       "suggested_key": {

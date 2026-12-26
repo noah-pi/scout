@@ -101,11 +101,51 @@ test('every tool is built from the registry and says what it sends', async () =>
   const p = browser.probe;
   const built = await p.evaluate(() => [...document.querySelectorAll('#tool-groups [id]')].map((n) => n.id));
   for (const t of TOOLS) assert.ok(built.includes(t.id), `${t.id} is in the Tools tab`);
-  const chips = await p.evaluate(() => [...document.querySelectorAll('#tools .tool')].map((b) => b.querySelector('.chip')?.textContent ?? ''));
-  assert.ok(chips.every(Boolean), 'each tool row has a data chip');
-  // The capture strip and the bar's menu press the real buttons.
+  // Only a tool that sends something carries a mark, and the mark names where.
+  const marks = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tool-groups .tool')].map((b) => [b.id, b.querySelector('.sends')?.textContent ?? ''])));
+  for (const t of TOOLS) {
+    if (t.sends.kind === 'local') assert.equal(marks[t.id], '', `${t.id} stays on device and says nothing`);
+    else assert.equal(marks[t.id], t.sends.to, `${t.id} names where its data goes`);
+  }
+  // The bar's split button and its menu press the real buttons.
   const proxies = await p.evaluate(() => [...document.querySelectorAll('[data-proxy]')].map((n) => n.dataset.proxy));
   for (const id of proxies) assert.ok(built.includes(id), `${id} proxies a real button`);
+  assert.ok(proxies.includes('cap-area') && proxies.includes('cap-screen'), 'the menu has area and screen captures');
+});
+
+test('the capture button repeats the last capture you chose from its menu', async () => {
+  const p = browser.probe;
+  await p.evaluate(() => localStorage.removeItem('scout-capture-last'));
+  await p.reload();
+  await p.waitForSelector('#capture-run[data-proxy]');
+  assert.equal(await p.evaluate(() => document.getElementById('capture-run').dataset.proxy), 'cap-area', 'Area is the default');
+  // Stub the real button so the test doesn't start a capture.
+  await p.evaluate(() => {
+    window.__pressed = [];
+    for (const id of ['cap-pdf', 'cap-area']) document.getElementById(id).onclick = () => window.__pressed.push(id);
+  });
+  await p.click('#capture-open');
+  const heads = await p.evaluate(() => [...document.querySelectorAll('#capture-pop .pop-head')].map((n) => n.textContent));
+  assert.deepEqual(heads, ['Capture this tab', 'Capture your screen', 'Capture many pages']);
+  await p.click('#capture-pop [data-proxy="cap-pdf"]');
+  assert.equal(await p.evaluate(() => document.getElementById('capture-pop').hidden), true);
+  assert.equal(await p.evaluate(() => document.getElementById('capture-run').textContent), 'Save as PDF');
+  await p.click('#capture-run');
+  assert.deepEqual(await p.evaluate(() => window.__pressed), ['cap-pdf', 'cap-pdf']);
+  await p.reload();
+  await p.waitForSelector('#capture-run[data-proxy]');
+  assert.equal(await p.evaluate(() => document.getElementById('capture-run').dataset.proxy), 'cap-pdf', 'remembered across panel opens');
+  // A capture started from Tools search counts as the last one too.
+  await p.evaluate(() => (document.getElementById('cap-full').onclick = () => {}));
+  await p.evaluate(() => document.getElementById('cap-full').click());
+  assert.equal(await p.evaluate(() => document.getElementById('capture-run').dataset.proxy), 'cap-full');
+  // Capture rows in Tools show only in search results.
+  await p.click('button[data-tab="tools"]');
+  assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('capture-section')).display), 'none');
+  await p.fill('#tool-search', 'area');
+  assert.notEqual(await p.evaluate(() => getComputedStyle(document.getElementById('capture-section')).display), 'none');
+  await p.fill('#tool-search', '');
+  await p.evaluate(() => localStorage.removeItem('scout-capture-last'));
 });
 
 test('the mode table matches the modes', async () => {

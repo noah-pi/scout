@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Save videos from YouTube · Scout</title>
+  <link rel="stylesheet" href="../sidepanel/panel.css">
+  <style>
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); margin: 0; }
+    main { max-width: 600px; margin: 9vh auto 40px; padding: 0 20px; }
+    h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.3px; }
+    p { line-height: 1.55; margin: 0 0 10px; color: var(--text-dim); font-size: 14px; }
+    ol { list-style: none; margin: 24px 0; padding: 0; display: grid; gap: 12px; }
+    ol > li { padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border-soft); }
+    h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
+    li p:last-child { margin-bottom: 0; }
+    li.done h2::after { content: ' ✓'; color: var(--accent); }
+    .cmd { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+    .cmd code { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface2); font: 12px/1.45 var(--mono); word-break: break-all; color: var(--text); }
+    .fine { font-size: 12.5px; color: var(--text-faint); }
+    #url { word-break: break-all; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="head">One-time setup for YouTube</h1>
+    <p id="why">YouTube only hands its files to its own player, so Scout passes these to yt-dlp, a free program people keep up to date for exactly this. A small helper on your Mac runs it when you ask and stops when it’s done. Scout uses it for other sites it can’t read by itself, too.</p>
+    <ol id="steps">
+      <li id="step-run">
+        <h2>1. Install the helper</h2>
+        <p>Open Terminal, paste this, and press Return. It takes a minute or two and doesn’t need your password.</p>
+        <div class="cmd"><code id="install"></code><button type="button" class="btn primary" data-copy="install">Copy</button></div>
+        <p class="fine">It goes in a folder called .scout in your home folder. The same command with <code>-s -- --remove</code> after <code>bash</code> takes it out again.</p>
+      </li>
+      <li id="step-allow">
+        <h2>2. Let Scout talk to it</h2>
+        <p id="allow-text">Chrome asks you to allow “communicate with cooperating native applications”. That’s this helper.</p>
+        <button type="button" class="btn primary" id="allow">Allow</button>
+      </li>
+    </ol>
+    <p id="state" role="status" aria-live="polite"></p>
+    <div id="go" hidden>
+      <p id="url"></p>
+      <button type="button" class="btn primary" id="again" hidden>Try again</button>
+    </div>
+    <div id="by-hand" hidden>
+      <h2>Chrome won’t allow it here?</h2>
+      <p>Some work computers block step 2. After step 1, this saves the video from Terminal instead.</p>
+      <div class="cmd"><code id="command"></code><button type="button" class="btn" data-copy="command">Copy</button></div>
+    </div>
+  </main>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

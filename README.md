@@ -23,14 +23,14 @@ It has the same ID as the full copy, so it takes its place and keeps its setting
 
 | | Full copy | Work copy |
 |---|---|---|
-| Page PDF | Chrome's printer: selectable text, links, tagged | **Picture PDF**: the page as a picture, with working links. For selectable text use Chrome's Print → Save as PDF |
+| Page as PDF | Chrome's printer: selectable text, links, tagged | **Page as picture PDF**: the page as a picture, with working links. For selectable text use Chrome's Print → Save as PDF |
 | Full image, tall elements | One shot | Scrolls and joins screenshots, about half a second per screenful; keep the tab in front |
 | All tabs, Links to PDF | In the background | Each tab comes to the front in turn |
 | Record | Records the tab at once | Chrome asks once to allow it. If you decline, or the policy does, pick the tab in Chrome's share window |
 
-Everything else is the same. Why two different treatments: Chrome installs an extension whose blocked permission is [only optional, and declines it when asked](https://support.google.com/chrome/a/answer/9867568), but `debugger` [can't be optional](https://developer.chrome.com/docs/extensions/reference/api/permissions). If the work copy is refused too, the policy blocks something else Scout needs; `chrome://policy` lists it under `ExtensionSettings` → `blocked_permissions`.
+Everything else is the same. Saving YouTube videos asks for `nativeMessaging`, which is optional in both copies; where a policy declines it, Scout gives you a Terminal command instead. Why two different treatments: Chrome installs an extension whose blocked permission is [only optional, and declines it when asked](https://support.google.com/chrome/a/answer/9867568), but `debugger` [can't be optional](https://developer.chrome.com/docs/extensions/reference/api/permissions). If the work copy is refused too, the policy blocks something else Scout needs; `chrome://policy` lists it under `ExtensionSettings` → `blocked_permissions`.
 
-## What works now (v0.9)
+## What works now (v0.15)
 
 | Piece | What it does |
 |---|---|
@@ -38,8 +38,8 @@ Everything else is the same. Why two different treatments: Chrome installs an ex
 | **Stand-ins** | Some pages wait on the tracker they load (`ga()`, `googletag`, `apstag`) and break when it's blocked. For Google Analytics (analytics.js, ga.js), Google Tag Manager and gtag, Scorecard Research, Chartbeat, Google's ad tag and Amazon's ad tag, Scout serves a do-nothing copy from the extension instead, from uBlock Origin's resources. uBO Lite's own 20 redirect rules for EasyPrivacy and EasyList are kept too. The tracker never loads, and it's counted as blocked. Served with `use_dynamic_url`, so pages can't probe for them by a fixed address. |
 | **Ads** | EasyList, from uBO Lite's DNR build: about 3,200 block rules and 500 allow rules. Counted in the panel next to trackers. |
 | **Clean links** | Takes tracking off every address you open, click, type, paste or copy: ClearURLs' rules for about 200 sites plus Scout's own for share buttons, AMP copies sent to the real page, and gift-article tokens always kept. See [Clean links](#clean-links-replaces-clearurls-and-neat-url) below. |
-| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. |
-| **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. X and LinkedIn publish no such label. |
+| **Calm layer** | Switches in Shields → Calm: hide YouTube Shorts, paid listings, results and posts (see [Sponsored listings](#sponsored-listings)), Google's AI Overviews (matched by their heading in ten languages), chat bubbles, newsletter and notification pop-ups, and stop videos that play by themselves (not on video sites; only your own click or key press starts one). The panel counts what each rule hid on the page, so a rule that has stopped matching a site's markup shows up as missing. Google's AI Overview is found by its heading, then folded up to the first real result, so it survives Google renaming its classes. It folds only while a result is on screen outside the block; on a layout Scout can't read, the Overview stays and nothing is hidden. |
+| **AI-labeled posts** | Folds posts that the platform itself labels as AI-made ("AI info", "Made with AI", "Altered or synthetic content", "AI modified", "Creator labeled as AI-generated"...) on YouTube, Instagram, Facebook, Threads, TikTok and Pinterest, with a click to show. Posts on X and LinkedIn aren't folded. |
 | **Slop filter** | On Google, Bing, DuckDuckGo, Brave Search and Startpage, results from about 1,100 AI-heavy sites (laylavish's CC0 HUGE AI Blocklist) fold to one quiet line; click to show. |
 | **Doorman** | Rejects cookie banners with DuckDuckGo's autoconsent: it clicks "reject all" using about 1,000 site and consent-platform rules, or hides the banner when rejecting isn't possible. A banner no rule knows gets autoconsent's general rule: if it has a "reject all" button (in 18 languages), Scout clicks it. Only autoconsent's own named snippets run in the page, never arbitrary code. |
 | **Global Privacy Control** | Sends `Sec-GPC: 1` on every request and sets `navigator.globalPrivacyControl`. Under CCPA and several other state laws, sites must honor it as an opt-out of sale and sharing. |
@@ -56,6 +56,7 @@ Everything else is the same. Why two different treatments: Chrome installs an ex
 | **Investigate** | A button in the panel. Sends Claude the page's fields plus its visible text (redacted, capped at 6,000 characters) at high effort and shows a verdict, a short summary and reasons. |
 | **Census (Reddit, X, YouTube)** | Reads the thread already on screen (new and old Reddit) and reports patterns across accounts: near-identical wording from different accounts (marked on the page as "similar wording"), Reddit's generated usernames, bursts of posting. On request it looks up public profiles through your own session (at most 40, slowly, cached for a week) for account age, same-week creation and karma. **Analyze pattern** sends the thread to Opus with usernames replaced by A1, A2…. Scout describes the thread; it never labels one person a bot. |
 | **Provenance** | Right-click any image → **Check image with Scout**. Reads C2PA Content Credentials with Adobe's c2pa-web (in the offscreen document; the 9 MB WASM loads only on first use), plus unsigned labels: IPTC digital source type, Stable Diffusion and ComfyUI settings in PNGs, generator names, and what looks like China's AIGC label. Checks the signer against the official C2PA trust list (32 certificates: Google, Adobe, DigiCert, SSL.com, Huawei, vivo, Xiaomi and others; refreshed monthly), and keeps "unknown signer" separate from "altered". Tells apart an edited picture from an edited credential. For Google-hosted images it also checks the original-size file, since the displayed copy is stripped. "Nothing found" is said as exactly that. |
+| **Where this came from** | New in v0.11: who says a post is AI or a camera shot (the platform, the creator or the file), every image and video on a page checked at once, stripped credentials looked up by watermark, and a label history for posts you save. See [Where this came from](#where-this-came-from) below. |
 | **IP-logging links** | Links that exist to record who opens them (Grabify and its decoy domains, IPLogger and its short domains, Blasze, WhatsTheirIP, Canarytokens) never load unseen. Chrome sends the tab to a Scout stop page before any request leaves, wherever the link came from: a page, an email app, a paste. **Open it anyway** allows that site for the rest of the session. The list is partial; Grabify rotates through many innocent-looking domains. |
 | **Ask Scout** | Right-click a link → **Check this link with Scout**: disguised destinations (`brand.com@elsewhere`), bare IPs, IP loggers, shorteners, lookalikes, punycode, domain age. Local, no model call. Select text → **Is this a scam? Ask Scout**: Haiku judges the message (redacted). |
 | **Fine print** | **Read the fine print** finds the page's privacy policy and terms (in several languages), fetches them without cookies, and has Haiku pull out up to eight points: data selling, AI training, tracking, arbitration, auto-renewal, retention, deletion, opt-out. Every point carries a verbatim quote, and Scout checks each quote against the fetched text; one it can't find is marked so. |
@@ -66,7 +67,7 @@ Everything else is the same. Why two different treatments: Chrome installs an ex
 | **Session recorders** | Blocks Hotjar, FullStory, Microsoft Clarity, LogRocket and about 20 others that replay your clicks and typing. If you allow them, Scout flags them on login and payment pages. |
 | **Unwrapped links** | Click-logging redirects (Google, Facebook, Instagram, YouTube, Bing, LinkedIn, Outlook SafeLinks and others) are rewritten to their destination at the moment you click; `ping` beacons are removed. |
 | **Notification prompts** | A prompt that arrives before you've done anything on the page is held back. Shields links to Chrome's list of sites you've allowed. |
-| **Affiliate links** | Links that pay the site (Amazon tags, Skimlinks, Impact, CJ, Rakuten, Awin and others) get a small `$` and a tooltip; the panel counts them by network. |
+| **Affiliate links** | Links that pay the site (Amazon tags, Skimlinks, Impact, CJ, Rakuten, Awin and others) get a small `$` and a tooltip; the panel counts them by network. So do links the site itself marks `rel="sponsored"`. A “best of” page also gets one line under its headline: “31 of 34 links pay the publisher”. It counts each destination once, inside the story only, and needs at least three that pay. |
 | **Story dates** | Articles more than a year old are dated in the panel; at two years the page gets a note above the headline ("From 2019 · Published Mar 12, 2019, 7 years ago; updated yesterday"). Read from the page's own metadata. |
 | **Dark patterns** | On shop and sign-up pages: countdown timers, invented scarcity, pre-ticked add-ons and guilt-trip opt-outs are named in the panel and outlined on the page. |
 | **Tracked email (Gmail)** | Names the tracker when an email carries an open pixel or tracked links (Mailchimp, HubSpot, Mailtrack, Superhuman and about 30 others), read through Gmail's image proxy. |
@@ -81,10 +82,11 @@ Everything else is the same. Why two different treatments: Chrome installs an ex
 | **Forget on close** | Opt in: a minute after a site's last tab closes, its cookies and storage are cleared. Trusted sites are kept. |
 | **Honest titles (YouTube)** | Opt in: DeArrow's crowd-sourced titles replace clickbait; the original stays in the tooltip. Sends a four-character hash prefix per video, not the video ID. |
 | **Feed limit** | Opt in: minutes a day per feed site (YouTube, X, Instagram, Facebook, TikTok, Reddit, Threads, LinkedIn, Bluesky). Past it, the page dims behind a note: five more minutes, or leave. |
-| **Settings** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions that can read every site or control the browser. |
+| **Settings** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions: which can read every site, whose cookies each can reach, which control the browser. The ones Chrome installs itself (Google Docs Offline) are left out. |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
+| **Page tools** | New in v0.10: five more. Any table or list as a CSV with its source, what a site is built with, a color picker, a font finder, and bylines back on news front pages. See [Page tools](#page-tools) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -102,6 +104,7 @@ Five extensions Scout replaces. For each: what the original does, according to i
 - The clean card scales servings (fractions print as a cook would write them: 1¼ cups, not 1.25), ticks off ingredients, marks the step you're on, and shows prep, cook and total time.
 - **Keep screen on** holds a wake lock while you cook. **Copy ingredients** gives you a shopping list. **Print** prints only the recipe.
 - A roundup with several recipes is left alone; the original would pull out whichever came first.
+- **Notes and tips** sit under the recipe: the post's own "Tips", "Notes", "Substitutions", "Storage", "Make ahead" and FAQ sections, which the original left behind in the article. In the clean view they come with the card's notes box and any schema.org tips. Taken as text and lists only, so ads and embeds stay behind; headers, footers, sidebars and comments are skipped.
 - Closed it by mistake? **Show recipe** in the panel brings it back.
 - Ads and video players inside a copied card are dropped.
 
@@ -159,7 +162,7 @@ cp local-config.example.json local-config.json   # in Scout's folder
 - **Load the whole page first** scrolls through once so lazy images appear, then returns you to where you were.
 - **Add page info**: title, date, address and page numbers in the margins.
 - **Full page image**: PNG or JPEG in tiles a GPU can hold, stitched together; a page taller than a browser can make into one image (32,767 pixels) is saved in parts.
-- **Area or element** (Alt+Shift+C): drag a rectangle, or click an element to capture all of it, even the parts below the window.
+- **Area or element** (Alt+Shift+C, or the Area tile): drag a rectangle, or click an element to take all of it, even the parts below the window. The selection then stays on the page to adjust: pull an edge or corner, drag inside to move it, nudge with the arrow keys (Shift for 10 px, Alt to resize). Drag to the top or bottom of the window and the page scrolls under you, so an area can be taller than the screen. Then **Edit** (Enter or a double-click), **Copy** (Ctrl+C or ⌘C; on an http:// page, which has no clipboard, it opens in the editor and copies from there), **Save** (S) straight to Downloads, or Esc.
 - **All tabs to PDF**, or **Links to PDF** for a pasted list of up to 50 addresses, joined into one PDF (each also available on its own).
 - Images open in the editor (below) for cropping, annotation, redaction, copying, printing and saving as PNG, JPG or PDF.
 
@@ -172,7 +175,9 @@ cp local-config.example.json local-config.json   # in Scout's folder
 **The original** (v3.3.9, about 300,000 users) takes screenshots of an area, the visible part or the whole page; records the tab, a window or the desktop as GIF, WebM or MP4; edits with text, arrows, drawing, resizing and rotation; and shares by download, clipboard or Google Drive. **Premium** adds unlimited recording length, 24 fps GIFs, boomerang loops, playback speed and frame editing. It collects "user activity" by its own privacy disclosure.
 
 **Scout does the same, with no limits and nothing collected:**
-- **Visible part**, **Area or element** and **Full page image** open in the capture editor: arrow, box, highlight, pen and text in six colors and three weights; crop; undo and redo; **Copy**, **PNG**, **JPG**, **PDF**, **Print**. Keys: A, B, H, P, T, C; Ctrl+Z and Ctrl+Shift+Z; Ctrl+C copies the picture.
+- **Visible part**, **Area or element** and **Full page image** open in the capture editor: arrow, box, highlight, pen and text in six colors and three weights; **Select** to move a mark or delete it (Delete); crop; undo and redo; **Copy**, **PNG**, **JPG**, **PDF**, **Print**. Keys: V, A, B, H, P, T, C; Ctrl+Z and Ctrl+Shift+Z; Ctrl+C copies the picture.
+- **Crop** opens on the whole picture with handles, so the quickest crop is pulling an edge in; drag inside to move the frame, outside to draw a new one. A shape menu holds Free, Original, Square, 4:3, 3:2, 16:9 or 9:16, and the size shows as you go. Enter or a double-click applies; Undo brings the whole picture back.
+- **Screen or window** (Tools tab) takes a screenshot of another app or your whole screen through Chrome's share picker, with an optional 3, 5 or 10 second wait to open a menu first, and opens it with the crop frame up: the way to take part of the screen outside the browser.
 - **Blur** pixelates in blocks too coarse to read text back; **Redact** is a solid black box that can't be undone in the saved file. Chrome Capture has neither.
 - **Stamp address and time** adds the page's address and the capture time under the picture.
 - **Record tab** (Alt+Shift+R, again to stop) records the tab with its sound, which keeps playing for you. **Record screen** records a screen, a window or a tab through Chrome's picker, with optional microphone narration mixed in. No time limit.
@@ -304,6 +309,109 @@ Chrome allows an extension four suggested shortcuts and Scout's capture tools us
 
 **Limits:** ClearURLs' site rules come as regular expressions, and Chrome allows 1,000 of those per extension; Scout uses about 220, one per site plus their exceptions. A site whose pattern Chrome's regex engine can't run is left to the click-time and copy cleaners.
 
+## Page tools
+
+Seven more extensions, folded in. None needed a new required permission.
+
+| Tool | Where | What leaves the browser |
+|---|---|---|
+| **Grab a table** | Tools → Grab a table; right-click → Grab this table or list | Nothing for the page you're on. **Get next pages** asks the same site for them, as you. The archived copy sends the page's address to the Internet Archive |
+| **What it's built with** | Tools → What it's built with | Nothing |
+| **Color picker** | Tools → Pick a color | Nothing |
+| **Font finder** | Tools → Find a font | Nothing |
+| **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
+| **View image** | Automatic on Google Images (Settings → Reading) | Nothing |
+| **Find a free copy** | Tools → Find a free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
+
+### Save a video (replaces Video DownloadHelper and the YouTube downloaders)
+
+**Point at a video for a second and press Save video**, or use **Save the video** in Tools, which picks the one that's playing. On YouTube the button sits beside Transcript when you pause. You get one MP4 in `Downloads/Scout videos`, named with its title, site and date.
+
+- **A plain file** is copied exactly as the site serves it, so Content Credentials inside it survive. Its source is in the name and the Log.
+- **A stream** (HLS or DASH, which most news sites and social apps use) is joined into one MP4 without re-encoding, with the page's address and the date written in the file. Scout keeps the largest version a Mac opens by itself: H.264 or HEVC with AAC.
+- **In a feed**, Scout matches the stream to the video you pointed at by the ID they share or by running time. If neither fits it says so, because the wrong video is worse than none.
+- **"Saved" is checked.** Scout opens the file and compares its length with the original's before it goes to Downloads.
+- **Protected video (DRM) can't be saved**, and Scout says so. Live video has to finish first.
+
+**YouTube goes through [yt-dlp](https://github.com/yt-dlp/yt-dlp)** on your Mac. The first time, Scout opens a page with two steps: paste one command in Terminal, then allow Scout to talk to the helper. Everything lives in `~/.scout`; `bash helper/install.sh --remove` takes it out. The helper runs only while a video is saving. When yt-dlp fails it updates itself to the latest build and tries once more. Scout also hands it any other site it can't read by itself. If YouTube asks for a sign-in, **Use my sign-in** lets yt-dlp read Chrome's cookies for that one try, and macOS asks you first. YouTube tops out at 1080p here, because its larger versions come only in formats QuickTime doesn't play.
+
+`nativeMessaging` is an optional permission, asked for on that page only. Where a policy blocks it, the page gives you a Terminal command for the video instead. Until Chrome next restarts Scout's background worker after you press Allow (usually within a minute of quiet), YouTube saves run in a tab of their own.
+
+### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
+
+Point at a table or a repeating list and click, or press Enter for the one Scout outlined. ↑ and ↓ choose between nested lists; Esc quits. The rows come up in a sheet: rename or drop columns, then **Save CSV** (to `Downloads/Scout tables/`) or **Copy** into a spreadsheet.
+
+- **Every row carries its source**: the page's address, the time it was read and, unless you untick it, an Internet Archive copy. Only the first page of a multi-page grab is archived, and only public addresses.
+- **Get next pages** follows the site's own "next" link, 20 pages a press with a pause between. A list with no next link gets **Scroll for more**.
+- Cells written to run as spreadsheet formulas (`=HYPERLINK(…)`) are saved as text.
+
+**Limits:** 20,000 rows and 60 columns. Next pages that are built by scripts can't be read from here. Columns the page never named are called after its markup, so some need renaming. A page with no real table may offer a poor guess; point at a row instead.
+
+### What it's built with (replaces [Wappalyzer](https://www.wappalyzer.com))
+
+About 7,100 technologies, from [enthec/webappanalyzer](https://github.com/enthec/webappanalyzer), the open continuation of Wappalyzer's fingerprints. Matched on this machine against script addresses, JavaScript globals, meta tags, page elements, cookie names and response headers.
+
+**It also feeds Sibling shops.** Scout remembers the build of each shop that carries IDs. A shop that shares both an ID and a build with one you saw under another name gets a soft flag, and only when the page already looks suspicious. The same build alone never flags: half the shops on the web run the same three things.
+
+**Limits:** page source, stylesheets, DNS and certificates aren't read, so the open list's rules for those don't fire. Headers are known only for pages loaded after Scout started.
+
+### Color picker (replaces [ColorZilla](https://www.colorzilla.com))
+
+Chrome's own eyedropper, which samples anywhere on the screen. The hex is copied at once; RGB, HSL and OKLCH are a click away, with WCAG contrast against black and white and your last 12 colors.
+
+### Font finder (replaces WhatFont)
+
+Point at text for the font, size, weight, line height and color. CSS lists the fonts a page asks for; Scout measures the text to name the one that was drawn, and says where a web font came from. Click to pin the card and copy the CSS.
+
+### Front-page bylines (replaces [New York Times Byline Restorer](https://chromewebstore.google.com/detail/new-york-times-byline-res/gfiejlblkeelpnbmknocgaedclbimdja))
+
+Puts writers' names back under headlines on the homepage and section pages. Names come from the page's own data first, then the section's RSS feed, then the byline tag in each story. Found names are kept for a month, and Scout stops asking for half an hour if the Times refuses. **Hide "min read"** is a second switch, off by default. A story the Times or another extension already signs is left alone. Drawn as the original drew it: the names alone, in the Times' own gray serif. Written from scratch; no code from the original.
+
+The same runs on AP, CNN, the BBC, the Guardian, NPR, USA Today, NBC News, CBS News, ABC News, Fox News, Al Jazeera, the Washington Post, the Los Angeles Times, Politico, Le Monde, El País and Der Spiegel (`src/shared/newsrooms.js`). There, stories are recognized by the shape of their address, and names come from each story's own page: its JSON-LD, then its author tags. Only people are named; a story credited to a desk, a wire or the outlet gets no line. Reuters, Bloomberg, the Wall Street Journal and the Financial Times are left out because their bot checks would likely turn the requests away.
+
+### View image (replaces [View Image](https://chromewebstore.google.com/detail/view-image/jpcmhcelnjdmblfmjabdeclccemkghjk))
+
+Puts the button Google removed in 2018 back on the opened picture, with the picture's size. It goes to the full file even while Google still shows its small copy, and sends no referrer, since many sites refuse a picture asked for from Google. When the original's address can't be worked out, no button appears.
+
+**Limits:** ten Google domains, the same as Scout's other search tools. The picture is found by what it is (the biggest one linking out to its page) rather than by Google's class names, which change.
+
+### Find a free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
+
+Reads the paper's DOI from the page and asks [OpenAlex](https://openalex.org), the index Unpaywall's own nonprofit runs. No key, no email address and no cookies go along; Unpaywall's own API asks for an email with each request. The answer names who hosts the copy, whether it's the published version, the accepted manuscript or a preprint, and its license, with other copies listed in the panel.
+
+The original looks up every paper you open. Scout waits for a click; **Settings → Reading → Look for free copies as papers open** makes it automatic, and then a chip appears only when there is a free copy.
+
+**Limits:** only pages that carry a DOI. Answers are kept three days. OpenAlex limits how much one connection can ask in a day.
+
+## Sponsored listings
+
+What [De-Sponsor](https://chromewebstore.google.com/detail/gdkfehnloabjkmccddnjckpnlhcdcalh) does, written fresh: paid listings, banners and all-paid carousels disappear from Amazon search, and the sponsored strips from product pages, on every Amazon country site. The selectors are data (`listings` in `data/page-rules.json`), so a redesign is fixed without a new version.
+
+It fails open. Nothing is hidden unless results that aren't ads are on screen; if nearly everything looks like an ad, Scout assumes it is misreading the page and hides nothing; a carousel with even one unpaid pick stays; and anything hidden comes back if it turns out to be real. **Mark Scout's changes** shows what was taken away.
+
+v0.14 runs the same machinery elsewhere, each with its own switch in Calm:
+
+- **Google's sponsored results** fold behind one line, like the AI Overview; **Show** brings them back. Nothing folds until a real result is on screen.
+- **Walmart, Target, eBay and Etsy** search results. eBay pads its label with hidden letters, so Scout reads what's visible.
+- **Taboola, Outbrain and similar** blocks under articles, unless the block holds a story.
+- **Sponsored posts** on Facebook, Instagram, LinkedIn, Reddit and X. These are best effort: the sites disguise the label and change it often.
+
+The marks these sites leave on their ads were checked against AdGuard's published filter list (21 December 2026); the rules are Scout's own. Ordinary banner ads are left to an ad blocker.
+
+### Sponsor reads on YouTube
+
+Scout skips the sponsor segments volunteers have marked in [SponsorBlock](https://sponsor.ajay.app/), and says so in the player with an **Undo**. The request carries a four-character prefix of the video ID's hash, which dozens of videos in the database share, and Scout picks out yours locally. SponsorBlock sees your IP address and that prefix. Off switch: Settings → Streaming and recipes → YouTube. Segment data is SponsorBlock's, CC BY-NC-SA 4.0.
+
+## Where this came from
+
+Platforms read Content Credentials at upload, usually strip them, and put their own conclusion in the page's data. Scout reads both ends.
+
+- **One line per post.** On YouTube, TikTok, Instagram, Threads and Facebook, a line under a labeled post says what is claimed and by whom: the creator, the platform, or the signer of the file. X, LinkedIn and Pinterest are read from the visible label only, so the line can't say who applied it. A post with no label gets no line, because a missing label proves nothing. The panel counts how many of the posts it read carry a label, so an ordinary feed shows "None of the last 30 posts". The switch is in Settings; the lines are off in Quiet mode.
+- **Check every image** (Tools). Reads the credentials and AI metadata of the images and video files on the page, and marks only the ones that say something.
+- **Look for a watermark.** After an image check, Scout can look for Adobe's TrustMark on this device. The first use downloads two models from Adobe (95 MB in all), checks each against a known SHA-256 and keeps them. With an Adobe API key in Settings, a found watermark is used to fetch the lost credentials, which sends that image to Adobe. Without a key, nothing is sent and Scout links to Adobe's own inspect page.
+- **Contradictions.** A file signed as AI on a post with no AI label, or a file signed as a camera capture on a post labeled AI, is flagged in the panel.
+- **Label history.** Posts you save with **Cite + archive**, **Watch for edits** or **Save evidence** are re-read once a day without cookies. Scout notes when a label appears, changes or goes away.
+
 ## Layout
 
 ```
@@ -321,8 +429,16 @@ src/shared/             pure logic: ladder, tripwire, trust, tracker naming, che
 src/background/         service worker, storage, memory, network lookups; guards.js (guard handlers, downloads, tools), activity.js (activity log, daily totals); money.js (checkout integrity, who gets paid, sibling shops, wallet requests and phishing lists)
 src/content/            zap.js (the zapper, injected on demand); recipes.js, wiki.js, ratings.js, snip.js (the area picker, injected on demand); main-world.js (GPC, fingerprint hooks, clipboard and notification guards); page.js (stakes, page fields, shop facts); guard.js (links, affiliates, dates, dark patterns, wallet, Gmail, x-ray, notes); calm.js, consent.js, spoilers.js, threads.js, slop.js, feeds.js, farble.js (all bundled to dist/)
 src/background/research.js  research tools: citations and DOI lookups, archive history and dead-page rescue, transcripts, zaps, clean links
+src/background/origin.js    where this came from: the page check, watermark recovery, contradictions, label history
+src/content/origin-main.js, origin.js, pagecheck.js  platform labels from page data, the line under a post, marks on images
+src/background/video.js, src/offscreen/video-entry.js, src/shared/video.js  saving videos: finding the stream, joining it, naming it
+src/video/              the one-time setup page for YouTube
+helper/                 the Mac helper that runs yt-dlp, and its installer
 src/transcript/         the transcript view (side panel or tab)
 src/sidepanel/research-tools.js  the panel's research tools
+src/shared/grab.js, techstack.js, color.js, fonts.js, bylines.js, newsrooms.js  the page tools' logic; src/content/ has the page side of each, src/sidepanel/inspect-tools.js the panel's
+src/background/tech.js, grab.js  what a site is built with; saving and archiving grabbed tables
+data/tech.json          technology fingerprints (generated)
 data/clearurls.json     ClearURLs' rules (generated: rules/clean-urls.json via scripts/clean-rules.mjs)
 src/background/kit.js   everyday tools: ratings and Wikipedia lookups, page capture (debugger protocol), tab recording
 src/background/scrollshot.js  page capture without the debugger: scroll, shoot, join
@@ -372,7 +488,7 @@ Two things notice when that happens. In the browser, each page load on a site a 
 
 ## Interface
 
-New in v0.9. Scout looks like part of Chrome: the system font, Chrome's blue for controls and focus, pill buttons, Chrome-style switches, drill-in rows like Chrome's own Settings, light and dark. Scout's own color shows only in the verdict. It loads no web fonts, since a privacy tool shouldn't announce itself to a font CDN. The mark is a rider on horseback, an old-world scout.
+New in v0.9. Scout looks like part of Chrome: the system font, Chrome's blue for controls and focus, pill buttons, Chrome-style switches, drill-in rows like Chrome's own Settings, light and dark. Scout's own color shows only in the verdict. It loads no web fonts, since a privacy tool shouldn't announce itself to a font CDN. The mark is a rider on horseback, an old-world scout. In the toolbar it is a bare glyph like Chrome's own: no tile, transparent, the full 16 dp, in Chrome's toolbar-icon gray (`#474747` light, `#C7C7C7` dark). Chrome doesn't tell extensions which mode its toolbar is in, so Scout ships the set for a dark toolbar. Settings → Chrome → Icon color switches to the light-toolbar set, or to Automatic, which follows light or dark mode as pages report it. A custom color theme tints Chrome's own icons, which an extension can't follow.
 
 - **Four tabs.** **This page**: the verdict, the checks that ran, the four capture buttons, what Scout handled here and anything that left the browser for this page. **Tools**: every tool in one searchable list, grouped Capture, Understand, Keep and Fix the page. **Log**: what Scout did, what was sent out, watched stories and citations, with filters. **Settings**: mode, then one row per area (Protection, This site, Reading, Streaming and recipes, Capture, Research, Privacy, AI and keys, Trust and memory, Other extensions, Chrome), each with a one-line summary; search finds any switch.
 - **Every tool says where its data goes** before you use it: **On device**, an outbound chip naming what is sent and to whom ("Domain to Wikidata"), or an AI chip ("Page text to Claude"). The tool list is one file, `src/shared/tools.js`.
@@ -410,6 +526,15 @@ Scout runs on its own. What you decide is how much it says.
 - The wallet pause talks to the page's own world through `postMessage`, which a page can see and forge. A drainer written to target Scout could skip the pause; the wallet's own prompt still appears. Treat the pause as a second pair of eyes, not a lock.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
+- v0.14's paid results and posts were checked on modeled pages only: Google, Walmart, eBay and Etsy turn automated browsers away, and the feeds need a sign-in. SponsorBlock's live answers were read; skipping was tested on a stand-in video.
+- View image was only checked against a stand-in for Google Images. Find a free copy was checked against OpenAlex itself, on stand-in paper pages.
+- The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Of the other newsrooms' bylines, Al Jazeera's were checked live and CNN's and NBC News' against their real pages; the rest are modeled on their addresses. Amazon's listings were checked on real search and product pages, and the “best of” line on a live NBC Select gift guide. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
+- YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
+- Saving videos was tested with real MP4, HLS, encrypted HLS and DASH files on a local server. A real Bluesky video and Google's sample HLS and DASH streams were saved from their own servers, through a stand-in player, in December 2026. X, Instagram, TikTok, Reddit and news sites haven't been tried live. For YouTube, everything but the final download was, and the helper hasn't run on a Mac yet.
+- Facebook's label data is known from another project's notes (October 2026) and Facebook's own scripts. Matching a label to the right post goes by its links and pictures and was tested on a stand-in page. Label history doesn't cover Facebook posts.
+- YouTube Shorts get no line on the page; the panel shows the label instead.
+- TrustMark is the only watermark Scout reads. Its models and Adobe's lookup were tested with stand-ins, not with Adobe's real files or service.
+- A saved post that its platform hides from signed-out visitors can't be checked daily. Scout checks its label when you open it.
 
 ## Roadmap
 
@@ -424,8 +549,13 @@ Scout runs on its own. What you decide is how much it says.
 9. ~~v0.6: checkout integrity, who gets paid, sibling shops, wallet requests~~
 10. ~~v0.7: everyday tools (recipe filter, Wikipedia first, ratings, page capture, screenshots and recording)~~
 11. ~~v0.8: research tools (citations, archive history, transcripts, zapper, clean links, reject-all for unknown banners)~~
-12. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
-13. Trace a quote to its earliest source (a paid Claude search; opt-in)
+12. ~~v0.10: page tools (table grabber, what it's built with, colors, fonts, Times bylines)~~
+13. ~~v0.11: where this came from (platform labels, whole-page credentials check, watermark recovery, contradictions, label history)~~
+14. ~~v0.12: sponsored listings on Amazon, bylines on more front pages, who gets paid in “best of” lists~~
+15. ~~v0.14: Google's sponsored results, four more shops, “around the web” blocks, sponsored posts, YouTube sponsor reads~~
+16. ~~v0.15: save a video (files, HLS and DASH in the browser; YouTube through yt-dlp)~~
+17. Brand claim vs. official site (Wikidata), arrived-from-an-ad and AI-answer shop links, after-purchase re-checks
+18. Trace a quote to its earliest source (a paid Claude search; opt-in)
 
 ## Licenses of bundled data
 
@@ -434,8 +564,9 @@ Scout runs on its own. What you decide is how much it says.
 - EasyList rules: GPLv3 / CC BY-SA 3.0, via uBlock Origin Lite
 - Stand-in scripts in `web_accessible_resources/`: GPLv3 (uBlock Origin, Raymond Hill)
 - AI-site list: CC0 (laylavish/uBlockOrigin-HUGE-AI-Blocklist)
-- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT
+- autoconsent: MPL-2.0 (DuckDuckGo) · tldts: MIT · Anthropic SDK: MIT · c2pa-web: MIT (Adobe) · ONNX Runtime Web: MIT (Microsoft) · TrustMark: MIT (Adobe; decoder reimplemented, models downloaded on use) · jsQR: Apache-2.0 · gifenc: MIT (Matt DesLauriers) · pdf-lib: MIT · Mediabunny: MPL-2.0 (Vanilagy)
 - Recipe-card class names: from Recipe Filter (sean-public/RecipeFilter, GPLv3)
+- Technology fingerprints: enthec/webappanalyzer (GPL-3.0), in `data/tech.json`
 - Clean-link rules: ClearURLs (ClearURLs/rules, LGPL-3.0), in `data/clearurls.json`
 - Citations: doi.org content negotiation (Crossref, DataCite), queried live, not bundled
 - Ratings: OMDb API (your key), Wikidata (CC0) and IndieWire's site search, queried live, not bundled

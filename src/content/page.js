@@ -9,6 +9,16 @@ import { hostedCheckout, nameFromPhrase } from '../shared/hosted.js';
 (() => {
   const send = (message) => chrome.runtime.sendMessage({ ...message, timeOrigin: performance.timeOrigin }).catch(() => {});
 
+  // Chrome doesn't tell extensions whether its toolbar is light or dark, but a
+  // page's color-scheme query follows Chrome's mode. The worker swaps the
+  // toolbar icon to match, as Chrome's own icons do. Only the top frame says.
+  if (window === window.top) {
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    const tell = () => chrome.runtime.sendMessage({ type: 'scheme', dark: dark.matches }).catch(() => {});
+    tell();
+    dark.addEventListener('change', tell);
+  }
+
   window.addEventListener('message', (event) => {
     if (event.source !== window || event.data?.__scout !== 'fingerprint') return;
     send({ type: 'fingerprint', kind: String(event.data.kind) });

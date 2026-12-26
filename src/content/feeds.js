@@ -1,11 +1,13 @@
-// Feed sites. Bundled to dist/feeds.js. Two opt-in guards:
+// Feed sites. Bundled to dist/feeds.js. Three guards:
 // - Feed limit: time on a feed site is counted while its tab is in front of
 //   you; past your daily limit the page dims behind a note you can wave off
 //   for five minutes or answer by leaving.
+// - Sponsor reads (YouTube): skipped, see sponsorskip.js. On by default.
 // - Honest titles (YouTube): video titles are replaced by DeArrow's
 //   crowd-sourced, de-clickbaited ones where they exist. The original stays
 //   in the tooltip.
 import { effectiveGuards } from '../shared/modes.js';
+import { skipSponsors } from './sponsorskip.js';
 
 if (window.top === window) {
   const send = (message) => chrome.runtime.sendMessage(message).then((r) => r?.value).catch(() => null);
@@ -91,6 +93,8 @@ if (window.top === window) {
     const { shields } = await chrome.storage.local.get('shields');
     const guards = effectiveGuards(shields);
     if (site && guards.feedLimit) feedClock();
+    const paused = (shields?.paused ?? []).some((d) => location.hostname === d || location.hostname.endsWith(`.${d}`));
+    if (site === 'youtube.com' && shields?.everyday?.skipSponsors !== false && !paused) skipSponsors(send);
     if (guards.honestTitles && /(^|\.)youtube\.com$/.test(location.hostname)) {
       let timer = null;
       new MutationObserver(() => (timer ??= setTimeout(() => ((timer = null), honest()), 800))).observe(document.documentElement, { childList: true, subtree: true });
