@@ -190,11 +190,12 @@ const CSS = `
   .scale { display: inline-flex; align-items: center; gap: 8px; }
   .scale button { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; }
   h3 { font: 600 16px/1.3 ${UI.font}; margin: 20px 0 8px; }
+  h3 small { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--quiet); }
   h4 { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }
   ul, ol { margin: 0; padding: 0; list-style: none; }
   li { margin: 0 0 6px; }
-  .ing label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
-  .ing input { accent-color: var(--blue); }
+  .ing label { display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: baseline; cursor: pointer; }
+  .ing input { margin: 0; justify-self: start; accent-color: var(--blue); }
   .ing input:checked + span { color: var(--quiet); text-decoration: line-through; }
   ol { counter-reset: step; }
   ol li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 6px; margin: 0 -8px 2px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
@@ -270,8 +271,8 @@ function cleanCard(recipe) {
       ...facts.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v))),
     ),
     recipe.ingredients.length && [h('h3', {}, 'Ingredients'), ingredients],
-    recipe.steps.length && [h('h3', {}, 'Method'), steps],
-    h('p', { class: 'foot' }, 'From the page’s own recipe data. Click a step to keep your place.'),
+    recipe.steps.length && [h('h3', {}, 'Method', h('small', {}, 'Click a step to keep your place')), steps],
+    h('p', { class: 'foot' }, 'From the page’s own recipe data.'),
   );
 }
 

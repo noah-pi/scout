@@ -151,6 +151,8 @@ function point(e) {
 function setTool(tool) {
   ed.tool = tool;
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+  // Cropping has its own buttons; the drawing ones step aside.
+  document.body.classList.toggle('cropping', tool === 'crop');
   canvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
   if (tool !== 'select') pick(null);
   if (tool === 'crop') startCrop();
@@ -695,9 +697,12 @@ async function openVideo(clip) {
   $('source').textContent = clip.url ?? '';
   document.title = `Recording · ${clip.title || 'Scout'}`;
   const video = await loadVideo(clip.blob);
+  $('trim-start').value = '0.0';
   $('trim-end').value = video.duration.toFixed(1);
+  // Never larger than the recording itself.
+  if (video.videoWidth < Number($('gif-width').value)) $('gif-width').value = [...$('gif-width').options].map((o) => o.value).findLast((v) => Number(v) && Number(v) <= video.videoWidth) ?? '0';
   $('trim-start').max = $('trim-end').max = video.duration.toFixed(1);
-  status(`${video.videoWidth} × ${video.videoHeight} · ${video.duration.toFixed(1)} s · ${mb(clip.blob.size)}`);
+  $('video-size').textContent = `${video.videoWidth} × ${video.videoHeight} · ${video.duration.toFixed(1)} s · ${mb(clip.blob.size)}`;
   const ext = clip.blob.type.includes('mp4') ? 'mp4' : 'webm';
   const range = () => {
     const start = Math.max(0, Number($('trim-start').value) || 0);

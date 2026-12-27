@@ -34,9 +34,9 @@
         <svg class="glyph" id="glyph" viewBox="0 0 24 24" aria-hidden="true"></svg>
         <h2 id="verdict">No warnings</h2>
       </div>
+      <p id="host"></p>
       <p id="lede"></p>
       <ul class="reasons" id="notes" hidden></ul>
-      <p id="host"></p>
       <div class="actions" id="page-actions" hidden>
         <button type="button" class="btn primary" id="leave">Leave this page</button>
         <button type="button" class="btn outline" id="investigate-here"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12"/></svg>Ask Claude</button>
@@ -65,8 +65,8 @@
           </details>
           <div class="actions">
             <button type="button" class="btn primary small" id="cite-copy">Copy</button>
-            <button type="button" class="btn tonal small" id="cite-archive">Add archive link</button>
-            <button type="button" class="btn tonal small" id="cite-add">Add to list</button>
+            <button type="button" class="btn outline small" id="cite-archive">Add archive link</button>
+            <button type="button" class="btn outline small" id="cite-add">Add to list</button>
           </div>
         </div>
         <div class="card" id="archive-card" hidden></div>
@@ -171,10 +171,10 @@
       </div>
       <ul class="group" id="cites-list"></ul>
       <div class="more-tools" id="cites-tools">
-        <button type="button" class="btn tonal small" id="cites-copy">Copy all</button>
-        <button type="button" class="btn outline small" id="cites-bib">BibTeX</button>
-        <button type="button" class="btn outline small" id="cites-ris">RIS</button>
-        <button type="button" class="btn outline small" id="cites-csl">CSL JSON</button>
+        <button type="button" class="btn primary small" id="cites-copy">Copy all</button>
+        <button type="button" class="btn outline small" id="cites-bib" title="Download as BibTeX">BibTeX</button>
+        <button type="button" class="btn outline small" id="cites-ris" title="Download as RIS">RIS</button>
+        <button type="button" class="btn outline small" id="cites-csl" title="Download as CSL JSON">CSL JSON</button>
         <button type="button" class="btn link danger" id="cites-clear">Clear</button>
       </div>
     </section>
@@ -224,12 +224,12 @@
         <details class="mode-table">
           <summary>What each mode changes</summary>
           <table id="mode-table"></table>
-          <p class="footnote">Guards stay on in every mode.</p>
+          <p class="footnote">Guards stay on in every mode. <button type="button" class="btn link" id="adjust-mode">Adjust each one</button></p>
         </details>
       </section>
       <ul class="group nav" id="settings-nav"></ul>
       <ul class="group">
-        <li class="row buttons"><span id="version" class="grow"></span><button type="button" class="btn link" id="check-update">Check for update</button></li>
+        <li class="row buttons"><span id="version" class="grow"></span><button type="button" class="btn tonal small" id="check-update">Check for update</button></li>
       </ul>
     </div>
     <p class="footnote" id="settings-empty" hidden></p>
@@ -239,7 +239,7 @@
       <h3 class="group-title">Guards</h3>
       <ul class="group" id="guard-protective"></ul>
       
-      <h3 class="group-title">How Scout tells you</h3>
+      <h3 class="group-title" id="visible-head">Adjust Balanced</h3>
       <p class="intro" id="visible-note"></p>
       <ul class="group" id="guard-visible"></ul>
     </section>
@@ -259,7 +259,7 @@
       <h3 class="group-title">Backup</h3>
       <ul class="group">
         <li class="row buttons">
-          <span class="grow secondary">Trusted sites and dismissed alerts</span>
+          <span class="grow secondary">Trusted sites and dismissed warnings</span>
           <button type="button" class="btn tonal small" id="export">Export</button>
           <label class="btn tonal small">Import<input id="import" type="file" accept="application/json" hidden></label>
         </li>
@@ -269,30 +269,32 @@
     <section class="sub-page" data-sub="reading" data-title="Reading" data-icon="book" hidden>
       <h3 class="group-title">Calm</h3>
       <ul class="group" id="calm-toggles"></ul>
-      <ul class="group">
+      <h3 class="group-title">AI and feeds</h3>
+      <ul class="group" id="feeds-list">
         <li><label class="row switch"><span><span id="ai-labels-label">Hide AI-labeled posts</span><small id="ai-platforms" class="secondary"></small></span><input type="checkbox" role="switch" id="ai-labels"></label></li>
         <li><label class="row switch"><span>Fold AI-heavy search results</span><input type="checkbox" role="switch" id="slop-enabled"></label></li>
       </ul>
-      <p class="footnote" id="rules-status"></p>
+      <ul class="group">
+        <li class="row buttons"><span class="grow">Rules for what to hide<small id="rules-status"></small></span><button type="button" class="btn tonal small" id="rules-refresh">Check</button></li>
+      </ul>
       <p class="footnote warn" id="rule-rot" hidden></p>
-      <div class="footer-actions"><button type="button" class="btn outline small" id="rules-refresh">Check for rule updates</button></div>
 
       <h3 class="group-title">Search results</h3>
       <ul class="group">
         <li><label class="row switch"><span>Wikipedia first<small>Lifts the Wikipedia result to the top on Google, Bing, DuckDuckGo, Brave Search and Startpage.</small></span><input type="checkbox" role="switch" id="ev-wikiFirst"></label></li>
-        <li class="row"><span class="grow">Prefer Wikipedia in<small>A language code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
-        <li class="row"><span class="grow">Then move up<small>Other sites to move up after Wikipedia, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
-        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia, with a receipt.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+        <li class="row"><span class="grow">Wikipedia language<small>A code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
+        <li class="row field stacked"><span>Then move up<small>Other sites, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
+        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed in the Log.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
         <li><label class="row switch"><span>“View image” on Google Images<small>A button on the opened picture that goes straight to the full-size file.</small></span><input type="checkbox" role="switch" id="ev-viewImage"></label></li>
       </ul>
 
       <h3 class="group-title">Papers</h3>
       <ul class="group">
-        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex, with a receipt. Off: Scout looks only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
+        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex. Listed in the Log. Off: only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
       </ul>
 
-      <h3 class="group-title">News front pages</h3>
-      <ul class="group">
+      <h3 class="group-title">News sites</h3>
+      <ul class="group" id="news-list">
         <li><label class="row switch"><span>Bylines<small>Who wrote each story, where the front page leaves it out: the Times, AP, CNN, BBC, the Guardian, NPR and a dozen more. Read from each story’s own page, without your cookies.</small></span><input type="checkbox" role="switch" id="ev-bylines"></label></li>
         <li><label class="row switch"><span>Hide “min read”<small>The Times’ reading times under headlines.</small></span><input type="checkbox" role="switch" id="ev-nytHideTimes"></label></li>
       </ul>
@@ -300,7 +302,7 @@
       <h3 class="group-title">Spoilers</h3>
       <ul class="group">
         <li><label class="row switch"><span>Spoiler shield<small id="spoiler-status" class="secondary"></small></span><input type="checkbox" role="switch" id="spoiler-enabled"></label></li>
-        <li class="row">
+        <li class="row" id="spoiler-mode-row">
           <span class="grow">When a show is mentioned</span>
           <select id="spoiler-mode" aria-label="Spoiler mode">
             <option value="ai">Ask, then hide</option>
@@ -310,16 +312,16 @@
       </ul>
       <ul class="group" id="spoiler-list"></ul>
       <form id="spoiler-form" class="group form">
-        <input name="title" required placeholder="Show or film" aria-label="Show or film">
-        <input name="watched" placeholder="Watched up to, e.g. S2E3" aria-label="Watched up to">
-        <input name="aliases" placeholder="Also catch: names, places" aria-label="Also catch">
+        <label>Show or film<input name="title" required></label>
+        <label>Watched up to<input name="watched" placeholder="S2E3"></label>
+        <label>Also catch<input name="aliases" placeholder="Names, places"></label>
         <button type="submit" class="btn tonal small">Add</button>
       </form>
     </section>
 
     <section class="sub-page" data-sub="streaming" data-title="Streaming and recipes" data-icon="film" hidden>
       <h3 class="group-title">YouTube</h3>
-      <ul class="group">
+      <ul class="group" id="youtube-list">
         <li><label class="row switch"><span>Skip sponsor reads<small>Times come from SponsorBlock, a volunteer database. It gets a 4-character code many videos share, never the video, and sees your IP address.</small></span><input type="checkbox" role="switch" id="ev-skipSponsors"></label></li>
       </ul>
       <h3 class="group-title">Ratings</h3>
@@ -345,7 +347,10 @@
         <li class="row"><span class="grow">Full-page images as</span><select id="ev-image" aria-label="Image format"><option value="png">PNG</option><option value="jpeg">JPEG (smaller)</option></select></li>
         <li><label class="row switch"><span>Record as MP4 when Chrome can<small>Otherwise WebM. Either can be made into a GIF.</small></span><input type="checkbox" role="switch" id="ev-mp4"></label></li>
       </ul>
-      <p class="footnote">Chrome shows a “started debugging this browser” bar during a full-page capture. That’s Scout, and it goes when the capture ends. Change shortcuts at chrome://extensions/shortcuts.</p>
+      <p class="footnote">Chrome shows a “started debugging this browser” bar during a full-page capture. That’s Scout, and it goes when the capture ends.</p>
+      <ul class="group">
+        <li class="row buttons"><span class="grow">Keyboard shortcuts</span><button type="button" class="btn tonal small" id="shortcuts">Open</button></li>
+      </ul>
     </section>
 
     <!-- research-tools -->
@@ -363,7 +368,6 @@
         <li><label class="row switch"><span>Research mode<small>For reading up on people who may check who visits. Makes you harder to recognize, forgets each site when you close it, and hides which page you came from.</small></span><input type="checkbox" role="switch" id="research"></label></li>
       </ul>
       <p class="footnote" id="research-status">Sites still see your IP address. A VPN or Tor hides it.</p>
-      <h3 class="group-title">More privacy</h3>
       <ul class="group" id="guard-optin"></ul>
     </section>
 

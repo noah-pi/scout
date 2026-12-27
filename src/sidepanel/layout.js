@@ -76,7 +76,7 @@ export function setResult(id, text) {
 }
 
 // The citation list belongs to the Cite tools, under Keep.
-rest.querySelector('[data-group="keep"]')?.after($('citations-section'));
+elsewhere.before($('citations-section'));
 
 // Changes a tool's visible label without disturbing its icon and chip.
 export function setLabel(id, text) {

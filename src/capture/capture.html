@@ -87,8 +87,10 @@
       </div>
       <div class="step">
         <h3>Video</h3>
-        <button type="button" id="save-video" class="primary">Save video</button>
+        <span class="fact" id="video-size"></span>
+        <span class="grow"></span>
         <button type="button" id="save-trimmed" hidden>Save trimmed</button>
+        <button type="button" id="save-video" class="primary">Save video</button>
       </div>
       <div class="step">
         <h3>GIF</h3>
@@ -105,7 +107,7 @@
   <!-- Screen or window recording. -->
   <section id="record-view" hidden>
     <div class="record">
-      <h2>Record your screen</h2>
+      <h2>Record a window or screen</h2>
       <p>Chrome asks which tab, window or screen. The recording stays on this computer.</p>
       <label class="check"><input type="checkbox" id="rec-mic"> Microphone</label>
       <label class="check"><input type="checkbox" id="rec-audio" checked> Sound from what you share</label>

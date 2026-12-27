@@ -33,7 +33,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     css.textContent = `
       a[data-scout-aff]::after { content: '$'; display: inline-block; margin-left: 2px; vertical-align: super;
         font: 700 9px/1 ${FONT}; color: #a4741c; text-decoration: none; }
-      .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; text-transform: none; }
+      .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font: 400 13px/18px ${FONT}; letter-spacing: normal; text-transform: none; }
       .scout-roundup::before { content: '$'; margin-right: 6px; font-weight: 700; color: #a4741c; }
       .scout-date { all: initial; display: block; margin: 0 0 8px; color: color-mix(in srgb, var(--scout-ink, #1f1f1f) 66%, transparent); font: 400 13px/18px ${FONT}; }
       [data-scout-dark] { text-decoration: underline 2px dotted #c98a1b !important; text-underline-offset: 4px !important; }
@@ -80,7 +80,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       .pair mark { background: none; color: var(--stop); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
       .pair .was mark { color: inherit; }
       .box { position: absolute; border: 1.5px dashed var(--tone); border-radius: 4px; pointer-events: none; }
-      .box span { position: absolute; top: -1.5px; left: -1.5px; padding: 2px 8px; border-radius: 4px 0 6px 0; background: var(--tone); color: #fff;
+      .box span { position: absolute; top: 4px; left: 4px; padding: 2px 8px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); color: var(--ink);
         font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
       .legend { right: 16px; bottom: 16px; width: 260px; }
     </style>`;
@@ -136,8 +136,18 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     walletCard(verdict, decoded, answer);
   }
 
+  // The headline names what's at stake.
+  const WALLET_TITLES = {
+    permit: 'Signing could give away your tokens',
+    permit2: 'Signing could give away your tokens',
+    approve: 'Approving could give away your tokens',
+    'approve-all': 'Approving could give away your collection',
+    listing: 'Signing could give away your items',
+    delegation: 'This could give away your whole wallet',
+    'blind-sign': 'Signing could give away your whole wallet',
+  };
   function walletCard(verdict, decoded, answer) {
-    const title = verdict.listed ? 'This site is on a crypto-phishing list' : 'Read this before you sign';
+    const title = verdict.listed ? 'This site is on a crypto-phishing list' : (WALLET_TITLES[decoded?.kind] ?? 'Read this before you sign');
     const body = verdict.listed
       ? `${esc(verdict.listedBy ?? 'A public phishing list')} names ${esc(host)} as a wallet-draining scam.${decoded?.text ? ` ${esc(decoded.text)}` : ''}`
       : `${esc(decoded?.text ?? 'This request can move what you hold.')} You haven’t marked ${esc(host)} as trusted.`;
@@ -269,14 +279,20 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         `<div class="kicker">${MARK} Scout checked what you pasted</div>
          <h2>This isn’t the address you copied</h2><p>${esc(swap.text)}</p>
          <dl class="pair"><dt>Copied</dt><dd class="was">${differing(swap.copied, text)}</dd><dt>Pasted</dt><dd>${differing(text, swap.copied)}</dd></dl>
-         <div class="actions"><button type="button">Close</button></div>`,
+         <div class="actions"><button type="button" data-close>Close</button>${'value' in (field ?? {}) ? '<button type="button" class="primary" data-clear>Clear the field</button>' : ''}</div>`,
       );
       // Beside the field when there's room, so it stays in view; else below it.
       const size = el.getBoundingClientRect();
       const beside = rect.right + 12 + size.width <= innerWidth - 12;
       el.style.left = `${Math.max(12, beside ? rect.right + 12 : Math.min(rect.left, innerWidth - size.width - 12))}px`;
       el.style.top = `${Math.max(12, Math.min(beside ? rect.top : rect.bottom + 8, innerHeight - size.height - 12))}px`;
-      el.querySelector('button').onclick = () => el.remove();
+      el.querySelector('[data-close]').onclick = () => el.remove();
+      el.querySelector('[data-clear]')?.addEventListener('click', () => {
+        field.value = '';
+        field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }));
+        field.focus();
+        el.remove();
+      });
     },
     true,
   );
@@ -340,8 +356,6 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       style();
       roundupNote = document.createElement('div');
       roundupNote.className = 'scout-roundup';
-      const face = getComputedStyle(document.querySelector('main time, time, article p, main p') ?? h1);
-      roundupNote.style.fontFamily = face.fontFamily;
       roundupNote.style.color = `color-mix(in srgb, ${getComputedStyle(h1).color} 62%, transparent)`;
       roundupNote.style.textAlign = getComputedStyle(h1).textAlign;
       h1.after(roundupNote);
@@ -525,12 +539,12 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         }
         target = ghost;
       }
-      add(target, `${hit.list === 'ads' ? 'Ad' : 'Tracker'} blocked · ${hit.company}`, '#b3261e', hit.list === 'ads' ? 'ads' : 'trackers');
+      add(target, `${hit.list === 'ads' ? 'Ad' : 'Tracker'} blocked · ${hit.company}`, 'var(--quiet)', hit.list === 'ads' ? 'ads' : 'trackers');
     }
-    for (const el of document.querySelectorAll(AD_SLOTS)) add(el, 'Ad slot · emptied', '#b3261e', 'ads');
-    for (const el of document.querySelectorAll('[data-scout-calm], [data-scout-slop], [data-scout-xray]')) add(el, el.dataset.scoutXray ?? (el.hasAttribute('data-scout-slop') ? 'Folded · AI-heavy site' : 'Folded by Calm'), '#5e5e5e', 'folded');
-    for (const el of document.querySelectorAll('[data-scout-dark]')) add(el, el.title.replace(/^Scout: /, '') || 'Dark pattern', '#8a5a00', 'dark');
-    for (const el of document.querySelectorAll('.scout-spoiler')) add(el, 'Spoiler veiled', '#0b57d0', 'spoilers');
+    for (const el of document.querySelectorAll(AD_SLOTS)) add(el, 'Ad slot · emptied', 'var(--quiet)', 'ads');
+    for (const el of document.querySelectorAll('[data-scout-calm], [data-scout-slop], [data-scout-xray]')) add(el, el.dataset.scoutXray ?? (el.hasAttribute('data-scout-slop') ? 'Folded · AI-heavy site' : 'Folded by Calm'), 'var(--quiet)', 'folded');
+    for (const el of document.querySelectorAll('[data-scout-dark]')) add(el, el.title.replace(/^Scout: /, '') || 'Dark pattern', 'var(--warn)', 'dark');
+    for (const el of document.querySelectorAll('.scout-spoiler')) add(el, 'Spoiler veiled', 'var(--blue)', 'spoilers');
     for (const { r, label, tone } of boxes) {
       const box = document.createElement('div');
       box.className = 'box';
@@ -538,13 +552,15 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       box.append(Object.assign(document.createElement('span'), { textContent: label }));
       root.append(box);
     }
-    const names = { ads: 'Ad spots', trackers: 'Trackers in view', folded: 'Folded', dark: 'Dark patterns', spoilers: 'Spoilers' };
+    const names = { ads: 'Ads blocked', trackers: 'Trackers blocked', folded: 'Folded', dark: 'Dark patterns', spoilers: 'Spoilers' };
     const unseen = blocked.filter((b) => b.list !== 'ads').length;
-    const rows = Object.entries(counts).map(([k, n]) => `<div class="row"><span class="n">${names[k]}</span><span class="v">${n}</span></div>`).join('');
+    // Every tracker once, seen or not, and Scout's own additions to the page.
+    counts.trackers = Math.max(unseen, counts.trackers ?? 0);
+    const tally = [...Object.entries(counts).map(([k, n]) => [names[k], n]), ['Affiliate links marked', guards.affiliateMarks && !quiet ? facts.affiliates.total : 0], ['Date added', document.querySelectorAll('.scout-date').length]].filter(([, n]) => n);
+    const rows = tally.map(([k, n]) => `<div class="row"><span class="n">${k}</span><span class="v">${n}</span></div>`).join('');
     const legend = card(
       'legend',
       `<div class="kicker">${MARK} Scout’s changes to this page</div>${rows || '<div class="row"><span class="n">Nothing visible to mark</span></div>'}
-       ${unseen ? `<div class="row"><span class="n">Invisible trackers</span><span class="v">${unseen}</span></div>` : ''}
        <div class="actions"><button type="button">Close</button></div>`,
     );
     legend.querySelector('button').onclick = () => setXray(false);

@@ -11,6 +11,7 @@ try {
 } catch {}
 
 $('install').textContent = INSTALL_COMMAND;
+$('remove').textContent = `${INSTALL_COMMAND} -s -- --remove`;
 if (url) {
   $('url').textContent = url;
   $('command').textContent = terminalCommand(url);
@@ -21,8 +22,10 @@ for (const b of document.querySelectorAll('[data-copy]'))
     await navigator.clipboard.writeText($(b.dataset.copy).textContent);
     // Step 1 is on its way, so step 2 is next.
     if (b.dataset.copy === 'install') $('allow').className = 'btn primary';
+    const label = b.textContent;
+    if (label === 'Copied') return;
     b.textContent = 'Copied';
-    setTimeout(() => (b.textContent = 'Copy'), 1600);
+    setTimeout(() => (b.textContent = label), 1600);
   };
 
 // Allowed but out of reach means this page is older than the permission.

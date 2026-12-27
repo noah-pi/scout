@@ -28,28 +28,28 @@ function style() {
     .${PENDING}, .${PENDING} * { color: transparent !important; text-shadow: 0 0 7px rgba(128, 128, 128, .6) !important; }
     .${PENDING} :is(img, video, picture, canvas) { filter: blur(10px); }
     .${HIDDEN}, .${HIDDEN} * {
-      color: transparent !important; text-shadow: 0 0 9px rgba(128, 128, 128, .85) !important; cursor: pointer; }
-    .${HIDDEN} :is(img, video, picture, canvas, iframe) { filter: blur(18px) !important; }
-    .${HIDDEN} { position: relative; outline: 1px solid rgba(120, 120, 125, .22); outline-offset: 4px; border-radius: 6px; }
+      color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; -webkit-text-stroke-color: transparent !important; cursor: pointer; }
+    .${HIDDEN} :is(img, video, picture, canvas, iframe, svg) { opacity: 0 !important; }
+    .${HIDDEN} { position: relative; background: rgba(128, 128, 128, .14) !important; outline: 4px solid rgba(128, 128, 128, .14); border-radius: 6px; }
     .${HIDDEN}[data-scout-size='line'] { min-height: 34px; }
-    .${HIDDEN}[data-scout-size='small'] { outline-style: dashed; }
+    .${HIDDEN}[data-scout-size='small'] { outline-width: 1px; }
     .${HIDDEN} > .scout-spoiler-label, .${HIDDEN} > .scout-spoiler-label * { all: initial; }
-    .${HIDDEN} > .scout-spoiler-label { position: absolute; inset: 0; z-index: 2147483000; display: flex;
+    .${HIDDEN} > .scout-spoiler-label { color-scheme: light dark; position: absolute; inset: 0; z-index: 2147483000; display: flex;
       align-items: center; justify-content: center; cursor: pointer; }
     /* A tall article keeps its label in view as you scroll past it. */
     .${HIDDEN}[data-scout-size='tall'] > .scout-spoiler-label { position: sticky; top: 40vh; inset: auto; height: 0; overflow: visible; }
-    .${HIDDEN} > .scout-spoiler-label > span { display: inline-flex; align-items: baseline; gap: 6px; max-width: calc(100% - 12px);
-      padding: 6px 13px; border-radius: 999px; background: rgba(13, 13, 15, .9);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
-      color: #f5f5f7 !important; text-shadow: none !important;
+    .${HIDDEN} > .scout-spoiler-label > span { color-scheme: light dark; display: inline-flex; align-items: baseline; gap: 6px; max-width: calc(100% - 12px);
+      padding: 6px 13px; border-radius: 999px; background: light-dark(#fff, #2a2a2b); border: 1px solid light-dark(#dfe1e5, #48494b);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .14), 0 10px 28px -8px rgba(0, 0, 0, .28);
+      color: light-dark(#1f1f1f, #e3e3e3) !important; text-shadow: none !important;
       font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .${HIDDEN}[data-scout-size='tall'] > .scout-spoiler-label > span { transform: translateY(28px); }
     .${HIDDEN}[data-scout-size='compact'] > .scout-spoiler-label > span { padding: 5px 10px; gap: 5px; }
     .${HIDDEN}[data-scout-size='compact'] > .scout-spoiler-label b { display: none; }
-    .${HIDDEN} > .scout-spoiler-label u { font: inherit; text-decoration: none; color: #c7c7cc !important; text-shadow: none !important; }
-    .${HIDDEN} > .scout-spoiler-label b { font: inherit; color: #f5f5f7 !important; text-shadow: none !important; overflow: hidden; text-overflow: ellipsis; }
-    .${HIDDEN} > .scout-spoiler-label i { font: inherit; font-style: normal; font-weight: 700; color: #a8c7fa !important; text-shadow: none !important; }
+    .${HIDDEN} > .scout-spoiler-label u { color-scheme: light dark; font: inherit; text-decoration: none; color: light-dark(#5e5e5e, #b4b7bb) !important; text-shadow: none !important; }
+    .${HIDDEN} > .scout-spoiler-label b { color-scheme: light dark; font: inherit; color: light-dark(#1f1f1f, #e3e3e3) !important; text-shadow: none !important; overflow: hidden; text-overflow: ellipsis; }
+    .${HIDDEN} > .scout-spoiler-label i { color-scheme: light dark; font: inherit; font-style: normal; font-weight: 700; color: light-dark(#0b57d0, #a8c7fa) !important; text-shadow: none !important; }
   `;
   (document.head ?? document.documentElement).append(css);
 }

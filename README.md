@@ -296,14 +296,14 @@ Seven more extensions, folded in. None needed a new required permission.
 
 | Tool | Where | What leaves the browser |
 |---|---|---|
-| **Grab a table** | Tools → Grab a table; right-click → Grab this table or list | Nothing for the page you're on. **Get next pages** asks the same site for them, as you. The archived copy sends the page's address to the Internet Archive |
+| **Grab table** | Tools → Grab table; right-click → Grab this table or list | Nothing for the page you're on. **Get next pages** asks the same site for them, as you. The archived copy sends the page's address to the Internet Archive |
 | **What it's built with** | Tools → What it's built with | Nothing |
 | **Color picker** | Tools → Pick a color | Nothing |
 | **Font finder** | Tools → Find a font | Nothing |
 | **Front-page bylines** | Automatic on the Times and 17 other newsrooms' front pages (Settings → Reading) | Requests to the site you're on only, without cookies |
 | **View image** | Automatic on Google Images (Settings → Reading) | Nothing |
 | **Save image as PNG or JPG** | Right-click any image | A repeat request for the picture, to the site it came from |
-| **Find a free copy** | Tools → Find a free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
+| **Find free copy** | Tools → Find free copy; point at a paper's title for a second | The paper's DOI, to OpenAlex, when you ask. Every paper you open, if you turn that on |
 
 ### Save a video (replaces Video DownloadHelper and the YouTube downloaders)
 
@@ -319,7 +319,7 @@ Seven more extensions, folded in. None needed a new required permission.
 
 `nativeMessaging` is an optional permission, asked for on that page only. Where a policy blocks it, the page gives you a Terminal command for the video instead. Until Chrome next restarts Scout's background worker after you press Allow (usually within a minute of quiet), YouTube saves run in a tab of their own.
 
-### Grab a table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
+### Grab table (replaces [Instant Data Scraper](https://chromewebstore.google.com/detail/ofaokhiedipichpaobibbnahnkdoiiah))
 
 Point at a table or a repeating list and click, or press Enter for the one Scout outlined. ↑ and ↓ choose between nested lists; Esc quits. The rows come up in a sheet: rename or drop columns, then **Save CSV** (to `Downloads/Scout tables/`) or **Copy** into a spreadsheet.
 
@@ -365,7 +365,7 @@ Clear areas turn white in a JPG. Small SVGs are drawn at 1,024 pixels on the lon
 
 **Limits:** 40 MB. Animations save their first frame. Converting drops camera data and Content Credentials, so check a picture before you convert it. HEIC can't be read. Some sites refuse a picture asked for outside their page. Pictures a page sets as a background, or covers with another layer, don't get Chrome's image menu; use **Capture an area**.
 
-### Find a free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
+### Find free copy (replaces [Unpaywall](https://chromewebstore.google.com/detail/unpaywall/iplffkdpngmdjhlpjmppncnlhomiipha))
 
 Reads the paper's DOI from the page and asks [OpenAlex](https://openalex.org), the index Unpaywall's own nonprofit runs. No key, no email address and no cookies go along; Unpaywall's own API asks for an email with each request. The answer names who hosts the copy, whether it's the published version, the accepted manuscript or a preprint, and its license, with other copies listed in the panel.
 
@@ -515,7 +515,7 @@ Scout runs on its own. What you decide is how much it says.
 - Who-gets-paid reads the merchant name from hosted checkout pages whose markup Scout's tests can't load (stripe.com and paypal.com are HSTS-preloaded, so the local test server can't stand in for them). It looks for "Return to…" and "Back to…" links, business-name elements and the page title, in that order; if a provider changes its markup, the check goes quiet rather than wrong.
 - Checkout integrity sees a skimmer that runs in the shop's own page. One that obfuscates the card number beyond base64 (XOR, encryption) before sending it gets past the leak check; the hidden-frame check still applies.
 - v0.14's paid results and posts were checked on modeled pages only: Google, Walmart, eBay and Etsy turn automated browsers away, and the feeds need a sign-in. SponsorBlock's live answers were read; skipping was tested on a stand-in video.
-- View image was only checked against a stand-in for Google Images. Find a free copy was checked against OpenAlex itself, on stand-in paper pages.
+- View image was only checked against a stand-in for Google Images. Find free copy was checked against OpenAlex itself, on stand-in paper pages.
 - The page tools were checked on live nodejs.org, GitHub, RubyGems, crates.io and PyPI pages. Of the other newsrooms' bylines, Al Jazeera's were checked live and CNN's and NBC News' against their real pages; the rest are modeled on their addresses. Amazon's listings were checked on real search and product pages, and the “best of” line on a live NBC Select gift guide. Times bylines were only checked against a stand-in for nytimes.com, and the color picker with a stand-in for Chrome's eyedropper.
 - YouTube's label data was checked on 14 real watch pages in December 2026 (AI and unlabeled videos; no camera-captured or signed one turned up). The TikTok, Instagram and Threads fields come from other open-source projects' code and have not been checked against the live sites. If a field is wrong or moves, the line goes missing. Instagram's "Captured with a camera" is read from the visible label, since its data field isn't known.
 - Saving videos was tested with real MP4, HLS, encrypted HLS and DASH files on a local server. A real Bluesky video and Google's sample HLS and DASH streams were saved from their own servers, through a stand-in player, in December 2026. X, Instagram, TikTok, Reddit and news sites haven't been tried live. For YouTube, everything but the final download was, and the helper hasn't run on a Mac yet.

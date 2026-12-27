@@ -259,7 +259,7 @@ $('back').onclick = async () => {
     location.href = '../sidepanel/panel.html';
   } else window.close();
 };
-$('back').textContent = inPanel ? '← Scout' : 'Close';
+$('back').hidden = !inPanel;
 $('pop').hidden = !inPanel;
 $('pop').onclick = () => chrome.tabs.create({ url: `${location.pathname}?tab=${tabId}&popped=1` });
 

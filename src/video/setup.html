@@ -15,8 +15,9 @@
     h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); text-transform: none; letter-spacing: 0; }
     li p:last-child { margin-bottom: 0; }
     li.done h2::after { content: ' ✓'; color: var(--accent); }
-    .cmd { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
-    .cmd code { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface2); font: 12px/1.45 var(--mono); white-space: nowrap; overflow-x: auto; scrollbar-width: thin; color: var(--text); }
+    .cmd { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
+    .fine .btn { padding: 0; height: auto; font-size: inherit; }
+    .cmd code { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface2); font: 12px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
     h1 .mark { width: 28px; height: 28px; }
     .fine { font-size: 12.5px; color: var(--text-faint); }
     #url { word-break: break-all; }
@@ -31,7 +32,7 @@
         <h2>1. Install the helper</h2>
         <p>Open Terminal, paste this, and press Return. It takes a minute or two and doesn’t need your password.</p>
         <div class="cmd"><code id="install"></code><button type="button" class="btn primary" data-copy="install">Copy</button></div>
-        <p class="fine">It lives in a folder called .scout in your home folder. To remove it, add <code>-s -- --remove</code> after <code>bash</code>.</p>
+        <p class="fine">It lives in a folder called .scout in your home folder. <button type="button" class="btn link" data-copy="remove">Copy the remove command</button><code id="remove" hidden></code></p>
       </li>
       <li id="step-allow">
         <h2>2. Let Scout talk to it</h2>

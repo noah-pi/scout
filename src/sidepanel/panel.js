@@ -1,5 +1,5 @@
 import { MODELS, modelName } from '../shared/assessment.js';
-import { MODES } from '../shared/modes.js';
+import { MODES, effectiveGuards } from '../shared/modes.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
 import { keys, openSub, placeTools, setLabel, setResult } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
@@ -39,13 +39,13 @@ const empty = (text) => li('row empty', text);
 const TONE = { bad: 'bad', tampered: 'bad', mixed: 'mixed', ai: 'mixed', ok: 'good', captured: 'good', credentials: 'good' };
 
 // Verdicts state what Scout saw; the icon carries the status. No warnings
-// stays neutral gray: green is for a site you chose to trust.
+// stays neutral gray, and so does a site you trust, where Scout watches less.
 const RING = '<circle cx="12" cy="12" r="9"/>';
 const LEVEL = {
   quiet: { verdict: 'No warnings', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
   note: { verdict: 'Worth a look', glyph: `${RING}<path d="M12 7.5v5.2"/><circle class="fill" cx="12" cy="16.3" r="1.1"/>` },
   stop: { verdict: 'Stop and check', glyph: `${RING}<path d="M9 9l6 6M15 9l-6 6"/>` },
-  trusted: { verdict: 'You trust this site', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
+  trusted: { verdict: 'You trust this site', glyph: '<path d="M12 3.5l7 2.6v5.2c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V6.1z"/><path d="M4.5 4.5l15 15"/>' },
   idle: { verdict: 'No page open', glyph: `${RING}<path d="M8.5 12h7"/>` },
 };
 
@@ -249,7 +249,7 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
   sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
   sum('research', [e.citeArchive ? 'Archives what you cite' : 'Cites without archiving', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
-  sum('ai', settings.cloud ? `Claude checks uncertain pages · ${dollars(spend.usd)} today` : settings.hasKey ? 'Claude answers only when asked' : 'No key added', false);
+  sum('ai', settings.cloud || (spoilers.enabled && spoilers.mode === 'ai') ? `Claude checks some pages · ${dollars(spend.usd)} today` : settings.hasKey ? 'Claude answers only when asked' : 'No key added', false);
   const broad = extensions.filter((e) => e.broad).length;
   sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad && `${plural(broad, 'extension')} can read every site`].filter(Boolean).join(' · '), protection.safeBrowsing === false || broad > 0);
 }
@@ -313,7 +313,7 @@ function renderInvestigation(inv) {
   const box = $('investigation');
   if (!inv) return (box.hidden = true);
   if (inv.declined) return card(box, { lead: 'Claude couldn’t assess this page', body: [inv.declined], meta: `${modelName(inv.model)} · ${time(inv.at)}` });
-  card(box, { lead: `Claude: ${(VERDICTS[inv.verdict] ?? inv.verdict).replace(/^./, (c) => c.toLowerCase())}`, tone: VERDICT_TONE[inv.verdict], body: [inv.summary], list: inv.reasons ?? [], meta: `${modelName(inv.model)} · ${time(inv.at)}` });
+  card(box, { lead: `Claude: ${(VERDICTS[inv.verdict] ?? inv.verdict).replace(/^./, (c) => c.toLowerCase())}`, tone: VERDICT_TONE[inv.verdict], body: [inv.summary], list: inv.reasons ?? [] });
 }
 
 function renderFinePrint(fp) {
@@ -559,6 +559,8 @@ function renderSpoilers(hiddenHere = null) {
   $('spoiler-enabled').checked = spoilers.enabled;
   $('spoiler-mode').value = spoilers.mode;
   $('spoiler-list').hidden = !spoilers.entries.length;
+  // Nothing to fill in until the shield is on.
+  $('spoiler-mode-row').hidden = $('spoiler-form').hidden = !spoilers.enabled;
   $('spoiler-list').replaceChildren(
     ...spoilers.entries.map((entry, i) => {
       const detail = [entry.watched && `Watched ${entry.watched}`, entry.aliases.length && `Also ${entry.aliases.join(', ')}`].filter(Boolean).join(' · ');
@@ -568,7 +570,7 @@ function renderSpoilers(hiddenHere = null) {
     }),
   );
   if (hiddenHere !== null)
-    $('spoiler-status').textContent = !spoilers.enabled ? '' : hiddenHere ? `${plural(hiddenHere, 'passage')} hidden on this page` : 'Nothing hidden on this page';
+    $('spoiler-status').textContent = !spoilers.enabled ? spoilers.mode === 'ai' ? 'Hides what gives away titles you list. Passages that mention one go to Claude to judge.' : 'Hides every passage that mentions a title you list.' : hiddenHere ? `${plural(hiddenHere, 'passage')} hidden on this page` : 'Nothing hidden on this page';
 }
 
 $('spoiler-enabled').onchange = (e) => saveSpoilers({ ...spoilers, enabled: e.target.checked });
@@ -630,10 +632,10 @@ function renderCalm(tab, shields, rules) {
   );
   $('ai-labels').checked = shields.aiLabels !== false;
   $('ai-platforms').textContent = `By each platform’s own label: ${rules.platforms.join(', ')}`;
-  const rulesDay = rules.updated ? new Date(`${String(rules.updated).slice(0, 10)}T12:00`).toLocaleDateString([], { month: 'long', day: 'numeric' }) : 'an unknown date';
+  const rulesDay = rules.updated ? new Date(`${String(rules.updated).slice(0, 10)}T12:00`).toLocaleDateString([], { month: 'long', day: 'numeric' }) : 'on an unknown date';
   $('rules-status').textContent = rules.error
-    ? `Hiding rules from ${rulesDay}. The last update check failed: ${rules.error}`
-    : `Hiding rules from ${rulesDay}. Scout looks for newer ones daily.`;
+    ? `Updated ${rulesDay}. The last check failed: ${rules.error}`
+    : `Updated ${rulesDay}. Checked daily.`;
 }
 
 // Rules that keep missing on the sites they're written for: the site has
@@ -792,7 +794,8 @@ function renderTools({ xray, peek, watching }, tab) {
   setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
   $('peek').disabled = Boolean(peek);
   $('watch').setAttribute('aria-pressed', String(Boolean(watching)));
-  setLabel('watch', watching ? 'Watching for edits' : 'Watch for edits');
+  $('watch').querySelector('.on')?.remove();
+  if (watching) $('watch').querySelector('.sends').before(el('span', 'on', 'On'));
   renderEarliest(tab.earliest);
 }
 
@@ -888,8 +891,9 @@ function renderGuards({ shields }, tab, site) {
     v.textContent = text;
     v.className = `v ${tone}`.trim();
   };
-  row('replay', g.replay?.length, `${g.replayBlocked ? 'Blocked' : 'Running'} · ${g.replay?.join(', ')}`, g.replayBlocked ? 'ok' : 'warn');
+  row('replay', g.replay?.length, `${g.replayBlocked ? 'Blocked' : 'Running'} · ${g.replay?.join(', ')}`, g.replayBlocked ? '' : 'warn');
   const networks = Object.keys(g.affiliates?.networks ?? {});
+  $('affiliates').querySelector('.n').textContent = effectiveGuards(shields).affiliateMarks ? 'Affiliate links marked' : 'Affiliate links';
   row('affiliates', g.affiliates?.total, `${g.affiliates?.total} · ${networks.slice(0, 3).join(', ')}`);
   row('unwrapped', g.unwrapped, String(g.unwrapped));
   row('email', g.email?.messages, `${g.email?.messages}${g.email?.names?.length ? ` · ${g.email.names.slice(0, 3).join(', ')}` : ''}`, 'warn');
@@ -912,7 +916,7 @@ const GUARDS = {
     ['bannerHeuristic', 'Reject unfamiliar cookie banners', 'Finds the banner’s own “reject all”, in 18 languages.'],
     ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404 or a dead site. Sends the address to the Internet Archive.'],
     // /research-tools
-    ['walletPause', 'Pause risky wallet requests', 'Ones that could let a site empty your wallet wait for your answer.'],
+    ['walletPause', 'Pause risky wallet requests', 'Asks you before a site can empty your wallet.'],
   ],
   visible: [
     ['toasts', 'Note on arrival', 'One line on what Scout handled as a page opened.', 'select'],
@@ -924,13 +928,20 @@ const GUARDS = {
     ['pageTools', 'Tools on the page', 'Grab, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
     ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
     ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
-    ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],
+    ['desktopAlerts', 'Desktop notifications', 'For a serious warning in a background tab, or an edit to a watched story. Six a day at most.'],
   ],
   optin: [
     ['forgetOnClose', 'Forget sites when you close them', 'Clears cookies a minute after a site’s last tab closes, which signs you out. Trusted sites are kept.'],
-    ['honestTitles', 'Honest YouTube titles', 'Volunteers’ plainer titles, from DeArrow. It gets a 4-character code many videos share, never the video.'],
-    ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site’s domain to Wikidata.'],
     ['stripAffiliate', 'Strip affiliate and referral codes too', 'Amazon tags, Substack referrals and the like. They pay the site or a friend rather than track you.'],
+  ],
+  // Off until you ask, each beside the settings it belongs with.
+  video: [
+    ['honestTitles', 'Honest YouTube titles', 'Volunteers’ plainer titles, from DeArrow. It gets a 4-character code many videos share, never the video.'],
+  ],
+  news: [
+    ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site’s domain to Wikidata.'],
+  ],
+  feeds: [
     ['feedLimit', 'Daily feed limit', 'Minutes a day on each feed site (YouTube, X, Instagram, TikTok, Reddit…). 0 is off.', 'number'],
   ],
 };
@@ -962,9 +973,9 @@ function guardRow([key, label, about, kind], value) {
 }
 
 // Exactly what each mode turns on, read from the same table the worker uses.
-const TOASTS = { off: 'Never', first: 'First visit', always: 'Each session' };
-function renderModeTable() {
-  if ($('mode-table').childElementCount) return;
+const TOASTS = { off: 'Never', first: 'First visit', always: 'Always' };
+function renderModeTable(mode) {
+  if ($('mode-table').childElementCount) return markMode(mode);
   const modes = Object.entries(MODES);
   const head = el('thead');
   const hr = el('tr');
@@ -976,11 +987,19 @@ function renderModeTable() {
     tr.append(el('th', '', label));
     for (const [, m] of modes) {
       const v = m[key];
-      tr.append(el('td', v === false || v === 'off' ? 'off' : '', key === 'toasts' ? TOASTS[v] : v ? 'On' : 'Off'));
+      const td = el('td', v === false || v === 'off' ? 'off' : '', key === 'toasts' ? TOASTS[v] : v ? '✓' : '–');
+      if (key !== 'toasts') td.setAttribute('aria-label', v ? 'On' : 'Off');
+      tr.append(td);
     }
     body.append(tr);
   }
   $('mode-table').replaceChildren(head, body);
+  markMode(mode);
+}
+// The column you're on.
+function markMode(mode) {
+  const at = Object.keys(MODES).indexOf(mode) + 1;
+  for (const tr of $('mode-table').rows) [...tr.cells].forEach((c, i) => c.classList.toggle('here', i === at));
 }
 
 let lastShields = {};
@@ -996,11 +1015,20 @@ function renderModeAndGuards(guards, shields, site) {
     }),
   );
   $('mode-about').textContent = MODES[guards.mode].about;
-  $('visible-note').textContent = `Set by your mode, ${MODES[guards.mode].label}. A change here overrides it.`;
-  renderModeTable();
+  $('visible-head').textContent = `Adjust ${MODES[guards.mode].label}`;
+  $('visible-note').textContent = 'Your mode sets these. A change here lasts until you switch modes.';
+  renderModeTable(guards.mode);
   for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['optin', 'guard-optin']]) {
     if ($(id).contains(document.activeElement)) continue; // don't redraw under your cursor
     $(id).replaceChildren(...GUARDS[group].map((g) => guardRow(g, guards[g[0]])));
+  }
+  for (const [group, id] of [['video', 'youtube-list'], ['news', 'news-list'], ['feeds', 'feeds-list']]) {
+    const old = $(id).querySelector('[data-guard]');
+    if (old?.contains(document.activeElement)) continue;
+    old?.remove();
+    const row = guardRow(GUARDS[group][0], guards[GUARDS[group][0][0]]);
+    row.dataset.guard = group;
+    $(id).append(row);
   }
   $('farble').checked = Boolean(site && (shields.farble ?? []).includes(site)) || Boolean(shields.research);
   $('farble').disabled = !site || Boolean(shields.research);
@@ -1024,6 +1052,11 @@ $('farble').onchange = async (e) => {
   toolStatus(e.target.checked ? `Fingerprint defense is on for ${site}. Reload the page for it to take effect.` : `Fingerprint defense is off for ${site}.`);
   render();
 };
+$('adjust-mode').onclick = () => {
+  document.querySelector('#settings-nav [data-open="protection"]').click();
+  $('visible-head').scrollIntoView();
+};
+$('shortcuts').onclick = () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 $('notify-settings').onclick = () => chrome.tabs.create({ url: 'chrome://settings/content/notifications' });
 
 // ---- Activity ---------------------------------------------------------------
@@ -1128,7 +1161,7 @@ function renderEveryday(state, tab) {
   );
   $('ratings-source').textContent = state.settings.hasOmdbKey
     ? 'Rotten Tomatoes and Metacritic live from OMDb with your key; IndieWire’s grade from its review. Each title is looked up once a week at most.'
-    : 'Without a key, Rotten Tomatoes and Metacritic scores come from Wikidata and can lag. A free one makes them live.';
+    : 'Without a key, Rotten Tomatoes and Metacritic scores come from Wikidata and can lag. A free key keeps them current.';
 }
 
 for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });

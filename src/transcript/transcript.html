@@ -28,8 +28,8 @@
     <section class="t-tools">
       <label class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="search" placeholder="Search the transcript" aria-label="Search the transcript" autocomplete="off"><span class="t-count" id="count" aria-live="polite"></span></label>
       <div class="tools">
-        <button type="button" class="btn secondary small" id="copy">Copy text</button>
-        <button type="button" class="btn secondary small" id="moments">Key moments</button>
+        <button type="button" class="btn outline small" id="copy">Copy text</button>
+        <button type="button" class="btn outline small" id="moments">Key moments</button>
         <select id="export" aria-label="Download as">
           <option value="">Download</option>
           <option value="txt">Text (.txt)</option>
@@ -40,7 +40,7 @@
       </div>
       <div class="t-checks">
         <label class="t-follow"><input type="checkbox" id="follow" checked> Follow the video</label>
-        <label class="t-follow"><input type="checkbox" id="times" checked> Copy with times</label>
+        <label class="t-follow" title="In what you copy or download"><input type="checkbox" id="times" checked> Include times</label>
       </div>
     </section>
 
@@ -51,7 +51,7 @@
 
   <div class="t-quote" id="quote" hidden>
     <button type="button" class="btn primary small" id="quote-copy">Copy quote</button>
-    <button type="button" class="btn secondary small" id="quote-link">Link to this moment</button>
+    <button type="button" class="btn outline small" id="quote-link">Link to this moment</button>
   </div>
 
   <script type="module" src="transcript.js"></script>

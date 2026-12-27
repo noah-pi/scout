@@ -29,6 +29,7 @@ if (!globalThis.__scoutGrab) {
     .sheet { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(980px, calc(100vw - 28px)); max-height: min(52vh, 480px); display: flex; flex-direction: column; border-radius: 12px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); pointer-events: auto; font-size: 13px; overflow: hidden; }
     .head, .foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; }
     .head { border-bottom: 1px solid var(--line); } .foot { border-top: 1px solid var(--line); } .foot label + label { margin-left: 12px; }
+    .text { padding: 6px 10px; border-color: transparent; color: var(--blue); }
     .head strong { font-size: 14px; } .grow { flex: 1; min-width: 60px; }
     .status { color: var(--quiet); min-width: 0; }
     .scroll { overflow: auto; flex: 1; overscroll-behavior: contain; }
@@ -36,6 +37,8 @@ if (!globalThis.__scoutGrab) {
     th { position: sticky; top: 0; background: var(--field); padding: 4px 4px 4px 6px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; }
     th div { display: flex; align-items: center; gap: 2px; }
     th input { all: unset; font-weight: 600; font-size: 12px; color: var(--ink); width: 100%; min-width: 74px; padding: 3px 4px; border-radius: 5px; }
+    :is(th, td):last-child { border-right: 0; } tr:last-child td { border-bottom: 0; } th:first-child { padding-left: 10px; } td:first-child { padding-left: 14px; }
+    th button { opacity: 0; } th:hover button, th:focus-within button { opacity: 1; }
     th button { padding: 1px 6px; border: 0; color: var(--quiet); }
     td { max-width: 260px; padding: 5px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
     label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; } label input { accent-color: var(--blue); margin: 0; }`),
@@ -123,7 +126,7 @@ if (!globalThis.__scoutGrab) {
     const withSrc = h('input', { type: 'checkbox', checked: true });
     const withArchive = h('input', { type: 'checkbox', checked: true });
     withSrc.onchange = () => (withArchive.disabled = !withSrc.checked);
-    const more = h('button', { type: 'button', onclick: () => (busy ? (busy = false) : getMore()) }, next ? 'Get next pages' : 'Scroll for more');
+    const more = h('button', { type: 'button', className: 'text', onclick: () => (busy ? (busy = false) : getMore()) }, next ? 'Get next pages' : 'Scroll for more');
     const save = h('button', { type: 'button', className: 'primary', onclick: () => saveCsv() }, 'Save CSV');
     const copy = h('button', { type: 'button', onclick: () => copyRows() }, 'Copy');
 
@@ -243,7 +246,7 @@ if (!globalThis.__scoutGrab) {
     }
 
     sheet = h('div', { className: 'sheet', role: 'dialog', 'aria-label': 'Grabbed rows' },
-      h('div', { className: 'head' }, count, status, more, h('button', { type: 'button', onclick: () => restart() }, 'Pick another'), h('button', { type: 'button', 'aria-label': 'Close', onclick: () => done() }, 'Close')),
+      h('div', { className: 'head' }, count, status, more, h('button', { type: 'button', className: 'text', onclick: () => restart() }, 'Pick another'), h('button', { type: 'button', className: 'x', title: 'Close', 'aria-label': 'Close', onclick: () => done() }, '×')),
       h('div', { className: 'scroll' }, table),
       h('div', { className: 'foot' },
         h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Add source and time'),

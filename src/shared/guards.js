@@ -180,7 +180,7 @@ export function addressSwap(copied, pasted) {
   const kind = addressKind(b);
   if (!kind || !addressKind(a) || a === b) return null;
   const lookalike = a.slice(0, 4) === b.slice(0, 4) || a.slice(-4) === b.slice(-4);
-  return { kind, lookalike, text: `The ${kind} address changed between copy and paste${lookalike ? ', and was picked to look alike' : ''}. Clear the field and don’t send anything.` };
+  return { kind, lookalike, text: `The ${kind} address changed between copy and paste${lookalike ? ', and was picked to look alike' : ''}. Don’t send anything.` };
 }
 
 // Redirect wrappers that log your click on the way out.

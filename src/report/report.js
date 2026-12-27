@@ -16,7 +16,7 @@ const GUARD_NAMES = {
   downloads: 'Downloads paused',
   'ip-logger': 'IP-logging links stopped',
   notifications: 'Notification prompts held back',
-  replay: 'Session recorders seen',
+  replay: 'Session recorders found',
   unwrapped: 'Tracked links unwrapped',
   email: 'Tracked emails marked',
   forgotten: 'Sites forgotten on close',
@@ -39,7 +39,7 @@ function rows(list, entries, empty, bars = false) {
     ...(entries.length
       ? entries.map(([name, n]) => {
           const li = el('li', `label-row${bars ? ' bar' : ''}`);
-          if (bars) li.style.setProperty('--w', `${Math.round((n / max) * 100)}%`);
+          if (bars) li.style.setProperty('--w', (n / max).toFixed(3));
           li.append(el('span', 'n', name), el('span', 'v', n.toLocaleString()));
           return li;
         })
@@ -64,7 +64,7 @@ async function main() {
   const stats = [
     [week.blocked.trackers ?? 0, 'Trackers blocked'],
     [week.blocked.ads ?? 0, 'Ads blocked'],
-    [week.banners, 'Banners answered'],
+    [week.banners, 'Cookie banners'],
     [Object.keys(week.companies).length, 'Companies kept out'],
   ];
   $('totals').replaceChildren(
