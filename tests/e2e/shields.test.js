@@ -152,7 +152,7 @@ test('the mode table matches the modes', async () => {
   const { MODES } = await import('../../src/shared/modes.js');
   const p = browser.probe;
   await p.click('button[data-tab="settings"]');
-  const cells = await p.evaluate(() => [...document.querySelectorAll('#mode-table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent)));
+  const cells = await p.evaluate(() => [...document.querySelectorAll('#mode-table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((td) => td.getAttribute('aria-label') ?? td.textContent)));
   assert.ok(cells.length >= 6);
   const badge = cells.find((r) => r.length && r[2] === 'On' && r[1] === 'Off' && r[0] === 'Off');
   assert.ok(badge, 'the badge count is on only in Watchful');

@@ -64,7 +64,7 @@ test('trusting a site that warns takes a second press that names what it does', 
   await p.dblclick('#trust');
   await p.waitForTimeout(400);
   assert.equal((await browser.ext.tabState()).trusted ?? false, false, 'a double click is one press');
-  assert.match(await p.evaluate(() => document.getElementById('trust-ask').innerText), /^Turn off all warnings on this site\?/);
+  assert.match(await p.evaluate(() => document.getElementById('trust-ask').innerText), /^Turn off all warnings on \S+\?/);
   await p.waitForTimeout(1000);
   await p.click('#trust');
   await p.waitForTimeout(500);

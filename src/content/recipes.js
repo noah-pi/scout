@@ -176,7 +176,7 @@ const CSS = `
   button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   button[aria-pressed="true"] { background: var(--blue-soft); border-color: transparent; color: var(--on-blue-soft); }
   button.x { padding: 0; width: 30px; height: 30px; display: grid; place-items: center; border-color: transparent; background: none; font-size: 20px; line-height: 1; color: var(--quiet); }
-  .awake { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; cursor: pointer; } .awake input { margin: 0; accent-color: var(--blue); }
+  .awake { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; cursor: pointer; } .awake input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
   .off { margin: 0; padding: 10px 24px 14px; border-top: 1px solid var(--line); background: var(--field); }
   .off button { padding: 0; border: 0; background: none; color: var(--quiet); } .off button:hover { color: var(--ink); text-decoration: underline; }
   .clean { padding: 20px 24px 24px; background: var(--paper); color: var(--ink); font: 15px/1.55 ${UI.font}; }
@@ -195,7 +195,7 @@ const CSS = `
   ul, ol { margin: 0; padding: 0; list-style: none; }
   li { margin: 0 0 6px; }
   .ing label { display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: baseline; cursor: pointer; }
-  .ing input { margin: 0; justify-self: start; accent-color: var(--blue); }
+  .ing input { width: 16px; height: 16px; margin: 0; position: relative; top: 2px; justify-self: start; accent-color: var(--blue); }
   .ing input:checked + span { color: var(--quiet); text-decoration: line-through; }
   ol { counter-reset: step; }
   ol li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 6px; margin: 0 -8px 2px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }

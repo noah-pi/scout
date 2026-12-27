@@ -307,7 +307,7 @@ Seven more extensions, folded in. None needed a new required permission.
 
 ### Save a video (replaces Video DownloadHelper and the YouTube downloaders)
 
-**Point at a video for a second and press Save video**, or use **Save the video** in Tools, which picks the one that's playing. On YouTube the button sits beside Transcript when you pause. You get one MP4 in `Downloads/Scout videos`, named with its title, site and date.
+**Point at a video for a second and press Save video**, or use **Save video** in Tools, which picks the one that's playing. On YouTube the button sits beside Transcript when you pause. You get one MP4 in `Downloads/Scout videos`, named with its title, site and date.
 
 - **A plain file** is copied exactly as the site serves it, so Content Credentials inside it survive. Its source is in the name and the Log.
 - **A stream** (HLS or DASH, which most news sites and social apps use) is joined into one MP4 without re-encoding, with the page's address and the date written in the file. Scout keeps the largest version a Mac opens by itself: H.264 or HEVC with AAC.
@@ -493,7 +493,7 @@ Scout runs on its own. What you decide is how much it says.
 - **Visible where it matters:** warnings appear on the page beside what they're about. That covers the poisoned clipboard, the swapped address and the paused download, plus the date on the old story, the `$` on the paid link and the note on the tracked email.
 - **X-ray** (**Alt+Shift+X**, or **Tools → X-ray**): outlines on the page everything Scout blocked, emptied, folded or marked. Blocked ad frames, which Chrome collapses, get a placeholder of their original size so you can see what was there. Press again to put the page back.
 - **Without Scout** (Tools): reloads the site with Scout's blocking and marks off, for comparison. Restore from the banner; it also ends when you leave the site or after five minutes.
-- **Log:** every intervention, warning and tool you used, in plain sentences, newest first. Routine work (trackers, ads, banners) is counted on **This week**, a page of daily totals: companies blocked most, sites with the most to block, guards that stepped in, and everything that left the browser.
+- **Log:** every intervention, warning and tool you used, in plain sentences, newest first. Routine work (trackers, ads, banners) is counted on the **Weekly report**, a page of daily totals: companies blocked most, sites with the most to block, guards that stepped in, and everything that left the browser.
 - **Updates:** Scout checks the repo's manifest once a day and shows a banner when a new version is out (`git pull`, then reload). Page rules update themselves daily.
 
 ## Known limits

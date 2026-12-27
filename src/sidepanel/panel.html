@@ -242,6 +242,9 @@
       <h3 class="group-title" id="visible-head">Adjust Balanced</h3>
       <p class="intro" id="visible-note"></p>
       <ul class="group" id="guard-visible"></ul>
+
+      <h3 class="group-title">In every mode</h3>
+      <ul class="group" id="guard-always"></ul>
     </section>
 
     <section class="sub-page" data-sub="site" data-title="Sites and trust" data-icon="globe" hidden>
@@ -342,10 +345,10 @@
 
     <section class="sub-page" data-sub="capture" data-title="Capture" data-icon="camera" hidden>
       <ul class="group">
-        <li class="row"><span class="grow">Full-page PDF</span><select id="ev-pdf" aria-label="PDF layout"><option value="single">One long page</option><option value="letter">Letter pages</option><option value="a4">A4 pages</option></select></li>
+        <li class="row"><span class="grow">Page as PDF</span><select id="ev-pdf" aria-label="PDF layout"><option value="single">One long page</option><option value="letter">Letter pages</option><option value="a4">A4 pages</option></select></li>
         <li><label class="row switch"><span>Add page info to PDFs<small>Title, date, address and page numbers in the margins.</small></span><input type="checkbox" role="switch" id="ev-pageInfo"></label></li>
         <li><label class="row switch"><span>Load the whole page first<small>Scrolls through once so lazy images appear in the capture.</small></span><input type="checkbox" role="switch" id="ev-lazyLoad"></label></li>
-        <li class="row"><span class="grow">Full-page images as</span><select id="ev-image" aria-label="Image format"><option value="png">PNG</option><option value="jpeg">JPEG (smaller)</option></select></li>
+        <li class="row"><span class="grow">Full page as</span><select id="ev-image" aria-label="Image format"><option value="png">PNG</option><option value="jpeg">JPEG (smaller)</option></select></li>
         <li><label class="row switch"><span>Record as MP4 when Chrome can<small>Otherwise WebM. Either can be made into a GIF.</small></span><input type="checkbox" role="switch" id="ev-mp4"></label></li>
       </ul>
       <p class="footnote">Chrome shows a “started debugging this browser” bar during a full-page capture. That’s Scout, and it goes when the capture ends.</p>

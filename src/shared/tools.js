@@ -46,7 +46,7 @@ export const TOOLS = [
   { id: 'free-copy', group: 'understand', icon: 'unlock', label: 'Find free copy', about: 'A legal, free version of this paper, from a journal, archive or university', sends: { kind: 'out', text: 'The paper’s DOI to OpenAlex', to: 'OpenAlex' } },
   { id: 'tech-scan', group: 'understand', icon: 'layers', label: 'What it’s built with', about: 'Platform, add-ons, trackers, servers, and shops it shares IDs with', sends: local },
 
-  { id: 'video-save', group: 'keep', icon: 'save', label: 'Save the video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
+  { id: 'video-save', group: 'keep', icon: 'save', label: 'Save video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
   { id: 'grab-open', group: 'keep', icon: 'grid', label: 'Grab table', about: 'Any table or list to a CSV, with its source', sends: { kind: 'out', text: 'Address to Internet Archive, if you keep the link', to: 'Archive, optional' } },
   { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite', about: 'Edit it, pick a style, add it to your list', sends: { kind: 'out', text: 'Only a DOI, if there is one', to: 'DOI lookup' } },
   { id: 'cite', group: 'keep', icon: 'archive', label: 'Archive and cite', about: 'Copies a citation with an archived link, in one step', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },

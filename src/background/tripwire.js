@@ -43,7 +43,7 @@ export async function registrationOf(host) {
 
 // The answer, in the receipt: how long this address has been registered.
 export function ageLine(registered) {
-  if (!registered) return 'Looked up this site’s age: no answer';
+  if (!registered) return 'Looked up the site’s age: no answer';
   const days = ageInDays(registered);
   if (days < 60) return `Site registered ${days} ${days === 1 ? 'day' : 'days'} ago`;
   if (days < 730) return `Site registered ${Math.round(days / 30.4)} months ago`;

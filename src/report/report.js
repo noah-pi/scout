@@ -64,7 +64,7 @@ async function main() {
   const stats = [
     [week.blocked.trackers ?? 0, 'Trackers blocked'],
     [week.blocked.ads ?? 0, 'Ads blocked'],
-    [week.banners, 'Banners closed'],
+    [week.banners, 'Cookie banners closed'],
     [Object.keys(week.companies).length, 'Companies kept out'],
   ];
   $('totals').replaceChildren(

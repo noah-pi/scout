@@ -124,3 +124,8 @@ test('the arrival note is one short line', () => {
   assert.equal(arrivalLine({ consent: { cosmetic: true } }), 'Hid the cookie banner');
   assert.equal(arrivalLine({ consent: { failed: true } }), '');
 });
+
+test('changing the mode keeps every choice the mode does not set', async () => {
+  const { keptAcrossModes } = await import('../src/shared/modes.js');
+  assert.deepEqual(keptAcrossModes({ feedLimit: 30, honestTitles: true, clipboard: false, desktopAlerts: false, affiliateMarks: false, toasts: 'always' }), { feedLimit: 30, honestTitles: true, clipboard: false, desktopAlerts: false });
+});

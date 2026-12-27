@@ -238,6 +238,7 @@ function renderTrust(tab, level) {
   b.textContent = tab.trusted ? 'Stop trusting this site' : 'Trust this site';
   b.className = armed ? 'btn small danger' : 'btn link';
   $('trust-ask').hidden = $('trust-cancel').hidden = !armed;
+  $('trust-ask').replaceChildren('Turn off all warnings on ', el('b', '', tab.host ?? 'this site'), '?');
   b.dataset.armed = armed ? '1' : '';
 }
 
@@ -747,6 +748,7 @@ function applyLogFilter() {
     const show = LOG_FILTERS[logFilter].includes(section.dataset.log);
     section.hidden = !show || (section.id === 'watched-section' && section.dataset.empty === '1');
   }
+  $('clear-activity').hidden = logFilter !== 'all'; // it clears more than a filter shows
   for (const row of $('activity-list').querySelectorAll('.act')) row.hidden = logFilter === 'warnings' && !row.classList.contains('bad');
   for (const day of $('activity-list').querySelectorAll('.group')) {
     const any = [...day.children].some((r) => !r.hidden);
@@ -943,6 +945,8 @@ const GUARDS = {
     ['pageTools', 'Tools on the page', 'Grab table, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
     ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
     ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
+  ],
+  always: [
     ['desktopAlerts', 'Desktop notifications', 'For a serious warning in a background tab, or an edit to a watched story. Six a day at most.'],
   ],
   optin: [
@@ -1034,7 +1038,7 @@ function renderModeAndGuards(guards, shields, site) {
   $('visible-head').textContent = `Adjust ${MODES[guards.mode].label}`;
   $('visible-note').textContent = 'Your mode sets these. A change here lasts until you switch modes.';
   renderModeTable(guards.mode);
-  for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['optin', 'guard-optin']]) {
+  for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['always', 'guard-always'], ['optin', 'guard-optin']]) {
     if ($(id).contains(document.activeElement)) continue; // don't redraw under your cursor
     $(id).replaceChildren(...GUARDS[group].map((g) => guardRow(g, guards[g[0]])));
   }
@@ -1086,14 +1090,14 @@ async function renderWatched() {
       const last = w.changes.at(-1);
       const text = el('div', 'grow');
       const title = Object.assign(el('a', '', w.title), { href: w.url, target: '_blank', rel: 'noopener' });
-      const status = Date.now() > w.until ? `Stopped watching ${day(w.until)}` : w.error ? w.error : last ? `${last.sentence} ${day(last.at)}` : `No changes · checked ${day(w.checkedAt)}`;
-      text.append(title, el('small', `secondary${last?.stealth ? ' warn' : ''}`, `${w.host} · ${status}`));
+      const status = Date.now() > w.until ? `Stopped watching ${day(w.until)}` : w.error ? w.error : last ? `${last.sentence} ${day(last.at)}` : `No changes as of ${day(w.checkedAt)}`;
+      text.append(title, el('small', 'secondary', w.host), el('small', `secondary${last?.stealth ? ' warn' : ''}`, status));
       if (last) {
         const details = el('details');
         details.append(el('summary', '', `${plural(w.changes.length, 'change')}`), ...w.changes.slice(-5).reverse().flatMap((c) => [el('p', 'act-day', `${day(c.at)}${c.stealth ? ' · updated date unchanged' : ''}`), ...changeLines(c.changes).slice(0, 8).map((l) => el('p', '', l))]));
         text.append(details);
       }
-      return li(`row${last?.stealth ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: w.url }).then(renderWatched), 'danger'));
+      return li(`row${last?.stealth ? ' finding soft' : ''}`, text, linkButton('Stop watching', () => ask({ type: 'unwatchStory', url: w.url }).then(renderWatched), 'danger'));
     }),
     ...posts.map(savedPostRow),
   );
@@ -1113,7 +1117,7 @@ function savedPostRow(p) {
     details.append(el('summary', '', plural(changes.length, 'label change')), ...changes.slice(-8).reverse().flatMap((s) => [el('p', 'act-day', day(s.at)), el('p', '', s.change)]));
     text.append(details);
   }
-  return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
+  return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop watching', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
 }
 
 async function renderActivity() {

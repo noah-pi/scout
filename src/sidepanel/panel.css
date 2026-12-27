@@ -125,10 +125,10 @@ a:hover { color: var(--blue-hover); text-decoration: underline; }
 
 /* Capture: a split button in the bar, on every tab. */
 .capture-menu { position: relative; display: flex; }
-.split-main { border-radius: 999px 0 0 999px; padding-right: 10px; max-width: 170px; }
+.split-main { border-radius: 999px 4px 4px 999px; padding-right: 10px; max-width: 170px; }
 .split-main:focus-visible, .split-arrow:focus-visible { outline-offset: -3px; }
 .split-main .label { overflow: hidden; text-overflow: ellipsis; }
-.split-arrow { border-radius: 0 999px 999px 0; padding: 0 8px 0 6px; margin-left: 1px; }
+.split-arrow { border-radius: 4px 999px 999px 4px; padding: 0 8px 0 6px; margin-left: 2px; }
 .split-main.recording { background: var(--danger-soft); color: var(--danger); }
 .pop-head { padding: 6px 14px 2px; font-size: 11.5px; font-weight: 600; color: var(--text-faint); }
 .pop {

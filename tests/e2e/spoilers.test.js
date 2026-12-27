@@ -42,7 +42,8 @@ after(async () => {
 test('hides spoilers, reveals clean mentions, catches late content, and reveals on click', async () => {
   const page = await visit(browser.context, `http://tv.example.com:${server.port}/tv`, 4000);
   assert.deepEqual(await classes(page), { spoil: 'scout-spoiler', clean: '', other: '', late: 'scout-spoiler' });
-  assert.match(await page.textContent('#spoil .scout-spoiler-label'), /Spoiler: Severance/);
+  assert.match(await page.getAttribute('#spoil .scout-spoiler-label', 'aria-label'), /Spoiler for Severance/);
+  assert.match(await page.textContent('#spoil .scout-spoiler-label'), /Severance/);
 
   const request = calls[0];
   assert.equal(request.model, 'claude-haiku-5-5');

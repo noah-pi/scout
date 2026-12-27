@@ -16,7 +16,7 @@ import { mentionsAi, originalUrl, summarizeProvenance } from '../shared/provenan
 import { getSpend, publicSettings, saveSettings } from './settings.js';
 import { pageFlags } from '../shared/assessment.js';
 import { normalizeEntry } from '../shared/spoilers.js';
-import { GUARD_KEYS, MODES, effectiveGuards } from '../shared/modes.js';
+import { GUARD_KEYS, MODES, effectiveGuards, keptAcrossModes } from '../shared/modes.js';
 import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
 import { currentGuards, installGuards, researchStatus } from './guards.js';
 import { installWatch } from './watch.js';
@@ -748,8 +748,8 @@ const handlers = {
     next.calm = Object.fromEntries(Object.entries(next.calm ?? {}).map(([k, v]) => [String(k).slice(0, 30), Boolean(v)]));
     next.paused = [...new Set((next.paused ?? []).map(String))].slice(0, 500);
     next.mode = MODES[next.mode] ? next.mode : 'balanced';
-    // Changing the mode resets per-guard overrides to that mode's defaults.
-    if (changes.mode && !changes.guards) next.guards = {};
+    // Changing the mode resets what modes set, and leaves your other choices.
+    if (changes.mode && !changes.guards) next.guards = keptAcrossModes(next.guards);
     next.guards = Object.fromEntries(
       Object.entries(next.guards ?? {})
         .filter(([k]) => GUARD_KEYS.includes(k))

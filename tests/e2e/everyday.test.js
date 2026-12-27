@@ -287,7 +287,7 @@ test('a recording trims and turns into a GIF', async () => {
   });
   const page = await browser.context.newPage();
   await page.goto(`chrome-extension://${new URL(browser.probe.url()).host}/src/capture/capture.html#${id}`);
-  await page.waitForFunction(() => /320 × 180/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /320 × 180/.test(document.getElementById('video-size').textContent));
   await page.selectOption('#gif-width', '320');
   await page.check('#gif-boomerang');
   await page.click('#save-gif');

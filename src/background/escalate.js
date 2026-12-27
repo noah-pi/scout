@@ -65,7 +65,7 @@ async function askClaude(state, page, { deep }) {
   await addReceipt({
     service: `claude (${model})`,
     sent: `${state.host}’s ${deep ? 'visible text and page details' : 'page details'}`,
-    reason: deep ? 'You asked Claude about this page' : 'Checked a login or payment page Scout wasn’t sure of',
+    reason: deep ? 'You asked Claude about a page' : 'Checked a login or payment page Scout wasn’t sure of',
     usd,
   });
   return parseVerdict(response);

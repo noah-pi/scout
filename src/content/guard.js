@@ -4,7 +4,7 @@
 // the page only where it matters, and how much it says follows your mode:
 // a mark on a paid link, a date on an old story, a note on a tracked email,
 // a warning beside a swapped wallet address or a poisoned clipboard.
-import { rangerSvg } from '../shared/mark.js';
+import { rangerNode, rangerSvg } from '../shared/mark.js';
 import { ADDON, SCARCITY, SHAMING, addressKind, dateNote, emailTracker, gmailOriginal, paidLink, parseDate, replayVendor, unwrap } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
 import { countLinks, isRoundup, roundupLine } from '../shared/roundup.js';
@@ -34,7 +34,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       a[data-scout-aff]::after { content: '$'; display: inline-block; margin-left: 2px; vertical-align: super;
         font: 700 9px/1 ${FONT}; color: #a4741c; text-decoration: none; }
       .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font: 400 13px/18px ${FONT}; letter-spacing: normal; text-transform: none; }
-      .scout-roundup::before { content: '$'; margin-right: 6px; font-weight: 700; color: #a4741c; }
+      .scout-roundup svg, .scout-date svg { all: initial; display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; fill: currentColor; color: inherit; }
       .scout-date { all: initial; display: block; margin: 0 0 8px; color: color-mix(in srgb, var(--scout-ink, #1f1f1f) 66%, transparent); font: 400 13px/18px ${FONT}; }
       [data-scout-dark] { text-decoration: underline 2px dotted #c98a1b !important; text-underline-offset: 4px !important; }
       label[data-scout-dark], button[data-scout-dark], input[data-scout-dark] { outline: 1.5px dotted #c98a1b !important; outline-offset: 3px; text-decoration: none !important; }
@@ -362,7 +362,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       roundupNote.style.textAlign = getComputedStyle(h1).textAlign;
       h1.after(roundupNote);
     }
-    if (roundupNote.textContent !== text) roundupNote.textContent = text;
+    if (roundupNote.textContent !== text) roundupNote.replaceChildren(rangerNode(''), text);
     roundupNote.title = `Counted by Scout. Paid through: ${count.networks.slice(0, 6).join(', ')}. Each is marked with a small $.`;
   }
 
@@ -396,7 +396,8 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const chip = document.createElement('span');
     chip.className = 'scout-date';
     chip.style.setProperty('--scout-ink', getComputedStyle(anchor).color);
-    chip.textContent = note.text.replace(/\.$/, '');
+    chip.append(rangerNode(''), note.text.replace(/\.$/, ''));
+    chip.title = 'Added by Scout';
     anchor.before(chip);
   }
 
