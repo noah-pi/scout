@@ -16,7 +16,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
   // ---- What it's built with --------------------------------------------------
   function renderTech(r) {
     const box = $('tech-card');
-    const parts = [cardHead('Built with'), ...(r.total ? [] : [el('p', '', `Nothing Scout recognizes on ${r.host}.`)])];
+    const parts = [cardHead('What it’s built with'), ...(r.total ? [] : [el('p', '', `Nothing Scout recognizes on ${r.host}.`)])];
     for (const s of r.siblings) {
       const line = el('p', s.flagged ? 'tech-kin bad' : 'tech-kin', `Shares its ${s.shares[0]} with ${s.domain}, a shop you’ve visited${s.sameParts ? `, and is built from the same ${s.sameParts} parts` : ''}.${s.flagged ? ` Scout flagged that one: ${s.flagged}` : ''}`);
       parts.push(line);

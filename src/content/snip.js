@@ -22,9 +22,9 @@ import { UI } from './ui.js';
   style.textContent = `
 ${TOOL_CSS}
     :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; }
-    .shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .28); }
+    .shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .36); }
     .shade.clear { background: transparent; }
-    .box { position: fixed; outline: 1.5px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .42); display: none; cursor: move; }
+    .box { position: fixed; outline: 1.5px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .36); display: none; cursor: move; }
     .box.drawing { cursor: crosshair; }
     .h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid ${UI.blue}; border-radius: 2px; }
     .box.drawing .h { display: none; }
@@ -32,7 +32,7 @@ ${TOOL_CSS}
     .h[data-h="ne"], .h[data-h="sw"] { cursor: nesw-resize; }
     .h[data-h="n"], .h[data-h="s"] { cursor: ns-resize; }
     .h[data-h="e"], .h[data-h="w"] { cursor: ew-resize; }
-    .hover { position: fixed; outline: 2px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .28); display: none; pointer-events: none; }
+    .hover { position: fixed; outline: 2px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .36); display: none; pointer-events: none; }
     .size { position: fixed; padding: 3px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; display: none; pointer-events: none; white-space: nowrap; }
     .bar { cursor: default; }
     .actions { left: auto; bottom: auto; transform: none; display: none; padding: 6px 8px; }

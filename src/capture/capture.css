@@ -44,9 +44,9 @@ body:has(#image-view:not([hidden]) .toolbar:not([hidden])) .outputs { display: f
 
 .stage { position: relative; width: fit-content; max-width: calc(100% - 32px); margin: 24px auto 64px; box-shadow: 0 0 0 1px var(--border), 0 2px 12px rgba(0, 0, 0, .1); }
 canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; }
-.crop { position: absolute; outline: 1.5px solid #fff; outline-offset: -1px; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none;
-  background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)), linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)),
-    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)), linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35));
+.crop { position: absolute; outline: 1.5px solid #1a73e8; box-shadow: 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none;
+  background-image: linear-gradient(rgba(128,128,128,.55), rgba(128,128,128,.55)), linear-gradient(rgba(128,128,128,.55), rgba(128,128,128,.55)),
+    linear-gradient(rgba(128,128,128,.55), rgba(128,128,128,.55)), linear-gradient(rgba(128,128,128,.55), rgba(128,128,128,.55));
   background-size: 1px 100%, 1px 100%, 100% 1px, 100% 1px; background-position: 33.33% 0, 66.67% 0, 0 33.33%, 0 66.67%; background-repeat: no-repeat; }
 .ch { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #fff; border: 1.5px solid #1a73e8; border-radius: 2px; }
 .ch[data-h="nw"] { left: 0; top: 0; } .ch[data-h="n"] { left: 50%; top: 0; } .ch[data-h="ne"] { left: 100%; top: 0; } .ch[data-h="e"] { left: 100%; top: 50%; }
@@ -93,3 +93,4 @@ progress:not([hidden]) { display: block; }
 .cropping .outputs button.primary { background: var(--surface); border-color: var(--outline); color: var(--text); }
 body:not(:has(#image-view:not([hidden]) .toolbar:not([hidden]))) .bar { border-bottom: 1px solid var(--border); }
 input[type=number] { appearance: textfield; padding-right: 10px; }
+.cropping .bar .said { visibility: hidden; }

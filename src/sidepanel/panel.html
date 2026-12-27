@@ -208,7 +208,7 @@
     </section>
     <section data-log="sent">
       <h3 class="group-title">Sites Scout contacted</h3>
-      <ul class="group" id="receipts"></ul>
+      <div id="receipts"></div>
     </section>
   </main>
 
@@ -224,7 +224,7 @@
         <details class="mode-table">
           <summary>What each mode changes</summary>
           <table id="mode-table"></table>
-          <p class="footnote">Guards stay on in every mode. <button type="button" class="btn link" id="adjust-mode">Adjust each one</button></p>
+          <p class="footnote">Guards and desktop notifications stay on in every mode. <button type="button" class="btn link" id="adjust-mode">Adjust this mode</button></p>
         </details>
       </section>
       <ul class="group nav" id="settings-nav"></ul>
@@ -393,7 +393,7 @@
         <h3 class="group-title">Models</h3>
         <ul class="group">
           <li class="row"><span class="grow">Quick checks<small>Page checks, spoilers, fine print</small></span><select name="quickModel" aria-label="Model for quick checks"></select></li>
-          <li class="row"><span class="grow">Close reading<small>Ask Claude, thread analysis</small></span><select name="deepModel" aria-label="Model for close reading"></select></li>
+          <li class="row"><span class="grow">Close reading<small>Ask Claude, comment threads</small></span><select name="deepModel" aria-label="Model for close reading"></select></li>
         </ul>
         <h3 class="group-title">Daily limits</h3>
         <ul class="group">

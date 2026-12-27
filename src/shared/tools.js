@@ -41,7 +41,7 @@ export const TOOLS = [
   { id: 'outlet-lookup', group: 'understand', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding, leaning', sends: { kind: 'out', text: 'Domain to Wikidata', to: 'Wikidata' } },
   { id: 'earliest-check', group: 'understand', icon: 'history', label: 'First archived copy', about: 'The earliest saved copy against the page now', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
   { id: 'archive-open', group: 'understand', icon: 'versions', label: 'All archived copies', about: 'Every saved copy, and a rescue for dead links', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
-  { id: 'transcript-open', group: 'understand', icon: 'film', label: 'Transcript', about: 'Searchable, with timestamps and key moments', sends: { kind: 'ai', text: 'Key moments to Claude, or on device', to: 'Claude' } },
+  { id: 'transcript-open', group: 'understand', icon: 'film', label: 'Transcript', about: 'Searchable, with timestamps and key moments', sends: { kind: 'ai', text: 'Key moments to Claude, or on device', to: 'Claude, optional' } },
 
   { id: 'free-copy', group: 'understand', icon: 'unlock', label: 'Find free copy', about: 'A legal, free version of this paper, from a journal, archive or university', sends: { kind: 'out', text: 'The paper’s DOI to OpenAlex', to: 'OpenAlex' } },
   { id: 'tech-scan', group: 'understand', icon: 'layers', label: 'What it’s built with', about: 'Platform, add-ons, trackers, servers, and shops it shares IDs with', sends: local },

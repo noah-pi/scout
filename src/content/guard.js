@@ -67,10 +67,10 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       .alarm, .warn { background: var(--stop-paper); border-color: var(--stop-line); }
       .alarm .kicker, .warn .kicker { color: var(--stop-ink); }
       .alarm { top: 16px; right: 16px; width: min(420px, calc(100vw - 32px)); }
-      .alarm h2, .warn h2 { margin: 0 0 6px; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--stop-ink); }
+      .alarm h2, .warn h2 { margin: 0 0 6px; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--stop-title); }
       .alarm p, .warn p { margin: 0; }
       .alarm code { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--paper); font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
-      .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+      .actions { display: flex; gap: 8px; margin-top: 14px; }
       .alarm button, .warn button { border-color: var(--stop-line); }
       .alarm button.primary, .warn button.primary { background: var(--stop); border-color: var(--stop); color: var(--stop-paper); }
       .warn { width: min(430px, calc(100vw - 24px)); }
@@ -158,8 +158,8 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
        <h2>${title}</h2>
        <p>${body}</p>
        <div class="actions">
-         <button type="button" data-go>Continue to wallet</button>
          <button type="button" class="primary" data-cancel>Cancel request</button>
+         <button type="button" data-go>Continue to wallet</button>
        </div>`,
     );
     const done = (value) => {
@@ -181,9 +181,10 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
        <h2>This page tried to copy a command for you to run</h2>
        <p>Your clipboard is unchanged. Fake “verify you’re human” pages do this to install malware, so don’t paste or run anything it asks you to.</p>
        <code>${esc(command)}…</code>
-       <div class="actions"><button type="button">Close</button></div>`,
+       <div class="actions"><button type="button" class="primary" data-leave>Leave this page</button><button type="button" data-close>Close</button></div>`,
     );
-    el.querySelector('button').onclick = () => el.remove();
+    el.querySelector('[data-leave]').onclick = () => (history.length > 1 ? history.back() : location.replace('about:blank'));
+    el.querySelector('[data-close]').onclick = () => el.remove();
   }
 
   // ---- Wrapped links ------------------------------------------------------
@@ -280,7 +281,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         `<div class="kicker">${MARK} Scout checked what you pasted</div>
          <h2>This isn’t the address you copied</h2><p>${esc(swap.text)}</p>
          <dl class="pair"><dt>Copied</dt><dd class="was">${differing(swap.copied, text)}</dd><dt>Pasted</dt><dd>${differing(text, swap.copied)}</dd></dl>
-         <div class="actions"><button type="button" data-close>Close</button>${'value' in (field ?? {}) ? '<button type="button" class="primary" data-clear>Clear the field</button>' : ''}</div>`,
+         <div class="actions">${'value' in (field ?? {}) ? '<button type="button" class="primary" data-clear>Clear the field</button>' : ''}<button type="button" data-close>Close</button></div>`,
       );
       // Beside the field when there's room, so it stays in view; else below it.
       const size = el.getBoundingClientRect();

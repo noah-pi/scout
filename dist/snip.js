@@ -1,8 +1,8 @@
 (()=>{var b={blue:"#1a73e8",blueSoft:"rgba(26, 115, 232, .10)",ink:"#1f1f1f",muted:"#5e5e5e",line:"#c4c7c5",surface:"#ffffff",note:"#b06000",stop:"#b3261e",font:"system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"};var F=`
   :host { color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #dfe1e5; --edge: #c4c7c5; --quiet: #5e5e5e; --blue: #0b57d0; --on-blue: #fff; --blue-soft: rgba(26, 115, 232, .12); --field: #f3f5f9;
-    --stop: #b3261e; --stop-paper: #fce8e6; --stop-line: #f2b8b5; --stop-ink: #8c1d18; --warn: #8a5a00; --shadow: 0 1px 3px rgba(0,0,0,.14), 0 10px 28px -8px rgba(0,0,0,.28); }
+    --stop: #b3261e; --stop-paper: #fce8e6; --stop-line: #f2b8b5; --stop-ink: #8c1d18; --stop-title: #8c1d18; --warn: #8a5a00; --shadow: 0 1px 3px rgba(0,0,0,.14), 0 10px 28px -8px rgba(0,0,0,.28); }
   @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #2a2a2b; --line: #48494b; --edge: #5f6368; --quiet: #b4b7bb; --blue: #a8c7fa; --on-blue: #062e6f; --blue-soft: rgba(168, 199, 250, .16); --field: #37393b;
-    --stop: #f2b8b5; --stop-paper: #3b2220; --stop-line: #7d3a35; --stop-ink: #f9dedc; --warn: #f5c26b; --shadow: 0 1px 3px rgba(0,0,0,.4), 0 10px 28px -8px rgba(0,0,0,.6); } }
+    --stop: #f2b8b5; --stop-paper: #3b2220; --stop-line: #7d3a35; --stop-ink: #f9dedc; --stop-title: #f2b8b5; --warn: #f5c26b; --shadow: 0 1px 3px rgba(0,0,0,.4), 0 10px 28px -8px rgba(0,0,0,.6); } }
   * { box-sizing: border-box; font-family: ${b.font}; -webkit-font-smoothing: antialiased; }
   [hidden] { display: none !important; }
   .bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 24px); min-height: 46px; padding: 6px 8px 6px 16px;
@@ -20,9 +20,9 @@
   button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }`;(()=>{if(document.getElementById("scout-snip"))return;let u=document.createElement("div");u.id="scout-snip";let m=u.attachShadow({mode:"closed"}),O=document.createElement("style");O.textContent=`
 ${F}
     :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; }
-    .shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .28); }
+    .shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .36); }
     .shade.clear { background: transparent; }
-    .box { position: fixed; outline: 1.5px solid ${b.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .42); display: none; cursor: move; }
+    .box { position: fixed; outline: 1.5px solid ${b.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .36); display: none; cursor: move; }
     .box.drawing { cursor: crosshair; }
     .h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid ${b.blue}; border-radius: 2px; }
     .box.drawing .h { display: none; }
@@ -30,7 +30,7 @@ ${F}
     .h[data-h="ne"], .h[data-h="sw"] { cursor: nesw-resize; }
     .h[data-h="n"], .h[data-h="s"] { cursor: ns-resize; }
     .h[data-h="e"], .h[data-h="w"] { cursor: ew-resize; }
-    .hover { position: fixed; outline: 2px solid ${b.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .28); display: none; pointer-events: none; }
+    .hover { position: fixed; outline: 2px solid ${b.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .36); display: none; pointer-events: none; }
     .size { position: fixed; padding: 3px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; display: none; pointer-events: none; white-space: nowrap; }
     .bar { cursor: default; }
     .actions { left: auto; bottom: auto; transform: none; display: none; padding: 6px 8px; }

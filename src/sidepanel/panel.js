@@ -170,7 +170,12 @@ async function render() {
   fillSettings(settings);
 
   const sent = receipts.filter((r) => !r.dryRun);
-  $('receipts').replaceChildren(...(sent.length ? byDay(sent).flatMap(([day, rows]) => [li('row act-day in', day), ...rows.map(receiptRow)]) : [empty('No outside site yet.')]));
+  const group = (...rows) => {
+    const ul = el('ul', 'group');
+    ul.append(...rows);
+    return ul;
+  };
+  $('receipts').replaceChildren(...(sent.length ? byDay(sent).flatMap(([day, rows]) => [el('p', 'act-day', day), group(...rows.map(receiptRow))]) : [group(empty('No outside site yet.'))]));
   renderSummaries(state);
 }
 
@@ -916,7 +921,7 @@ const GUARDS = {
     ['unwrap', 'Unwrap tracked links', 'Skips the redirects Google, Facebook and YouTube log clicks through.'],
     ['clipboard', 'Clipboard guard', 'Stops fake CAPTCHAs from planting a command for you to paste.'],
     ['addresses', 'Wallet address check', 'Warns if a pasted crypto address isn’t the one you copied.'],
-    ['downloads', 'Download check', 'Holds disguised files from pages Scout warned about.'],
+    ['downloads', 'Download check', 'Holds disguised files from pages Scout flagged.'],
     ['notifications', 'Hold back notification prompts', 'Ones that arrive before you’ve clicked anything.'],
     ['replayBlock', 'Block session recording', 'Hotjar, FullStory, Clarity and the like.'],
     ['ipLoggers', 'Stop IP-logging links', 'Grabify and the like. You can still open one.'],
@@ -934,8 +939,8 @@ const GUARDS = {
     ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site, and a count under “best of” headlines.'],
     ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
     ['emailMarks', 'Mark tracked emails (Gmail)', 'Names the tracker that reports your opens.'],
-    ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked add-ons.'],
-    ['pageTools', 'Tools on the page', 'Grab, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
+    ['darkPatternMarks', 'Outline dark patterns', 'Fake countdowns and scarcity, pre-ticked extras.'],
+    ['pageTools', 'Tools on the page', 'Grab table, Cite, Transcript or Find free copy when you point at a table, select text on an article, pause a video, or point at a paper’s title.'],
     ['badgeCount', 'Count blocks on the icon', 'A gray number on quiet pages.'],
     ['unreadDot', 'Blue dot for unseen warnings', 'Until you open the panel.'],
     ['desktopAlerts', 'Desktop notifications', 'For a serious warning in a background tab, or an edit to a watched story. Six a day at most.'],
@@ -952,7 +957,7 @@ const GUARDS = {
     ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site’s domain to Wikidata.'],
   ],
   feeds: [
-    ['feedLimit', 'Daily feed limit', 'Minutes a day on each feed site (YouTube, X, Instagram, TikTok, Reddit…). 0 is off.', 'number'],
+    ['feedLimit', 'Daily feed limit', 'Minutes a day on each feed site (YouTube, X, Instagram, TikTok, Reddit…).', 'number'],
   ],
 };
 
@@ -969,7 +974,7 @@ function guardRow([key, label, about, kind], value) {
     return li('row', text, sel);
   }
   if (kind === 'number') {
-    const input = Object.assign(el('input'), { type: 'number', min: 0, max: 600, step: 5, value });
+    const input = Object.assign(el('input'), { type: 'number', min: 0, max: 600, step: 5, value: value || '', placeholder: 'Off' });
     input.setAttribute('aria-label', label);
     input.onchange = () => save(Number(input.value));
     return li('row', text, input);
@@ -993,6 +998,7 @@ function renderModeTable(mode) {
   head.append(hr);
   const body = el('tbody');
   for (const [key, label] of GUARDS.visible) {
+    if (modes.every(([, m]) => m[key] === modes[0][1][key])) continue; // the same in all three
     const tr = el('tr');
     tr.append(el('th', '', label));
     for (const [, m] of modes) {

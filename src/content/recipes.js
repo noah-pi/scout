@@ -163,15 +163,15 @@ function detect() {
 }
 
 const CSS = `
-  :host { all: initial; color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #e3e3e3; --quiet: #5e5e5e; --blue: #0b57d0; --blue-soft: #d3e3fd; --on-blue-soft: #041e49; --field: #f3f5f9; }
-  @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #1f1f1f; --line: #3c3d3f; --quiet: #b4b7bb; --blue: #a8c7fa; --blue-soft: #004a77; --on-blue-soft: #d3e3fd; --field: #2a2a2b; } }
+  :host { all: initial; color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #e3e3e3; --quiet: #5e5e5e; --blue: #0b57d0; --blue-soft: #d3e3fd; --on-blue-soft: #041e49; --edge: #c4c7c5; --field: #f3f5f9; }
+  @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #1f1f1f; --line: #3c3d3f; --quiet: #b4b7bb; --blue: #a8c7fa; --blue-soft: #004a77; --on-blue-soft: #d3e3fd; --edge: #5f6368; --field: #2a2a2b; } }
   * { box-sizing: border-box; }
   .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 14px 8px 24px; border-bottom: 1px solid var(--line);
     background: var(--field); font: 500 13px/1.3 ${UI.font}; color: var(--ink); }
   .mark { width: 16px; height: 16px; flex: none; }
   .mark path { fill: var(--quiet); }
   .title { font-weight: 600; margin-right: auto; }
-  button { all: initial; box-sizing: border-box; cursor: pointer; font: 500 13px/1.3 ${UI.font}; color: var(--ink); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); }
+  button { all: initial; box-sizing: border-box; cursor: pointer; font: 500 13px/1.3 ${UI.font}; color: var(--ink); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge, #c4c7c5); background: none; }
   button:hover { background: var(--field); border-color: var(--quiet); }
   button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   button[aria-pressed="true"] { background: var(--blue-soft); border-color: transparent; color: var(--on-blue-soft); }
@@ -206,6 +206,7 @@ const CSS = `
   .foot { margin: 16px 0 0; font-size: 12px; color: var(--quiet); }
   .notes { padding: 14px 24px 20px; background: var(--field); color: var(--ink); border-top: 1px solid var(--line); font: 15px/1.55 ${UI.font}; }
   .notes summary { cursor: pointer; font: 600 16px/1.3 ${UI.font}; padding: 4px 0; }
+  .notes summary { display: flex; align-items: center; gap: 4px; list-style: none; } .notes summary::after { content: ''; width: 7px; height: 7px; margin: 0 0 0 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s; } .notes[open] summary::after { transform: rotate(45deg) translate(-2px, -2px); }
   .notes h4 { margin: 14px 0 4px; }
   .notes h5 { font-size: 13px; margin: 10px 0 2px; }
   .notes p { margin: 0 0 8px; }

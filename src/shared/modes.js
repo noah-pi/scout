@@ -18,7 +18,7 @@ export const MODES = {
   },
   balanced: {
     label: 'Balanced',
-    about: 'Marks what matters on the page. One line the first time you visit a site.',
+    about: 'Marks what matters on the page, and says what it handled on your first visit.',
     toasts: 'first',
     originLines: true,
     affiliateMarks: true,

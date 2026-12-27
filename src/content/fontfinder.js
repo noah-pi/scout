@@ -12,7 +12,7 @@ if (!globalThis.__scoutFont) {
   const root = host.attachShadow({ mode: 'open' });
   const tip = h('div', { className: 'tip', hidden: true });
   const cards = h('div');
-  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout font finder' }, h('b', {}, 'Fonts'), h('span', { className: 'hint' }, 'Click text to keep its details'), h('button', { type: 'button', onclick: () => done() }, 'Done'));
+  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout font finder' }, h('b', {}, 'Find a font'), h('span', { className: 'hint' }, 'Click text to keep its details'), h('button', { type: 'button', onclick: () => done() }, 'Done'));
   root.append(
     h('style', {}, `${TOOL_CSS}
     .tip { position: fixed; padding: 6px 10px; border-radius: 8px; background: #1f1f1f; color: #fff; font-size: 12.5px; line-height: 1.35; white-space: nowrap; box-shadow: 0 6px 18px -6px rgba(0,0,0,.5); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }

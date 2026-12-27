@@ -251,7 +251,7 @@ if (!globalThis.__scoutGrab) {
       h('div', { className: 'foot' },
         h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Add address and time'),
         h('label', { title: 'Sends this page’s address to the Internet Archive when you save' }, withArchive, 'Add archive link'),
-        h('span', { className: 'grow' }), copy, save),
+        h('span', { className: 'grow' }), save, copy),
     );
     // The page's own shortcuts don't hear what's typed here.
     for (const t of ['keydown', 'keyup', 'keypress']) sheet.addEventListener(t, (e) => e.key !== 'Escape' && e.stopPropagation());
@@ -259,7 +259,7 @@ if (!globalThis.__scoutGrab) {
     status.textContent = rows.length > 30 ? 'First 30 shown.' : '';
     chrome.storage.local.get('shields').then(({ shields }) => (withArchive.checked = shields?.everyday?.citeArchive !== false));
     draw();
-    save.focus();
+    save.focus({ focusVisible: false });
   }
 
   function onKey(e) {

@@ -1,8 +1,8 @@
 (()=>{var M={blue:"#1a73e8",blueSoft:"rgba(26, 115, 232, .10)",ink:"#1f1f1f",muted:"#5e5e5e",line:"#c4c7c5",surface:"#ffffff",note:"#b06000",stop:"#b3261e",font:"system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"};var O=`
   :host { color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #dfe1e5; --edge: #c4c7c5; --quiet: #5e5e5e; --blue: #0b57d0; --on-blue: #fff; --blue-soft: rgba(26, 115, 232, .12); --field: #f3f5f9;
-    --stop: #b3261e; --stop-paper: #fce8e6; --stop-line: #f2b8b5; --stop-ink: #8c1d18; --warn: #8a5a00; --shadow: 0 1px 3px rgba(0,0,0,.14), 0 10px 28px -8px rgba(0,0,0,.28); }
+    --stop: #b3261e; --stop-paper: #fce8e6; --stop-line: #f2b8b5; --stop-ink: #8c1d18; --stop-title: #8c1d18; --warn: #8a5a00; --shadow: 0 1px 3px rgba(0,0,0,.14), 0 10px 28px -8px rgba(0,0,0,.28); }
   @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #2a2a2b; --line: #48494b; --edge: #5f6368; --quiet: #b4b7bb; --blue: #a8c7fa; --on-blue: #062e6f; --blue-soft: rgba(168, 199, 250, .16); --field: #37393b;
-    --stop: #f2b8b5; --stop-paper: #3b2220; --stop-line: #7d3a35; --stop-ink: #f9dedc; --warn: #f5c26b; --shadow: 0 1px 3px rgba(0,0,0,.4), 0 10px 28px -8px rgba(0,0,0,.6); } }
+    --stop: #f2b8b5; --stop-paper: #3b2220; --stop-line: #7d3a35; --stop-ink: #f9dedc; --stop-title: #f2b8b5; --warn: #f5c26b; --shadow: 0 1px 3px rgba(0,0,0,.4), 0 10px 28px -8px rgba(0,0,0,.6); } }
   * { box-sizing: border-box; font-family: ${M.font}; -webkit-font-smoothing: antialiased; }
   [hidden] { display: none !important; }
   .bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 24px); min-height: 46px; padding: 6px 8px 6px 16px;
@@ -26,7 +26,7 @@
   </style>
   <div class="box" hidden></div><div class="tag" hidden></div><div class="likes"></div>
   <div class="bar" role="toolbar" aria-label="Scout zapper">
-    <b>Zap</b><span class="hint" role="status">Click what you want gone</span>
+    <b>Zap an element</b><span class="hint" role="status">Click what you want gone</span>
     <button type="button" data-do="bigger" title="Take in more (\u2191)">Bigger</button>
     <button type="button" data-do="smaller" title="Take in less (\u2193)">Smaller</button>
     <button type="button" data-do="all" title="Hide everything like it (A)" hidden>Hide all</button>

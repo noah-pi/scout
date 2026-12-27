@@ -47,7 +47,7 @@ test('a sealed, self-signed camera capture verifies; its signer is not on the tr
   const r = await check('/sealed.jpg');
   assert.equal(r.tone, 'captured', JSON.stringify(r));
   assert.match(r.lines[0], /Signed by Source Kit/);
-  assert.match(r.lines[1], /isn't on the C2PA trust list/);
+  assert.match(r.lines[1], /isn’t on the C2PA trust list/);
 });
 
 test('an edited picture and an edited credential are told apart', async () => {

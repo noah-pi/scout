@@ -22,7 +22,7 @@ if (!globalThis.__scoutZap) {
   </style>
   <div class="box" hidden></div><div class="tag" hidden></div><div class="likes"></div>
   <div class="bar" role="toolbar" aria-label="Scout zapper">
-    <b>Zap</b><span class="hint" role="status">Click what you want gone</span>
+    <b>Zap an element</b><span class="hint" role="status">Click what you want gone</span>
     <button type="button" data-do="bigger" title="Take in more (↑)">Bigger</button>
     <button type="button" data-do="smaller" title="Take in less (↓)">Smaller</button>
     <button type="button" data-do="all" title="Hide everything like it (A)" hidden>Hide all</button>
