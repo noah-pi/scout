@@ -170,8 +170,18 @@ async function render() {
   fillSettings(settings);
 
   const sent = receipts.filter((r) => !r.dryRun);
-  $('receipts').replaceChildren(...(sent.length ? sent.map(receiptRow) : [empty('No outside site yet.')]));
+  $('receipts').replaceChildren(...(sent.length ? byDay(sent).flatMap(([day, rows]) => [li('row act-day in', day), ...rows.map(receiptRow)]) : [empty('No outside site yet.')]));
   renderSummaries(state);
+}
+
+function byDay(rows) {
+  const days = new Map();
+  for (const r of rows) {
+    const day = new Date(r.at).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(r);
+  }
+  return [...days];
 }
 
 function receiptRow(r) {
@@ -247,7 +257,7 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
   const e = shields.everyday ?? {};
   sum('streaming', [e.ratings ? 'Ratings on' : 'Ratings off', e.recipes ? 'recipe filter on' : 'recipe filter off'].join(' · '));
   sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
-  sum('research', [e.citeArchive ? 'Archives what you cite' : 'Cites without archiving', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
+  sum('research', [e.citeArchive ? 'Adds archive links' : 'No archive links', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
   sum('ai', settings.cloud || (spoilers.enabled && spoilers.mode === 'ai') ? `Claude checks some pages · ${dollars(spend.usd)} today` : settings.hasKey ? 'Claude answers only when asked' : 'No key added', false);
   const broad = extensions.filter((e) => e.broad).length;
@@ -631,7 +641,7 @@ function renderCalm(tab, shields, rules) {
     }),
   );
   $('ai-labels').checked = shields.aiLabels !== false;
-  $('ai-platforms').textContent = `By each platform’s own label: ${rules.platforms.join(', ')}`;
+  $('ai-platforms').textContent = `By each platform’s own label: ${rules.platforms.join(', ')}.`;
   const rulesDay = rules.updated ? new Date(`${String(rules.updated).slice(0, 10)}T12:00`).toLocaleDateString([], { month: 'long', day: 'numeric' }) : 'on an unknown date';
   $('rules-status').textContent = rules.error
     ? `Updated ${rulesDay}. The last check failed: ${rules.error}`
@@ -932,7 +942,7 @@ const GUARDS = {
   ],
   optin: [
     ['forgetOnClose', 'Forget sites when you close them', 'Clears cookies a minute after a site’s last tab closes, which signs you out. Trusted sites are kept.'],
-    ['stripAffiliate', 'Strip affiliate and referral codes too', 'Amazon tags, Substack referrals and the like. They pay the site or a friend rather than track you.'],
+    ['stripAffiliate', 'Strip affiliate and referral codes', 'Amazon tags, Substack referrals and the like. They pay the site or a friend rather than track you.'],
   ],
   // Off until you ask, each beside the settings it belongs with.
   video: [
@@ -1105,18 +1115,12 @@ async function renderActivity() {
   const items = await ask({ type: 'getActivity' });
   const list = $('activity-list');
   if (!items.length) return list.replaceChildren(el('p', 'footnote', 'Nothing yet. When Scout steps in, it says so here.'));
-  const days = new Map();
-  for (const a of items.slice(0, 200)) {
-    const d = new Date(a.at).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-    if (!days.has(d)) days.set(d, []);
-    days.get(d).push(a);
-  }
   const out = [];
-  for (const [d, rows] of days) {
+  for (const [d, rows] of byDay(items.slice(0, 200))) {
     out.push(el('p', 'act-day', d));
     const ul = el('ul', 'group');
     ul.append(...rows.map((a) => {
-      const row = li(`row act ${a.tone ?? ''}`, el('span', 'dot'), el('span', '', a.text), el('span', 'when', time(a.at)));
+      const row = li(`row act ${a.tone ?? ''}`, el('span', 'what', a.text), el('span', 'when', time(a.at)));
       if (a.host) row.append(el('span', 'where', a.host));
       return row;
     }));

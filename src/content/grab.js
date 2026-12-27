@@ -126,7 +126,7 @@ if (!globalThis.__scoutGrab) {
     const withSrc = h('input', { type: 'checkbox', checked: true });
     const withArchive = h('input', { type: 'checkbox', checked: true });
     withSrc.onchange = () => (withArchive.disabled = !withSrc.checked);
-    const more = h('button', { type: 'button', className: 'text', onclick: () => (busy ? (busy = false) : getMore()) }, next ? 'Get next pages' : 'Scroll for more');
+    const more = h('button', { type: 'button', className: 'text', onclick: () => (busy ? (busy = false) : getMore()) }, next ? 'Get next pages' : 'Load more rows');
     const save = h('button', { type: 'button', className: 'primary', onclick: () => saveCsv() }, 'Save CSV');
     const copy = h('button', { type: 'button', onclick: () => copyRows() }, 'Copy');
 
@@ -158,7 +158,7 @@ if (!globalThis.__scoutGrab) {
         status.textContent = `Stopped: ${error.message}`;
       }
       busy = false;
-      more.textContent = next ? 'Get next pages' : 'Scroll for more';
+      more.textContent = next ? 'Get next pages' : 'Load more rows';
       draw();
     }
 
@@ -249,7 +249,7 @@ if (!globalThis.__scoutGrab) {
       h('div', { className: 'head' }, count, status, more, h('button', { type: 'button', className: 'text', onclick: () => restart() }, 'Pick another'), h('button', { type: 'button', className: 'x', title: 'Close', 'aria-label': 'Close', onclick: () => done() }, '×')),
       h('div', { className: 'scroll' }, table),
       h('div', { className: 'foot' },
-        h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Add source and time'),
+        h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Add address and time'),
         h('label', { title: 'Sends this page’s address to the Internet Archive when you save' }, withArchive, 'Add archive link'),
         h('span', { className: 'grow' }), copy, save),
     );

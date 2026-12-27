@@ -259,7 +259,7 @@
       <h3 class="group-title">Backup</h3>
       <ul class="group">
         <li class="row buttons">
-          <span class="grow secondary">Trusted sites and dismissed warnings</span>
+          <span class="grow">Trust and dismissals</span>
           <button type="button" class="btn tonal small" id="export">Export</button>
           <label class="btn tonal small">Import<input id="import" type="file" accept="application/json" hidden></label>
         </li>
@@ -274,16 +274,12 @@
         <li><label class="row switch"><span><span id="ai-labels-label">Hide AI-labeled posts</span><small id="ai-platforms" class="secondary"></small></span><input type="checkbox" role="switch" id="ai-labels"></label></li>
         <li><label class="row switch"><span>Fold AI-heavy search results</span><input type="checkbox" role="switch" id="slop-enabled"></label></li>
       </ul>
-      <ul class="group">
-        <li class="row buttons"><span class="grow">Rules for what to hide<small id="rules-status"></small></span><button type="button" class="btn tonal small" id="rules-refresh">Check</button></li>
-      </ul>
-      <p class="footnote warn" id="rule-rot" hidden></p>
 
       <h3 class="group-title">Search results</h3>
       <ul class="group">
         <li><label class="row switch"><span>Wikipedia first<small>Lifts the Wikipedia result to the top on Google, Bing, DuckDuckGo, Brave Search and Startpage.</small></span><input type="checkbox" role="switch" id="ev-wikiFirst"></label></li>
         <li class="row"><span class="grow">Wikipedia language<small>A code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
-        <li class="row field stacked"><span>Then move up<small>Other sites, in order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
+        <li class="row field stacked"><span>Other sites to move up<small>In order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
         <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed in the Log.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
         <li><label class="row switch"><span>“View image” on Google Images<small>A button on the opened picture that goes straight to the full-size file.</small></span><input type="checkbox" role="switch" id="ev-viewImage"></label></li>
       </ul>
@@ -317,6 +313,11 @@
         <label>Also catch<input name="aliases" placeholder="Names, places"></label>
         <button type="submit" class="btn tonal small">Add</button>
       </form>
+      <h3 class="group-title">Hiding rules</h3>
+      <ul class="group">
+        <li class="row buttons"><span class="grow">For Calm and AI labels<small id="rules-status"></small></span><button type="button" class="btn tonal small" id="rules-refresh">Check now</button></li>
+      </ul>
+      <p class="footnote warn" id="rule-rot" hidden></p>
     </section>
 
     <section class="sub-page" data-sub="streaming" data-title="Streaming and recipes" data-icon="film" hidden>
@@ -357,7 +358,7 @@
     <section class="sub-page" data-sub="research" data-title="Citations and archive" data-icon="quote" hidden>
       <ul class="group">
         <li class="row"><span class="grow">Citation style</span><select id="ev-citeStyle" aria-label="Default citation style"></select></li>
-        <li><label class="row switch"><span>Archive pages you cite<small>Asks the Internet Archive for a fresh copy and puts its link in the citation. Sends the page’s address there.</small></span><input type="checkbox" role="switch" id="ev-citeArchive"></label></li>
+        <li><label class="row switch"><span>Archive links in citations and tables<small>Archive and cite, and Grab table, ask the Internet Archive for a fresh copy and add its link. Sends the page’s address there.</small></span><input type="checkbox" role="switch" id="ev-citeArchive"></label></li>
         <li><label class="row switch"><span>Archive history when the panel opens<small>First archived, how many versions, last copy. Sends each page’s address to the Internet Archive as you open the panel on it.</small></span><input type="checkbox" role="switch" id="ev-waybackAuto"></label></li>
       </ul>
     </section>

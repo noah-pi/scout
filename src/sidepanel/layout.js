@@ -76,7 +76,7 @@ export function setResult(id, text) {
 }
 
 // The citation list belongs to the Cite tools, under Keep.
-elsewhere.before($('citations-section'));
+elsewhere.after($('citations-section'));
 
 // Changes a tool's visible label without disturbing its icon and chip.
 export function setLabel(id, text) {
@@ -225,7 +225,8 @@ $('settings-search').addEventListener('input', (e) => {
   for (const page of pages) {
     page.hidden = false;
     let inPage = 0;
-    const titleHit = page.dataset.title.toLowerCase().includes(q);
+    // A page's own name finds its settings only when that's the whole search.
+    const titleHit = page.dataset.title.toLowerCase() === q;
     for (const list of page.querySelectorAll('ul.group, form.form')) {
       let inList = 0;
       for (const item of list.querySelectorAll(':scope > li')) {

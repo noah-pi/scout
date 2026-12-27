@@ -28,7 +28,7 @@ if (!globalThis.__scoutZap) {
     <button type="button" data-do="all" title="Hide everything like it (A)" hidden>Hide all</button>
     <button type="button" data-do="undo" title="Put the last one back (Z)" hidden>Undo</button>
     <label title="Keep it hidden each time you come back"><input type="checkbox" checked> Every visit</label>
-    <button type="button" class="primary" data-do="done" title="Esc">Done</button>
+    <button type="button" data-do="done" title="Esc">Done</button>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const box = $('.box');

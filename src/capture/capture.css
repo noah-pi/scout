@@ -89,5 +89,7 @@ progress:not([hidden]) { display: block; }
   .stage { box-shadow: none; margin: 0; max-width: 100%; }
 }
 .step .fact { font-size: 13px; color: var(--text-dim); }
-.cropping .toolbar :is(.swatches, #width, .swatches ~ select), .cropping .toolbar .rule:has(+ .swatches) { display: none; }
+.cropping .toolbar :is(.swatches, #width), .cropping .toolbar .rule:has(+ .swatches) { visibility: hidden; }
 .cropping .outputs button.primary { background: var(--surface); border-color: var(--outline); color: var(--text); }
+body:not(:has(#image-view:not([hidden]) .toolbar:not([hidden]))) .bar { border-bottom: 1px solid var(--border); }
+input[type=number] { appearance: textfield; padding-right: 10px; }

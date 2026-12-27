@@ -40,7 +40,6 @@ function style() {
     .${HIDDEN}[data-scout-size='tall'] > .scout-spoiler-label { position: sticky; top: 40vh; inset: auto; height: 0; overflow: visible; }
     .${HIDDEN} > .scout-spoiler-label > span { color-scheme: light dark; display: inline-flex; align-items: baseline; gap: 6px; max-width: calc(100% - 12px);
       padding: 6px 13px; border-radius: 999px; background: light-dark(#fff, #2a2a2b); border: 1px solid light-dark(#dfe1e5, #48494b);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .14), 0 10px 28px -8px rgba(0, 0, 0, .28);
       color: light-dark(#1f1f1f, #e3e3e3) !important; text-shadow: none !important;
       font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -49,7 +48,7 @@ function style() {
     .${HIDDEN}[data-scout-size='compact'] > .scout-spoiler-label b { display: none; }
     .${HIDDEN} > .scout-spoiler-label u { color-scheme: light dark; font: inherit; text-decoration: none; color: light-dark(#5e5e5e, #b4b7bb) !important; text-shadow: none !important; }
     .${HIDDEN} > .scout-spoiler-label b { color-scheme: light dark; font: inherit; color: light-dark(#1f1f1f, #e3e3e3) !important; text-shadow: none !important; overflow: hidden; text-overflow: ellipsis; }
-    .${HIDDEN} > .scout-spoiler-label i { color-scheme: light dark; font: inherit; font-style: normal; font-weight: 700; color: light-dark(#0b57d0, #a8c7fa) !important; text-shadow: none !important; }
+    .${HIDDEN} > .scout-spoiler-label i { color-scheme: light dark; font: inherit; font-style: normal; font-weight: 600; margin-left: 4px; padding-left: 10px; border-left: 1px solid light-dark(#dfe1e5, #48494b); color: light-dark(#0b57d0, #a8c7fa) !important; text-shadow: none !important; }
   `;
   (document.head ?? document.documentElement).append(css);
 }
@@ -104,7 +103,7 @@ function hide(passage, titles) {
   // An ink capsule over the veiled story: SPOILER: Severance  Show.
   const chip = document.createElement('span');
   const kicker = document.createElement('u');
-  kicker.textContent = 'Spoiler: ';
+  kicker.textContent = 'Spoiler';
   const name = document.createElement('b');
   name.textContent = what;
   const show = document.createElement('i');

@@ -18,7 +18,7 @@ main.t-main { padding: 0; }
 .t-follow input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
 .t-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0 2px; }
 .t-tools .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.t-tools select { max-width: none; width: 112px; height: 30px; padding: 0 28px 0 12px; }
+.t-tools select { max-width: none; width: 112px; height: 32px; padding: 0 28px 0 14px; border-radius: 999px; font-weight: 500; }
 .t-tools { display: grid; gap: 8px; position: sticky; top: 48px; background: var(--bg); padding: 4px 0 8px; z-index: 2; border-bottom: 1px solid var(--border); }
 .t-count { font-size: 11.5px; color: var(--text-faint); flex: none; }
 .t-count:empty { display: none; }

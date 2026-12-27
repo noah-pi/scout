@@ -166,7 +166,7 @@ const CSS = `
   :host { all: initial; color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #e3e3e3; --quiet: #5e5e5e; --blue: #0b57d0; --blue-soft: #d3e3fd; --on-blue-soft: #041e49; --field: #f3f5f9; }
   @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #1f1f1f; --line: #3c3d3f; --quiet: #b4b7bb; --blue: #a8c7fa; --blue-soft: #004a77; --on-blue-soft: #d3e3fd; --field: #2a2a2b; } }
   * { box-sizing: border-box; }
-  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line);
+  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 14px 8px 24px; border-bottom: 1px solid var(--line);
     background: var(--field); font: 500 13px/1.3 ${UI.font}; color: var(--ink); }
   .mark { width: 16px; height: 16px; flex: none; }
   .mark path { fill: var(--quiet); }

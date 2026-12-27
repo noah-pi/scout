@@ -82,6 +82,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       .box { position: absolute; border: 1.5px dashed var(--tone); border-radius: 4px; pointer-events: none; }
       .box span { position: absolute; top: 4px; left: 4px; padding: 2px 8px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); color: var(--ink);
         font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+      .legend .x { margin: -6px -8px -6px auto; }
       .legend { right: 16px; bottom: 16px; width: 260px; }
     </style>`;
     (document.body ?? document.documentElement).append(layer);
@@ -150,7 +151,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const title = verdict.listed ? 'This site is on a crypto-phishing list' : (WALLET_TITLES[decoded?.kind] ?? 'Read this before you sign');
     const body = verdict.listed
       ? `${esc(verdict.listedBy ?? 'A public phishing list')} names ${esc(host)} as a wallet-draining scam.${decoded?.text ? ` ${esc(decoded.text)}` : ''}`
-      : `${esc(decoded?.text ?? 'This request can move what you hold.')} You haven’t marked ${esc(host)} as trusted.`;
+      : `${esc(decoded?.text ?? 'This request can move what you hold.')}`;
     const el = card(
       'alarm',
       `<div class="kicker">${MARK} Scout paused a wallet request</div>
@@ -556,12 +557,12 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     const unseen = blocked.filter((b) => b.list !== 'ads').length;
     // Every tracker once, seen or not, and Scout's own additions to the page.
     counts.trackers = Math.max(unseen, counts.trackers ?? 0);
-    const tally = [...Object.entries(counts).map(([k, n]) => [names[k], n]), ['Affiliate links marked', guards.affiliateMarks && !quiet ? facts.affiliates.total : 0], ['Date added', document.querySelectorAll('.scout-date').length]].filter(([, n]) => n);
+    const tally = [...Object.entries(counts).map(([k, n]) => [names[k], n]), ['Affiliate links marked', guards.affiliateMarks && !quiet ? facts.affiliates.total : 0], ['Publish date added', document.querySelectorAll('.scout-date').length && ' ']].filter(([, n]) => n);
     const rows = tally.map(([k, n]) => `<div class="row"><span class="n">${k}</span><span class="v">${n}</span></div>`).join('');
     const legend = card(
       'legend',
-      `<div class="kicker">${MARK} Scout’s changes to this page</div>${rows || '<div class="row"><span class="n">Nothing visible to mark</span></div>'}
-       <div class="actions"><button type="button">Close</button></div>`,
+      `<div class="kicker">${MARK} Scout’s changes to this page<button type="button" class="x" title="Close" aria-label="Close">×</button></div>${rows || '<div class="row"><span class="n">Nothing visible to mark</span></div>'}
+`,
     );
     legend.querySelector('button').onclick = () => setXray(false);
   }
