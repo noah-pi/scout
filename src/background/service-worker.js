@@ -31,6 +31,7 @@ import { installTech, stackOf } from './tech.js';
 import { installGrab } from './grab.js';
 import { installVideo } from './video.js';
 import { installPapers } from './papers.js';
+import { installSaveImage } from './save-image.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -324,6 +325,9 @@ chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url, timeStamp }
     // Already set up for this page by an event that arrived first: keep it.
     if (current.host === new URL(url).hostname && current.committedAt >= timeStamp - 50) {
       current.committedAt = Math.min(current.committedAt, Math.floor(timeStamp));
+      // That event knew only the site, and the page's full address is needed to
+      // tell whether you've moved on.
+      current.url = url;
       return reassess(tabId, current);
     }
     return reassess(tabId, await freshTab(url, timeStamp));
@@ -887,6 +891,7 @@ installTech({ handlers });
 installGrab({ handlers });
 installVideo({ handlers });
 installPapers({ handlers });
+installSaveImage({ handlers });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'toggle-xray' && tab?.id) handlers.xray({ tabId: tab.id });
