@@ -35,7 +35,7 @@ export const TOOLS = [
   { id: 'cap-tabs', bar: 'Tabs to PDF', group: 'capture', scope: 'many', icon: 'stack', label: 'All tabs as one PDF', about: 'Every tab in this window, joined', sends: local },
   { id: 'cap-list-open', bar: 'Links to PDFs', group: 'capture', scope: 'many', icon: 'list', label: 'Links as PDFs', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address', to: 'Each site' } },
 
-  { id: 'investigate', group: 'understand', icon: 'spark', label: 'Investigate', about: 'A careful read of this page', sends: { kind: 'ai', text: 'Page text to Claude', to: 'Claude' } },
+  { id: 'investigate', group: 'understand', icon: 'spark', label: 'Ask Claude about this page', about: 'Investigate: a careful read for scams and tricks', sends: { kind: 'ai', text: 'Page text to Claude', to: 'Claude' } },
   { id: 'page-check', group: 'understand', icon: 'scan', label: 'Check every image', about: 'Content Credentials in all the images and videos here', sends: { kind: 'out', text: 'Fetches the page’s own files again', to: 'This site' } },
   { id: 'fine-print', group: 'understand', icon: 'doc', label: 'Read the fine print', about: 'Privacy policy and terms, quoted', sends: { kind: 'ai', text: 'Policy text to Claude', to: 'Claude' } },
   { id: 'outlet-lookup', group: 'understand', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding, leaning', sends: { kind: 'out', text: 'Domain to Wikidata', to: 'Wikidata' } },
@@ -49,8 +49,8 @@ export const TOOLS = [
   { id: 'video-save', group: 'keep', icon: 'save', label: 'Save the video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
   { id: 'grab-open', group: 'keep', icon: 'grid', label: 'Grab a table', about: 'Any table or list to a CSV, with its source', sends: { kind: 'out', text: 'Address to Internet Archive, if you keep the link', to: 'Archive, if kept' } },
   { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite', about: 'Edit it, pick a style, add it to your list', sends: { kind: 'out', text: 'Only a DOI, if there is one', to: 'DOI lookup' } },
-  { id: 'cite', group: 'keep', icon: 'archive', label: 'Quick cite', about: 'Copies a citation with an archived link, in one step', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
-  { id: 'evidence', group: 'keep', icon: 'seal', label: 'Save evidence', about: 'HTML, screenshot, WACZ, signed and timestamped', sends: { kind: 'out', text: 'A hash to DigiCert', to: 'DigiCert' } },
+  { id: 'cite', group: 'keep', icon: 'archive', label: 'Archive and cite', about: 'Copies a citation with an archived link, in one step', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
+  { id: 'evidence', group: 'keep', icon: 'seal', label: 'Save evidence', about: 'The page, a screenshot and a web archive, signed and timestamped', sends: { kind: 'out', text: 'A hash to DigiCert', to: 'DigiCert' } },
   { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'A story’s words, or a post’s AI label, daily for 90 days', sends: { kind: 'out', text: 'Daily fetch, no cookies', to: 'The site, daily' } },
 
   { id: 'xray', group: 'fix', icon: 'xray', label: 'Mark Scout’s changes', about: 'Outline what Scout blocked, hid or marked on the page', shortcut: 'Alt+Shift+X', sends: local },
@@ -81,6 +81,7 @@ export const ICONS = {
   eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   device: '<rect x="2.5" y="3" width="11" height="7.5" rx="1"/><path d="M1 13h14"/>',
   up: '<path d="M5 11 11 5M6 5h5v5"/>',
+  close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   chev: '<path d="M6 3.5 10.5 8 6 12.5"/>',
   back: '<path d="M13 8H3M7 4 3 8l4 4"/>',
   search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',

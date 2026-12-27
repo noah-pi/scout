@@ -4,7 +4,7 @@
 // "without Scout" comparison, the outlet card, evidence, citations, honest
 // YouTube titles, feed time, and the update check. installGuards() adds its
 // handlers to the worker's message table and wires its own listeners.
-import { REPLAY, addressSwap, dateNote, darkPatternFlags, disguisedDownload, runnable } from '../shared/guards.js';
+import { REPLAY, addressSwap, arrivalLine, dateNote, darkPatternFlags, disguisedDownload, runnable } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
 import { registrableDomain } from '../shared/tripwire.js';
 import { addReceipt, cached, getTab, updateTab } from './store.js';
@@ -609,8 +609,8 @@ async function firstVisitNote(tabId, url, getShields) {
   if (state.guard?.replay?.length) rows.push(['Session recording', `${guards.replayBlock ? 'Blocked' : 'Seen'} · ${state.guard.replay[0]}`]);
   const hidden = Object.values(state.calm?.hidden ?? {}).reduce((a, b) => a + b, 0) + (state.calm?.folded ?? 0);
   if (hidden) rows.push(['Calm', `${hidden} hidden`]);
-  if (state.guard?.affiliates?.total) rows.push(['Affiliate links', String(state.guard.affiliates.total)]);
-  if (rows.length) await chrome.tabs.sendMessage(tabId, { type: 'toast', rows: rows.slice(0, 5) }).catch(() => {});
+  // Paid links are marked where they are; on their own they're no reason to speak.
+  if (rows.length) await chrome.tabs.sendMessage(tabId, { type: 'toast', line: arrivalLine({ blocked, ads: state.ads, consent: state.consent, hidden, replay: state.guard?.replay?.[0], replayBlocked: guards.replayBlock }), rows }).catch(() => {});
 }
 
 // A quiet daily look at the repo's manifest for a newer version.

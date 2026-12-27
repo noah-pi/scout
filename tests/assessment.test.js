@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildEvidence, buildRequest, costOf, nanoFlags, pageFlags, parseVerdict, redact, verdictFlags,
+  buildEvidence, buildRequest, costOf, modelName, nanoFlags, pageFlags, parseVerdict, redact, verdictFlags,
 } from '../src/shared/assessment.js';
 import { DEFAULT_PROTECTED } from '../src/shared/tripwire.js';
 
@@ -81,4 +81,10 @@ test('nanoFlags treats a brand that fits the domain as info', () => {
 test('costOf prices usage per model', () => {
   assert.equal(costOf('claude-opus-5-5', { input_tokens: 1_000_000, output_tokens: 100_000 }), 6);
   assert.equal(costOf('unknown', { input_tokens: 5 }), 0);
+});
+
+test('model ids read as names', () => {
+  assert.equal(modelName('claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(modelName('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+  assert.equal(modelName('claude-sonnet-5'), 'Sonnet 5');
 });

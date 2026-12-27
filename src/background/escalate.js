@@ -64,8 +64,8 @@ async function askClaude(state, page, { deep }) {
   await addSpend(usd);
   await addReceipt({
     service: `claude (${model})`,
-    sent: `${state.host}: ${Object.keys(evidence.page).length} page fields${deep ? ' + visible text' : ''}`,
-    reason: deep ? 'You asked Scout to investigate' : 'Login or payment page with mixed signals',
+    sent: `${state.host}’s ${deep ? 'visible text and page details' : 'page details'}`,
+    reason: deep ? 'You asked Claude about this page' : 'Checked a login or payment page Scout wasn’t sure of',
     usd,
   });
   return parseVerdict(response);
@@ -178,7 +178,7 @@ export async function readFinePrint(site, urls) {
     const doc = await offscreen('fetchText', { url }).catch(() => null);
     if (doc?.text?.length > 200) docs.push(doc);
   }
-  if (!docs.length) throw new Error("Couldn't load this site's privacy policy or terms.");
+  if (!docs.length) throw new Error("Couldn’t load this site’s privacy policy or terms.");
   await addReceipt({ service: new URL(docs[0].url).hostname, sent: `fetched ${docs.length} policy page${docs.length > 1 ? 's' : ''}, no cookies`, reason: 'Fine print' });
   const model = settings.quickModel;
   const response = await call(settings, model, buildPolicyRequest(model, site, docs), {

@@ -47,8 +47,7 @@ function style() {
     .${HIDDEN}[data-scout-size='tall'] > .scout-spoiler-label > span { transform: translateY(28px); }
     .${HIDDEN}[data-scout-size='compact'] > .scout-spoiler-label > span { padding: 5px 10px; gap: 5px; }
     .${HIDDEN}[data-scout-size='compact'] > .scout-spoiler-label b { display: none; }
-    .${HIDDEN} > .scout-spoiler-label u { font: inherit; font-size: 9.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase;
-      text-decoration: none; color: #c7c7cc !important; text-shadow: none !important; }
+    .${HIDDEN} > .scout-spoiler-label u { font: inherit; text-decoration: none; color: #c7c7cc !important; text-shadow: none !important; }
     .${HIDDEN} > .scout-spoiler-label b { font: inherit; color: #f5f5f7 !important; text-shadow: none !important; overflow: hidden; text-overflow: ellipsis; }
     .${HIDDEN} > .scout-spoiler-label i { font: inherit; font-style: normal; font-weight: 700; color: #a8c7fa !important; text-shadow: none !important; }
   `;

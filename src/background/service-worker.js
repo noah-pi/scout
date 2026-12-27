@@ -691,7 +691,7 @@ const handlers = {
         }
       }
     } catch (error) {
-      entry = { url, tone: 'none', headline: "Couldn't check this image.", lines: [error.message], at: Date.now() };
+      entry = { url, tone: 'none', headline: "Couldn’t check this image.", lines: [error.message], at: Date.now() };
     }
     await record(entry);
     return entry;
@@ -714,7 +714,7 @@ const handlers = {
     const result = await askAboutText(String(text), state.host || 'page');
     const headline = result.declined
       ? `The model couldn't assess this (${result.declined}).`
-      : { likely_scam: `Likely a scam${result.impersonating ? `, posing as ${result.impersonating}` : ''}.`, unclear: "Can't tell.", likely_safe: 'Nothing scam-like found.' }[result.verdict];
+      : { likely_scam: `Likely a scam${result.impersonating ? `, posing as ${result.impersonating}` : ''}.`, unclear: "Can’t tell.", likely_safe: 'Nothing scam-like found.' }[result.verdict];
     const tone = result.verdict === 'likely_scam' ? 'bad' : result.verdict === 'unclear' ? 'mixed' : 'ok';
     return addAsked(tabId, { kind: 'text', subject: String(text).slice(0, 140), tone, headline, lines: result.reasons ?? [], at: Date.now() });
   },
@@ -724,7 +724,7 @@ const handlers = {
     if (!state.host) throw new Error('No page to read.');
     const { links = [] } = (await chrome.tabs.sendMessage(tabId, { type: 'extract', links: true }, { frameId: 0 }).catch(() => ({}))) ?? {};
     const urls = policyLinks(links, state.url);
-    if (!urls.length) throw new Error("Couldn't find a privacy policy or terms link on this page.");
+    if (!urls.length) throw new Error("Couldn’t find a privacy policy or terms link on this page.");
     const found = await readFinePrint(registrableDomain(state.host), urls);
     return updateTab(tabId, (s) => {
       if (s.host === state.host) s.finePrint = found;
@@ -842,7 +842,7 @@ const handlers = {
   // Tier 4: you asked. Reads the page's visible text as well as its fields.
   async investigate({ tabId }) {
     const state = await getTab(tabId);
-    if (!state.host) throw new Error('Nothing to investigate on this page.');
+    if (!state.host) throw new Error('There’s no page here to ask about.');
     const page = await chrome.tabs.sendMessage(tabId, { type: 'extract', deep: true }, { frameId: 0 }).catch(() => state.page ?? {});
     const formHosts = (page.formHosts ?? state.page?.formHosts ?? []).map(registrableDomain);
     const found = await investigate(state, { ...(state.page ?? {}), ...page, formHosts });

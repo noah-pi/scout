@@ -17,12 +17,12 @@ export async function localFlags(host) {
       kind: `lookalike:${lookalike.kind}`,
       severity: hard ? 'hard' : 'soft',
       text: hard
-        ? `The address imitates ${lookalike.target}: ${{ confusable: 'look-alike letters', typo: 'one letter off', 'brand-in-subdomain': 'the brand in front of another domain', 'brand-in-name': 'the brand inside another name' }[lookalike.kind]}.`
-        : `Same name as ${lookalike.target}, different suffix.`,
+        ? `The address imitates ${lookalike.target}${{ confusable: ' with look-alike letters', typo: ', one letter off' }[lookalike.kind] ?? ''}.`
+        : `The address is ${lookalike.target} with a different ending.`,
     });
   }
   if (hasPunycode(host)) {
-    flags.push({ kind: 'punycode', severity: 'soft', text: 'Domain uses non-Latin characters encoded as punycode.' });
+    flags.push({ kind: 'punycode', severity: 'soft', text: 'The address uses letters from another alphabet that can pass for Latin ones.' });
   }
   return flags;
 }
@@ -30,7 +30,7 @@ export async function localFlags(host) {
 export async function registrationOf(host) {
   const domain = registrableDomain(host);
   return cached(`rdap:${domain}`, WEEK, async () => {
-    await addReceipt({ service: 'rdap.org', sent: domain, reason: 'Domain age check on a login or payment page' });
+    await addReceipt({ service: 'rdap.org', sent: domain, reason: 'Checked how old this site is' });
     try {
       const res = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`);
       return res.ok ? registeredAt(await res.json()) : null;
@@ -43,7 +43,7 @@ export async function registrationOf(host) {
 export function ageFlags(registered) {
   if (!registered) return [];
   const days = ageInDays(registered);
-  if (days < 30) return [{ kind: 'new-domain', severity: 'hard', text: `Domain registered ${days} days ago.` }];
-  if (days < 180) return [{ kind: 'young-domain', severity: 'soft', text: `Domain registered ${days} days ago.` }];
+  if (days < 30) return [{ kind: 'new-domain', severity: 'hard', text: `This site’s address was registered ${days} days ago.` }];
+  if (days < 180) return [{ kind: 'young-domain', severity: 'soft', text: `This site’s address was registered ${days} days ago.` }];
   return [];
 }

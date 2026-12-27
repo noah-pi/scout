@@ -4,7 +4,7 @@
 export const MODES = {
   quiet: {
     label: 'Quiet',
-    about: 'Protects silently. Speaks only to stop you from harm.',
+    about: 'Speaks only to stop you from harm.',
     toasts: 'off',
     originLines: false,
     affiliateMarks: false,
@@ -18,7 +18,7 @@ export const MODES = {
   },
   balanced: {
     label: 'Balanced',
-    about: 'Marks what matters on the page, and says hello once per site.',
+    about: 'Marks what matters on the page. One line the first time you visit a site.',
     toasts: 'first',
     originLines: true,
     affiliateMarks: true,
@@ -32,7 +32,7 @@ export const MODES = {
   },
   watchful: {
     label: 'Watchful',
-    about: 'Shows its work everywhere: counts on the icon, a note on every site.',
+    about: 'Counts blocks on the icon and says what it handled on every site.',
     toasts: 'always',
     originLines: true,
     affiliateMarks: true,

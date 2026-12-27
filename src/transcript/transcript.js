@@ -169,7 +169,7 @@ function search() {
     }
     if (parts.length) l.el.replaceChildren(...parts, text.slice(from));
   }
-  $('count').textContent = hits.length ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}. Enter for the next.` : 'No matches.';
+  $('count').textContent = hits.length ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}` : 'No matches';
   if (hits.length) next();
 }
 function next(back = false) {

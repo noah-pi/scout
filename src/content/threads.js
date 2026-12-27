@@ -4,6 +4,7 @@
 // wording with other accounts. Profile lookups exist only on Reddit, run only
 // when you ask, through your own session, slowly.
 import { summarize, threadEvidence } from '../shared/census.js';
+import { UI } from './ui.js';
 
 const PROFILE_TTL = 7 * 86_400_000;
 const MAX_LOOKUPS = 40;
@@ -105,8 +106,7 @@ function style() {
   css.textContent = `
     [data-scout-similar]::before { content: "Similar wording · " attr(data-scout-similar) " others";
       display: inline-block; margin: 2px 0 6px; padding: 3px 9px; border-radius: 999px;
-      font: 800 9.5px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      letter-spacing: .6px; text-transform: uppercase; color: #a4741c; background: rgba(164, 116, 28, .12); }
+      font: 500 12px/1.4 ${UI.font}; color: ${UI.note}; background: rgba(176, 96, 0, .1); }
   `;
   (document.head ?? document.documentElement).append(css);
 }

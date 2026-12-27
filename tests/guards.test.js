@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressKind, addressSwap, affiliateNetwork, commandIn, darkPatternFlags, dateNote, disguisedDownload, emailTracker, gmailOriginal, parseDate, replayVendor, SCARCITY, SHAMING, unwrap } from '../src/shared/guards.js';
+import { addressKind, addressSwap, arrivalLine, affiliateNetwork, commandIn, darkPatternFlags, dateNote, disguisedDownload, emailTracker, gmailOriginal, parseDate, replayVendor, SCARCITY, SHAMING, unwrap } from '../src/shared/guards.js';
 
 test('session recorders are named by their script host', () => {
   assert.equal(replayVendor('https://static.hotjar.com/c/hotjar-1.js'), 'Hotjar');
@@ -57,7 +57,7 @@ test('wallet address swaps', () => {
   assert.equal(addressSwap(a, a), null);
   const swap = addressSwap(a, b);
   assert.equal(swap.lookalike, true);
-  assert.match(swap.text, /isn't the one you copied/);
+  assert.match(swap.text, /changed between copy and paste, and was picked to look alike/);
 });
 
 test('redirect wrappers unwrap to the real destination', () => {
@@ -116,4 +116,11 @@ test('research mode forces forget-on-close and keeps the other guards', async ()
   assert.equal(on.research, true);
   assert.equal(on.ipLoggers, true);
   assert.equal(effectiveGuards({}).forgetOnClose, false);
+});
+
+test('the arrival note is one short line', () => {
+  assert.equal(arrivalLine({ blocked: 4, ads: 1 }), 'Blocked 4 trackers and 1 ad');
+  assert.equal(arrivalLine({ blocked: 1, consent: { cmp: 'x' } }), 'Blocked 1 tracker and rejected cookies');
+  assert.equal(arrivalLine({ consent: { cosmetic: true } }), 'Hid the cookie banner');
+  assert.equal(arrivalLine({ consent: { failed: true } }), '');
 });

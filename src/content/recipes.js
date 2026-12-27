@@ -153,7 +153,7 @@ function notesNode(sections) {
     }
     return h('section', {}, h('h4', {}, s.title), ...kids);
   });
-  return h('details', { class: 'notes', open: true }, h('summary', {}, 'Notes and tips'), ...body, h('p', { class: 'foot' }, 'Gathered by Scout from this page, as plain text.'));
+  return h('details', { class: 'notes', open: true }, h('summary', {}, 'Notes and tips'), ...body);
 }
 
 function detect() {
@@ -163,56 +163,53 @@ function detect() {
 }
 
 const CSS = `
-  :host { all: initial; }
+  :host { all: initial; color-scheme: light; --ink: #1f1f1f; --paper: #fff; --line: #e3e3e3; --quiet: #5e5e5e; --blue: #0b57d0; --blue-soft: #d3e3fd; --on-blue-soft: #041e49; --field: #f3f5f9; }
+  @media (prefers-color-scheme: dark) { :host { color-scheme: dark; --ink: #e3e3e3; --paper: #1f1f1f; --line: #3c3d3f; --quiet: #b4b7bb; --blue: #a8c7fa; --blue-soft: #004a77; --on-blue-soft: #d3e3fd; --field: #2a2a2b; } }
   * { box-sizing: border-box; }
-  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 9px 10px; border-bottom: 1px solid rgba(120,120,125,.25);
-    background: #f6f7f6; font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #2b2d2c; }
-  .mark { width: 14px; height: 14px; flex: none; }
-  .mark path { fill: currentColor; }
-  .title { letter-spacing: .6px; text-transform: uppercase; font-size: 10.5px; color: #6b6d6c; margin-right: auto; }
-  button { all: initial; cursor: pointer; font: 600 12px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    color: #2b2d2c; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(120,120,125,.35); background: #fff; }
-  button:hover { border-color: ${UI.blue}; }
-  button:focus-visible { outline: 2px solid ${UI.blue}; outline-offset: 2px; }
-  button[aria-pressed="true"] { background: ${UI.blue}; border-color: ${UI.blue}; color: #fff; }
-  .clean { padding: 18px 20px 22px; background: #fff; color: #1d1f1e;
-    font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-  h2 { font: 700 24px/1.2 Georgia, 'Times New Roman', serif; margin: 0 0 6px; }
-  .by { color: #6b6d6c; font-size: 13px; margin: 0 0 10px; }
-  .desc { margin: 0 0 14px; color: #3a3c3b; }
+  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line);
+    background: var(--field); font: 500 13px/1.3 ${UI.font}; color: var(--ink); }
+  .mark { width: 16px; height: 16px; flex: none; }
+  .mark path { fill: var(--quiet); }
+  .title { font-weight: 600; margin-right: auto; }
+  button { all: initial; box-sizing: border-box; cursor: pointer; font: 500 13px/1.3 ${UI.font}; color: var(--ink); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); }
+  button:hover { background: var(--field); border-color: var(--quiet); }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button[aria-pressed="true"] { background: var(--blue-soft); border-color: transparent; color: var(--on-blue-soft); }
+  button.x { padding: 0; width: 30px; height: 30px; display: grid; place-items: center; border-color: transparent; background: none; font-size: 20px; line-height: 1; color: var(--quiet); }
+  .awake { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; cursor: pointer; } .awake input { margin: 0; accent-color: var(--blue); }
+  .off { margin: 0; padding: 10px 24px 14px; border-top: 1px solid var(--line); background: var(--field); }
+  .off button { padding: 0; border: 0; background: none; color: var(--quiet); } .off button:hover { color: var(--ink); text-decoration: underline; }
+  .clean { padding: 20px 24px 24px; background: var(--paper); color: var(--ink); font: 15px/1.55 ${UI.font}; }
+  h2 { font: 700 26px/1.2 Georgia, 'Times New Roman', serif; margin: 0 0 6px; }
+  .by { color: var(--quiet); font-size: 13px; margin: 0 0 10px; }
+  .desc { margin: 0 0 14px; }
   .hero { width: 100%; max-height: 280px; object-fit: cover; border-radius: 6px; margin: 0 0 14px; display: block; }
-  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 10px 0; border-top: 1px solid #e6e8e7; border-bottom: 1px solid #e6e8e7; font-size: 13px; }
-  .facts b { display: block; font-size: 10.5px; letter-spacing: .6px; text-transform: uppercase; color: #6b6d6c; }
-  .scale { display: inline-flex; align-items: center; gap: 6px; }
-  .scale button { padding: 3px 9px; }
-  h3 { font: 700 11px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: #6b6d6c; margin: 18px 0 8px; }
-  h4 { font-size: 13px; margin: 12px 0 4px; }
-  ul, ol { margin: 0; padding: 0 0 0 4px; list-style: none; }
+  .facts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; margin: 0 0 18px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .facts b { display: block; font-size: 12px; font-weight: 400; color: var(--quiet); }
+  .facts > div > span { display: flex; align-items: center; min-height: 28px; }
+  .scale { display: inline-flex; align-items: center; gap: 8px; }
+  .scale button { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; }
+  h3 { font: 600 16px/1.3 ${UI.font}; margin: 20px 0 8px; }
+  h4 { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
   li { margin: 0 0 6px; }
-  .ing label { display: flex; gap: 9px; align-items: baseline; cursor: pointer; }
-  .ing input { accent-color: ${UI.blue}; }
-  .ing input:checked + span { color: #9a9c9b; text-decoration: line-through; }
+  .ing label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
+  .ing input { accent-color: var(--blue); }
+  .ing input:checked + span { color: var(--quiet); text-decoration: line-through; }
   ol { counter-reset: step; }
-  ol li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-  ol li::before { content: counter(step); font-weight: 700; color: ${UI.blue}; }
-  ol li.on { background: rgba(46,158,102,.1); }
-  .foot { margin-top: 14px; font-size: 12px; color: #8a8c8b; }
-  .notes { padding: 14px 20px 18px; background: #fbfaf6; color: #1d1f1e; border-top: 1px solid #e6e8e7;
-    font: 15px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-  .notes summary { cursor: pointer; font: 700 11px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: #6b6d6c; padding: 4px 0; }
-  .notes h4 { font-size: 14px; margin: 14px 0 4px; }
+  ol li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 6px; margin: 0 -8px 2px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+  ol li::before { content: counter(step); font-weight: 600; color: var(--blue); font-variant-numeric: tabular-nums; }
+  ol li:hover { background: var(--field); }
+  ol li.on { background: var(--blue-soft); color: var(--on-blue-soft); }
+  ol li.on::before { color: inherit; }
+  .foot { margin: 16px 0 0; font-size: 12px; color: var(--quiet); }
+  .notes { padding: 14px 24px 20px; background: var(--field); color: var(--ink); border-top: 1px solid var(--line); font: 15px/1.55 ${UI.font}; }
+  .notes summary { cursor: pointer; font: 600 16px/1.3 ${UI.font}; padding: 4px 0; }
+  .notes h4 { margin: 14px 0 4px; }
   .notes h5 { font-size: 13px; margin: 10px 0 2px; }
   .notes p { margin: 0 0 8px; }
   .notes ul.tips { list-style: disc; padding-left: 20px; margin: 0 0 8px; }
-  .notes ul.tips li { margin: 0 0 4px; }
-  @media (prefers-color-scheme: dark) {
-    .bar { background: #1f2120; color: #e6e8e7; border-color: rgba(255,255,255,.12); }
-    button { background: #2a2c2b; color: #e6e8e7; border-color: rgba(255,255,255,.2); }
-    .clean { background: #161817; color: #e6e8e7; }
-    .desc { color: #c8cac9; }
-    .facts { border-color: #2c2e2d; }
-    .notes { background: #1b1d1c; color: #e6e8e7; border-color: #2c2e2d; }
-  }`;
+  .notes ul.tips li { margin: 0 0 4px; }`;
 
 const mark = () => rangerNode('mark');
 
@@ -270,11 +267,11 @@ function cleanCard(recipe) {
       'div',
       { class: 'facts' },
       h('div', {}, h('b', {}, 'Makes'), h('span', { class: 'scale' }, h('button', { type: 'button', 'aria-label': 'Fewer', on: { click: () => step(-1) } }, '−'), servingsText, h('button', { type: 'button', 'aria-label': 'More', on: { click: () => step(1) } }, '+'))),
-      ...facts.map(([k, v]) => h('div', {}, h('b', {}, k), v)),
+      ...facts.map(([k, v]) => h('div', {}, h('b', {}, k), h('span', {}, v))),
     ),
     recipe.ingredients.length && [h('h3', {}, 'Ingredients'), ingredients],
     recipe.steps.length && [h('h3', {}, 'Method'), steps],
-    h('p', { class: 'foot' }, 'Built by Scout from the recipe data this page publishes. Tap a step to mark your place.'),
+    h('p', { class: 'foot' }, 'From the page’s own recipe data. Click a step to keep your place.'),
   );
 }
 
@@ -285,18 +282,20 @@ function ingredientsText() {
   return card?.innerText ?? '';
 }
 
-async function setAwake(on, button) {
+async function setAwake(on, box) {
   try {
     if (on) {
       wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => button.setAttribute('aria-pressed', 'false'));
+      wakeLock.addEventListener('release', () => (box.checked = false));
     } else {
       await wakeLock?.release();
       wakeLock = null;
     }
-    button.setAttribute('aria-pressed', String(on));
+    box.checked = on;
   } catch {
-    button.textContent = 'Can’t keep awake here';
+    box.checked = false;
+    box.disabled = true;
+    box.nextSibling.textContent = 'Can’t keep the screen on here';
   }
 }
 
@@ -322,14 +321,15 @@ function show(found, view) {
   const wrap = h('div', { id: HOST_ID, 'aria-live': 'polite', role: 'dialog', 'aria-label': 'Recipe' });
   Object.assign(wrap.style, {
     position: 'absolute', top: '0', left: '50%', transform: 'translate(-50%, 0)', margin: '20px 0', width: 'min(800px, calc(100vw - 24px))',
-    minWidth: '320px', zIndex: '2147483646', background: '#fff', boxShadow: 'rgba(0, 0, 0, 0.55) 0 0 0 9999999px', borderRadius: '8px',
+    minWidth: '320px', zIndex: '2147483646', background: '#fff', boxShadow: 'rgba(0, 0, 0, 0.55) 0 0 0 9999999px', borderRadius: '12px',
     overflow: 'hidden', opacity: '0', transition: 'opacity 400ms', textAlign: 'left',
   });
   const barHost = h('div');
   const root = barHost.attachShadow({ mode: 'open' });
   root.append(h('style', {}, CSS));
-  const awake = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Stops the screen from dimming while this recipe is open' }, 'Keep screen on');
-  awake.addEventListener('click', () => setAwake(awake.getAttribute('aria-pressed') !== 'true', awake));
+  const awakeBox = h('input', { type: 'checkbox' });
+  const awake = h('label', { class: 'awake', title: 'Stops the screen from dimming while this recipe is open' }, awakeBox, h('span', {}, 'Keep screen on'));
+  awakeBox.addEventListener('change', () => setAwake(awakeBox.checked, awakeBox));
   const copy = h('button', { type: 'button' }, 'Copy ingredients');
   copy.addEventListener('click', async () => {
     await navigator.clipboard.writeText(ingredientsText()).then(() => (copy.textContent = 'Copied'), () => (copy.textContent = 'Couldn’t copy'));
@@ -345,16 +345,12 @@ function show(found, view) {
       'div',
       { class: 'bar' },
       mark(),
-      h('span', { class: 'title' }, 'Recipe · Scout'),
+      h('span', { class: 'title' }, 'Recipe'),
       toggle,
       awake,
       copy,
       h('button', { type: 'button', on: { click: () => printRecipe() } }, 'Print'),
-      h('button', { type: 'button', on: { click: () => {
-        chrome.runtime.sendMessage({ type: 'recipeSite', host: location.hostname, off: true }).catch(() => {});
-        hide();
-      } } }, 'Turn off on this site'),
-      h('button', { type: 'button', on: { click: hide }, 'aria-label': 'Close recipe' }, 'Close'),
+      h('button', { type: 'button', class: 'x', on: { click: hide }, title: 'Close', 'aria-label': 'Close recipe' }, '×'),
     ),
   );
   wrap.append(barHost);
@@ -372,10 +368,14 @@ function show(found, view) {
   }
   // Below the recipe, in Scout's own styles: what the cook adds around it.
   const notes = notesNode(notesFor(found, mode));
-  if (notes) {
+  const off = h('p', { class: 'off' }, h('button', { type: 'button', on: { click: () => {
+    chrome.runtime.sendMessage({ type: 'recipeSite', host: location.hostname, off: true }).catch(() => {});
+    hide();
+  } } }, 'Turn off on this site'));
+  {
     const notesHost = h('div');
     const notesRoot = notesHost.attachShadow({ mode: 'open' });
-    notesRoot.append(h('style', {}, CSS), notes);
+    notesRoot.append(h('style', {}, CSS), ...[notes, off].filter(Boolean));
     wrap.append(notesHost);
   }
   document.body.insertBefore(wrap, document.body.firstChild);

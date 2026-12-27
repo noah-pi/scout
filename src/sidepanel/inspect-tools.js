@@ -1,6 +1,7 @@
 // The panel's inspecting tools: what a site is built with, the table grabber
 // and font finder buttons, and the color picker. panel.js calls
 // installInspectPanel() once with its helpers, then render() on every refresh.
+import { cardHead } from './layout.js';
 import { contrast, formats, grade, parseHex } from '../shared/color.js';
 
 const KEEP_COLORS = 12;
@@ -15,7 +16,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
   // ---- What it's built with --------------------------------------------------
   function renderTech(r) {
     const box = $('tech-card');
-    const parts = [el('p', 'lead', r.total ? `${r.host} is built with ${r.total} ${r.total === 1 ? 'thing' : 'things'} Scout knows` : `Nothing Scout recognizes on ${r.host}`)];
+    const parts = [cardHead('Built with'), ...(r.total ? [] : [el('p', '', `Nothing Scout recognizes on ${r.host}.`)])];
     for (const s of r.siblings) {
       const line = el('p', s.flagged ? 'tech-kin bad' : 'tech-kin', `Shares its ${s.shares[0]} with ${s.domain}, a shop you’ve visited${s.sameParts ? `, and is built from the same ${s.sameParts} parts` : ''}.${s.flagged ? ` Scout flagged that one: ${s.flagged}` : ''}`);
       parts.push(line);
@@ -33,7 +34,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       dl.append(list);
       parts.push(dl);
     }
-    parts.push(el('p', 'meta', `Read on this device. Trackers Scout blocked still show, since the page asked for them.${r.headers ? '' : ' Reload the page to include its server.'}`));
+    parts.push(el('p', 'meta', `Includes trackers Scout blocked.${r.headers ? '' : ' Reload the page to see its server too.'}`));
     box.replaceChildren(...parts);
     box.hidden = false;
   }
@@ -53,7 +54,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     if (copy) {
       const actions = el('div', 'actions');
       actions.append(link(copy.pdf ? 'Open PDF' : 'Open', copy.url, 'btn tonal small'));
-      box.replaceChildren(el('p', 'lead', `Free at ${copy.where}`), el('p', 'meta', [copy.version, copy.license].filter(Boolean).join(' · ') || 'OpenAlex doesn’t say which version this is.'), actions);
+      box.replaceChildren(cardHead(`Free at ${copy.where}`), el('p', 'meta', [copy.version, copy.license].filter(Boolean).join(' · ') || 'OpenAlex doesn’t say which version this is.'), actions);
       if (copy.others.length) {
         const also = el('p', 'meta', 'Also free at ');
         copy.others.forEach((c, i) => also.append(i ? ', ' : '', link(c.where, c.url)));
@@ -62,7 +63,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     } else {
       const next = el('p', 'meta', 'Authors often share a copy if you ask. ');
       next.append(link('Look on Google Scholar', `https://scholar.google.com/scholar?q=${encodeURIComponent(doi)}`));
-      box.replaceChildren(el('p', 'lead', known ? 'No free copy that OpenAlex knows of' : 'OpenAlex doesn’t list this paper'), next);
+      box.replaceChildren(cardHead(known ? 'No free copy that OpenAlex knows of' : 'OpenAlex doesn’t list this paper'), next);
     }
     box.hidden = false;
   }
@@ -80,8 +81,8 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     busy(e.currentTarget, async () => {
       if (await globalThis.scoutPageTool(tool)) status(text);
     }, 'tool-status');
-  $('grab-open').onclick = onPage('grab', 'Point at a table or list on the page and click.');
-  $('font-find').onclick = onPage('font', 'Point at text on the page. Esc when done.');
+  $('grab-open').onclick = onPage('grab', 'Click a table or list on the page.');
+  $('font-find').onclick = onPage('font', 'Point at text on the page.');
 
   // ---- Color ------------------------------------------------------------------------
   const copy = async (text) => {
@@ -125,7 +126,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     const again = Object.assign(el('button', 'btn tonal small', 'Pick another'), { type: 'button', onclick: () => $('color-pick').click() });
     const actions = el('div', 'actions');
     actions.append(again);
-    box.replaceChildren(head, el('p', 'meta', lines.join(' ')), past, actions);
+    box.replaceChildren(cardHead('Color'), head, el('p', 'meta', lines.join(' ')), past, actions);
     box.hidden = false;
   }
   $('color-pick').onclick = async () => {

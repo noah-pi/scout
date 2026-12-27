@@ -15,6 +15,8 @@ export const PRICES = {
 };
 
 export const MODELS = Object.keys(PRICES);
+// "claude-opus-5-5" as people say it: "Opus 5.5".
+export const modelName = (id) => String(id ?? '').replace(/^claude-/, '').replace(/^([a-z])/, (c) => c.toUpperCase()).replace(/-(\d+)(?:-(\d{1,2}))?(-\d{8})?$/, (_, a, b) => ` ${a}${b ? `.${b}` : ''}`);
 
 export function costOf(model, usage) {
   const price = PRICES[model];
@@ -131,13 +133,13 @@ export function parseVerdict(response) {
 }
 
 export function verdictFlags(result, source) {
-  if (result.declined) return [{ kind: `${source}:declined`, severity: 'info', text: `${source} couldn't assess this page (${result.declined}).` }];
+  if (result.declined) return [{ kind: `${source}:declined`, severity: 'info', text: `${source} couldn’t assess this page (${result.declined}).` }];
   const why = result.reasons.length ? ` ${result.reasons.join(' ')}` : '';
   if (result.verdict === 'likely_scam') {
     const who = result.impersonating ? `, posing as ${result.impersonating}` : '';
     return [{ kind: `${source}:likely_scam`, severity: 'hard', text: `${source}: likely a scam${who}.${why}` }];
   }
-  if (result.verdict === 'unclear') return [{ kind: `${source}:unclear`, severity: 'soft', text: `${source}: can't tell.${why}` }];
+  if (result.verdict === 'unclear') return [{ kind: `${source}:unclear`, severity: 'soft', text: `${source}: can’t tell.${why}` }];
   return [{ kind: `${source}:likely_safe`, severity: 'info', text: `${source}: nothing wrong found.${why}` }];
 }
 
@@ -151,7 +153,7 @@ export function pageFlags(registrable, page, protectedDomains) {
     const brand = target.split('.')[0];
     if (brand.length < 4 || brand === name || name.split('-').includes(brand)) continue;
     if (new RegExp(`\\b${brand}\\b`).test(said)) {
-      flags.push({ kind: 'brand-mention', severity: 'soft', text: `The page names ${target}, but it's on ${registrable}.` });
+      flags.push({ kind: 'brand-mention', severity: 'soft', text: `The page names ${target}, but it’s on ${registrable}.` });
       break;
     }
   }

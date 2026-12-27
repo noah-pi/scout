@@ -100,6 +100,7 @@ $('tool-search').addEventListener('input', (e) => {
     any ||= shown > 0;
   }
   $('tools-empty').hidden = any;
+  $('tools-empty').textContent = `No tool matches “${e.target.value.trim()}”.`;
   groups.classList.toggle('searching', Boolean(q));
 });
 
@@ -175,14 +176,14 @@ const nav = $('settings-nav');
 for (const page of pages) {
   const key = page.dataset.sub;
   nav.append(html(`<li><button type="button" class="nav-row" data-open="${key}">${icon(page.dataset.icon)}<span class="t"><span class="label">${esc(page.dataset.title)}</span><span class="sum" id="sum-${key}"></span></span>${icon('chev')}</button></li>`));
-  page.prepend(html(`<div class="sub-head"><button type="button" class="icon-btn" data-back aria-label="Back to settings">${icon('back')}</button><h2>${esc(page.dataset.title)}</h2></div>`));
+  page.prepend(html(`<div class="sub-head"><button type="button" class="icon-btn" data-back aria-label="Back to settings">${icon('back')}</button><h2 tabindex="-1">${esc(page.dataset.title)}</h2></div>`));
 }
 
 export function openSub(key) {
   $('settings-home').hidden = Boolean(key);
   for (const page of pages) page.hidden = page.dataset.sub !== key;
   scrollTo(0, 0);
-  if (key) document.querySelector(`.sub-page[data-sub="${key}"] [data-back]`)?.focus();
+  if (key) document.querySelector(`.sub-page[data-sub="${key}"] h2`)?.focus();
 }
 nav.addEventListener('click', (e) => {
   const row = e.target.closest('[data-open]');
@@ -246,10 +247,20 @@ $('settings-search').addEventListener('input', (e) => {
       }
       hide(h, !visible);
     }
-    for (const f of page.querySelectorAll('.footnote, .footer-actions')) hide(f, !titleHit && !f.textContent.toLowerCase().includes(q));
+    for (const f of page.querySelectorAll('.intro, .footnote, .footer-actions')) hide(f, !titleHit && !f.textContent.toLowerCase().includes(q));
     if (!inPage) hide(page, true);
     else if (page.dataset.searchHidden) hide(page, false);
     total += inPage;
   }
   $('settings-empty').hidden = total > 0;
+  $('settings-empty').textContent = `No setting matches “${e.target.value.trim()}”.`;
 });
+
+// Cards a tool opened on This page close with ×.
+document.addEventListener('click', (e) => {
+  const x = e.target.closest('[data-close]');
+  if (x) x.closest('.card').hidden = true;
+});
+export function cardHead(title) {
+  return html(`<div class="card-head"><p class="lead">${esc(title)}</p><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>`);
+}

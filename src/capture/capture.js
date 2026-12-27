@@ -704,8 +704,18 @@ async function openVideo(clip) {
     const end = Math.min(video.duration, Number($('trim-end').value) || video.duration);
     return end > start ? { start, end } : { start: 0, end: video.duration };
   };
-  $('mark-start').onclick = () => ($('trim-start').value = video.currentTime.toFixed(1));
-  $('mark-end').onclick = () => ($('trim-end').value = video.currentTime.toFixed(1));
+  // Once there's a trim, saving it is what you came for.
+  const offer = () => {
+    const [start, end] = range();
+    const trimmed = start > 0.05 || end < video.duration - 0.05;
+    $('save-trimmed').hidden = !trimmed;
+    $('save-trimmed').className = trimmed ? 'primary' : '';
+    $('save-video').className = trimmed ? '' : 'primary';
+    $('save-video').textContent = trimmed ? 'Save full video' : 'Save video';
+  };
+  $('trim-start').oninput = $('trim-end').oninput = offer;
+  $('mark-start').onclick = () => (($('trim-start').value = video.currentTime.toFixed(1)), offer());
+  $('mark-end').onclick = () => (($('trim-end').value = video.currentTime.toFixed(1)), offer());
   $('save-video').onclick = () => save(clip.blob, clipName(clip.url, clip.title, ext));
   $('save-trimmed').onclick = async (e) => {
     e.target.disabled = true;
@@ -866,3 +876,5 @@ async function route() {
 
 addEventListener('hashchange', () => location.reload());
 route().catch((error) => status(String(error.message ?? error)));
+
+$('close-tab').addEventListener('click', () => window.close());

@@ -7,11 +7,11 @@
 //   crowd-sourced, de-clickbaited ones where they exist. The original stays
 //   in the tooltip.
 import { effectiveGuards } from '../shared/modes.js';
+import { TOOL_CSS } from './dom.js';
 import { skipSponsors } from './sponsorskip.js';
 
 if (window.top === window) {
   const send = (message) => chrome.runtime.sendMessage(message).then((r) => r?.value).catch(() => null);
-  const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
   const NAMES = { 'youtube.com': 'YouTube', 'x.com': 'X', 'twitter.com': 'X', 'instagram.com': 'Instagram', 'facebook.com': 'Facebook', 'tiktok.com': 'TikTok', 'reddit.com': 'Reddit', 'threads.net': 'Threads', 'threads.com': 'Threads', 'linkedin.com': 'LinkedIn', 'bsky.app': 'Bluesky' };
   const site = Object.keys(NAMES).find((d) => location.hostname === d || location.hostname.endsWith(`.${d}`));
 
@@ -22,23 +22,17 @@ if (window.top === window) {
     veil = document.createElement('scout-veil');
     veil.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646;';
     const root = veil.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>
-      .back { position: fixed; inset: 0; background: rgba(246,246,248,.72); -webkit-backdrop-filter: blur(8px) saturate(.6); backdrop-filter: blur(8px) saturate(.6); display: grid; place-items: center; font-family: ${FONT}; }
-      .card { width: min(380px, calc(100vw - 32px)); padding: 18px; border-radius: 14px; background: #fff; border: 1px solid #e6e6eb; color: #1d1d1f; box-shadow: 0 20px 40px -24px rgba(0,0,0,.35); }
-      .kicker { font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #78787d; margin-bottom: 8px; }
-      h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
-      p { margin: 0 0 14px; color: #6e6e73; font-size: 13.5px; line-height: 1.5; }
-      .row { display: flex; gap: 8px; }
-      button { flex: 1; appearance: none; border: 0; border-radius: 10px; padding: 11px 14px; font: 700 13px/1 ${FONT}; cursor: pointer; }
-      .leave { background: #1d1d1f; color: #f6f6f8; }
-      .more { background: #eeeef2; color: #1d1d1f; }
-      @media (prefers-color-scheme: dark) { .back { background: rgba(13,13,15,.72); } .card { background: #151519; border-color: #26262c; color: #e8e8ec; } p { color: #a9a9b2; } .leave { background: #e8e8ec; color: #0d0d0f; } .more { background: #232328; color: #e8e8ec; } }
+    root.innerHTML = `<style>${TOOL_CSS}
+      .back { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 72%, transparent); -webkit-backdrop-filter: blur(8px) saturate(.6); backdrop-filter: blur(8px) saturate(.6); }
+      .card { position: static; width: min(380px, calc(100vw - 32px)); padding: 20px; }
+      h2 { margin: 0 0 6px; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.2px; }
+      p { margin: 0 0 16px; color: var(--quiet); }
+      .row { display: flex; justify-content: flex-end; gap: 8px; }
     </style>
     <div class="back"><div class="card">
-      <div class="kicker">Scout · feed limit</div>
       <h2>${Math.round(total / 60)} minutes on ${NAMES[site]} today</h2>
-      <p>You set ${limit / 60} minutes a day. The feed will still be here tomorrow.</p>
-      <div class="row"><button class="more" type="button">Five more minutes</button><button class="leave" type="button">Leave</button></div>
+      <p>You asked Scout to stop you at ${limit / 60} minutes a day.</p>
+      <div class="row"><button class="more" type="button">Five more minutes</button><button class="leave primary" type="button">Leave</button></div>
     </div></div>`;
     root.querySelector('.more').onclick = () => {
       send({ type: 'feedSnooze', minutes: 5 });

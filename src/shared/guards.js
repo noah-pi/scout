@@ -143,7 +143,7 @@ export function darkPatternFlags(facts) {
   const flags = [];
   if (facts.timers) flags.push({ kind: 'dark:timer', text: 'A countdown timer is pressing you to decide.' });
   if (facts.scarcity?.length) flags.push({ kind: 'dark:scarcity', text: `Scarcity claim: "${facts.scarcity[0]}". These are often invented.` });
-  if (facts.prechecked?.length) flags.push({ kind: 'dark:prechecked', text: `Pre-ticked: ${facts.prechecked.slice(0, 3).map((t) => `"${t}"`).join(', ')}. Untick what you didn't choose.` });
+  if (facts.prechecked?.length) flags.push({ kind: 'dark:prechecked', text: `Pre-ticked: ${facts.prechecked.slice(0, 3).map((t) => `"${t}"`).join(', ')}. Untick what you didn’t choose.` });
   if (facts.shaming?.length) flags.push({ kind: 'dark:shaming', text: `Guilt-trip opt-out: "${facts.shaming[0]}".` });
   return flags.map((f) => ({ ...f, severity: 'soft' }));
 }
@@ -180,7 +180,7 @@ export function addressSwap(copied, pasted) {
   const kind = addressKind(b);
   if (!kind || !addressKind(a) || a === b) return null;
   const lookalike = a.slice(0, 4) === b.slice(0, 4) || a.slice(-4) === b.slice(-4);
-  return { kind, lookalike, text: `The ${kind} address you pasted isn't the one you copied${lookalike ? ', though it starts or ends the same way' : ''}. Something may have swapped it.` };
+  return { kind, lookalike, text: `The ${kind} address changed between copy and paste${lookalike ? ', and was picked to look alike' : ''}. Clear the field and don’t send anything.` };
 }
 
 // Redirect wrappers that log your click on the way out.
@@ -283,4 +283,15 @@ export const emailTracker = (url) => lookup(EMAIL, url);
 export function gmailOriginal(src) {
   const i = String(src ?? '').indexOf('#http');
   return i >= 0 ? src.slice(i + 1) : null;
+}
+
+// What Scout did as a page arrived, in one line: the biggest thing or two.
+export function arrivalLine({ blocked = 0, ads = 0, consent = null, hidden = 0, replay = '', replayBlocked = false }) {
+  const n = (count, one) => (count ? `${count} ${one}${count === 1 ? '' : 's'}` : '');
+  const stopped = [n(blocked, 'tracker'), n(ads, 'ad')].filter(Boolean);
+  const cookies = consent && !consent.failed && (consent.cosmetic ? 'hid the cookie banner' : 'rejected cookies');
+  if (stopped.length) return `Blocked ${stopped.join(cookies ? ', ' : ' and ')}${cookies ? ` and ${cookies}` : ''}`;
+  if (cookies) return cookies[0].toUpperCase() + cookies.slice(1);
+  if (replay) return `${replayBlocked ? 'Blocked' : 'Saw'} session recording by ${replay}`;
+  return hidden ? `Hid ${n(hidden, 'distraction')}` : '';
 }

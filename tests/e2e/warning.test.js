@@ -51,7 +51,7 @@ test('a login that names a brand and posts elsewhere stops, reasons first, Leave
   assert.equal(v.reasons.length, 3);
   assert.match(v.reasons.join(' | '), /paypal/i, 'the lookalike is named');
   assert.ok(v.actionsShown);
-  assert.deepEqual(v.actions, ['Leave this page', 'Investigate with Claude']);
+  assert.deepEqual(v.actions, ['Leave this page', 'Ask Claude']);
   assert.equal(v.checksShown, false, 'no list of passed checks beside a failed one');
   assert.equal(v.strip, null, 'no capture tiles between the verdict and its reasons');
   assert.equal(v.trust, 'Trust this site');
@@ -64,7 +64,7 @@ test('trusting a site that warns takes a second press that names what it does', 
   await p.dblclick('#trust');
   await p.waitForTimeout(400);
   assert.equal((await browser.ext.tabState()).trusted ?? false, false, 'a double click is one press');
-  assert.match(await p.evaluate(() => document.getElementById('trust').textContent), /^Turn off all warnings for paypa1-secure\.example\?/);
+  assert.match(await p.evaluate(() => document.getElementById('trust-ask').innerText), /^Turn off all warnings on this site\?/);
   await p.waitForTimeout(1000);
   await p.click('#trust');
   await p.waitForTimeout(500);
@@ -92,8 +92,8 @@ test('a quiet page says what ran and whether anything left, in one line', async 
   await visit(browser.context, `http://quiet.example:${server.port}/story`);
   const p = await panel();
   const v = await read(p);
-  assert.equal(v.verdict, 'Nothing found');
+  assert.equal(v.verdict, 'No warnings');
   assert.equal(v.actionsShown, false);
-  assert.match(v.checks, /^Checked lookalike domain\. Nothing left this browser\.$/);
+  assert.match(v.checks, /^Checked the address\. No outside site was contacted\.$/);
   assert.equal(v.trust, 'Trust this site');
 });

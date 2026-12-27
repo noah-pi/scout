@@ -148,7 +148,7 @@ async function modelBytes({ file, bytes, sha256 }, host) {
   if (!res?.ok) throw new Error(`Couldn't fetch the watermark reader from Adobe${res ? ` (HTTP ${res.status})` : ''}.`);
   const data = new Uint8Array(await res.arrayBuffer());
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  if (data.length !== bytes || hash !== sha256) throw new Error("Adobe's watermark reader has changed since Scout was built, so Scout won't run it.");
+  if (data.length !== bytes || hash !== sha256) throw new Error("Adobe’s watermark reader has changed since Scout was built, so Scout won’t run it.");
   await cache.put(url, new Response(data));
   return data;
 }

@@ -67,7 +67,9 @@ export function pageFacts(doc = document) {
 
 export function installChips({ enabled, send, papers = false }) {
   let off = false; // Esc: none on this page until reload
-  const on = () => enabled() && !off;
+  // Quiet while one of Scout's own tools is open over the page.
+  const busy = () => document.querySelector('scout-grab, scout-zap, scout-font, #scout-snip');
+  const on = () => enabled() && !off && !busy();
 
   const host = document.createElement('scout-chip');
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
@@ -75,11 +77,14 @@ export function installChips({ enabled, send, papers = false }) {
   const bar = h('div', { className: 'chip', role: 'toolbar', 'aria-label': 'Scout', hidden: true });
   root.append(
     h('style', {}, `${TOOL_CSS}
-    .chip { position: fixed; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); pointer-events: auto; font-size: 12px; }
-    .chip button { padding: 4px 10px; border: 0; font-size: 12px; }
-    .chip .to { font-weight: 500; color: var(--quiet); margin-left: 4px; }
-    .chip .primary .to { color: inherit; opacity: .85; }
-    .chip .said { padding: 4px 10px; color: var(--quiet); font-weight: 600; font-size: 12px; white-space: nowrap; }`),
+    .chip { position: fixed; display: flex; align-items: center; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.16); pointer-events: auto; font-size: 13px; overflow: hidden; }
+    .chip button { padding: 6px 14px; border: 0; border-radius: 0; color: var(--blue); }
+    .chip button.primary { background: none; color: var(--blue); filter: none; }
+    .chip button:hover, .chip button.primary:hover { background: var(--blue-soft); }
+    .chip button:focus-visible { outline-offset: -3px; border-radius: 999px; }
+    .chip button + button, .chip .said + button { border-left: 1px solid var(--line); }
+    .chip .to { font-weight: 400; color: var(--quiet); margin-left: 6px; }
+    .chip .said { padding: 6px 14px; color: var(--ink); white-space: nowrap; }`),
     bar,
   );
   let attached = false;
@@ -104,7 +109,7 @@ export function installChips({ enabled, send, papers = false }) {
     // Beside what you pointed at, kept on screen.
     const w = bar.offsetWidth || 120;
     const left = Math.min(innerWidth - w - 8, Math.max(8, rect.right - w));
-    const top = rect.top > 44 ? rect.top - 38 : Math.min(innerHeight - 40, rect.bottom + 6);
+    const top = rect.below && rect.bottom + 44 < innerHeight ? rect.bottom + 8 : rect.top > 44 ? rect.top - 40 : Math.min(innerHeight - 40, rect.bottom + 6);
     Object.assign(bar.style, { left: `${left}px`, top: `${top}px` });
   }
   function hide() {
@@ -129,6 +134,12 @@ export function installChips({ enabled, send, papers = false }) {
   // ---- Tables ----------------------------------------------------------------
   let hoverTimer = null;
   let hovered = null;
+  // Inside the table's top right corner, or the top of what's on screen of it.
+  const corner = (t) => {
+    const r = t.getBoundingClientRect();
+    const top = Math.max(r.top, 0) + 46;
+    return { top, bottom: top, right: Math.min(r.right, innerWidth) - 6 };
+  };
   addEventListener('mouseover', (e) => {
     if (!on() || ours(e)) return;
     const t = e.target.closest?.('table');
@@ -139,7 +150,7 @@ export function installChips({ enabled, send, papers = false }) {
     if (!t || !grabbable(t) || /^(cite|saving)$/.test(kind)) return;
     hoverTimer = setTimeout(() => {
       if (hovered !== t || !on() || kind === 'saving') return;
-      show('grab', t, t.getBoundingClientRect(), button('Grab table', null, grab, true));
+      show('grab', t, corner(t), button('Grab table', null, grab, true));
     }, HOVER_MS);
   }, { passive: true });
   async function grab() {
@@ -161,7 +172,9 @@ export function installChips({ enabled, send, papers = false }) {
         if (kind === 'cite') hide();
         return;
       }
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      // After the last words you selected, where the pointer already is.
+      const last = [...sel.getRangeAt(0).getClientRects()].at(-1) ?? sel.getRangeAt(0).getBoundingClientRect();
+      const rect = { top: last.top, bottom: last.bottom, right: last.right + 34, below: true };
       show('cite', text, rect, button('Cite', null, cite, true));
     }, 0);
   });

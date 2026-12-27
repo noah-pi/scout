@@ -11,6 +11,7 @@
 //
 // The selection is kept in page coordinates; the worker takes it from the
 // screen when it fits there, and through the full-page route when it doesn't.
+import { TOOL_CSS } from './dom.js';
 import { UI } from './ui.js';
 (() => {
   if (document.getElementById('scout-snip')) return;
@@ -19,10 +20,11 @@ import { UI } from './ui.js';
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = `
+${TOOL_CSS}
     :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; cursor: crosshair; }
-    .shade { position: fixed; inset: 0; background: rgba(10,12,11,.28); }
+    .shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .28); }
     .shade.clear { background: transparent; }
-    .box { position: fixed; border: 1.5px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(10,12,11,.42); display: none; cursor: move; }
+    .box { position: fixed; border: 1.5px solid ${UI.blue}; box-shadow: 0 0 0 99999px rgba(0, 0, 0, .42); display: none; cursor: move; }
     .box.drawing { cursor: crosshair; }
     .h { position: absolute; width: 10px; height: 10px; margin: -6px 0 0 -6px; background: #fff; border: 1.5px solid ${UI.blue}; border-radius: 2px; }
     .box.drawing .h { display: none; }
@@ -30,15 +32,11 @@ import { UI } from './ui.js';
     .h[data-h="ne"], .h[data-h="sw"] { cursor: nesw-resize; }
     .h[data-h="n"], .h[data-h="s"] { cursor: ns-resize; }
     .h[data-h="e"], .h[data-h="w"] { cursor: ew-resize; }
-    .hover { position: fixed; outline: 2px dashed ${UI.blue}; outline-offset: -1px; background: rgba(26, 115, 232, .08); display: none; pointer-events: none; }
-    .size { position: fixed; padding: 3px 7px; border-radius: 4px; background: #1d1f1e; color: #fff; font: 600 11px/1.2 ui-monospace, Menlo, monospace; display: none; pointer-events: none; white-space: nowrap; }
-    .help { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 999px; background: #1d1f1e; color: #f2f2f2;
-      font: 600 12px/1.2 ${UI.font}; pointer-events: none; white-space: nowrap; }
-    .bar { position: fixed; display: none; gap: 4px; padding: 4px; border-radius: 8px; background: #1d1f1e; box-shadow: 0 4px 16px rgba(0,0,0,.3); cursor: default; }
-    .bar button { all: initial; cursor: pointer; padding: 6px 11px; border-radius: 5px; color: #f2f2f2; font: 600 12px/1 ${UI.font}; }
-    .bar button:hover, .bar button:focus-visible { background: rgba(255,255,255,.14); }
-    .bar button.primary { background: ${UI.blue}; color: #fff; }
-    .bar kbd { font: 500 10px/1 ui-monospace, Menlo, monospace; opacity: .7; margin-left: 5px; }`;
+    .hover { position: fixed; outline: 2px solid ${UI.blue}; outline-offset: -1px; background: rgba(26, 115, 232, .1); display: none; pointer-events: none; }
+    .size { position: fixed; padding: 3px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; display: none; pointer-events: none; white-space: nowrap; }
+    .bar { cursor: default; }
+    .actions { left: auto; bottom: auto; transform: none; display: none; padding: 6px 8px; }
+    kbd { font: inherit; color: var(--quiet); margin-left: 6px; }`;
   const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
   const shade = el('shade');
   const box = el('box');
@@ -51,8 +49,9 @@ import { UI } from './ui.js';
   }
   const hover = el('hover');
   const size = el('size');
-  const help = el('help');
-  const bar = el('bar');
+  const help = el('bar help');
+  const bar = el('bar actions');
+  // Edit and Cancel carry no key on the button; Enter and Esc are what you'd try.
   const button = (label, action, key, primary) => {
     const b = el(primary ? 'primary' : '', 'button');
     b.type = 'button';
@@ -61,13 +60,15 @@ import { UI } from './ui.js';
     if (key) b.append(Object.assign(document.createElement('kbd'), { textContent: key }));
     return b;
   };
-  bar.append(button('Edit', 'edit', '↵', true), button('Copy', 'copy', '⌘C'), button('Save', 'save', 'S'), button('Cancel', 'cancel', 'Esc'));
+  bar.append(button('Edit', 'edit', '', true), button('Copy', 'copy', ' '), button('Save', 'save', 'S'), button('Cancel', 'cancel'));
   root.append(style, shade, hover, box, size, help, bar);
   document.documentElement.append(host);
 
-  const HELP_START = 'Drag to select an area · click an element to take all of it · Esc to cancel';
-  const HELP_ADJUST = 'Pull the edges to adjust · drag inside to move · Enter to edit · Esc to cancel';
-  help.textContent = HELP_START;
+  const quit = el('', 'button');
+  quit.type = 'button';
+  quit.textContent = 'Cancel';
+  quit.addEventListener('click', () => finish(null));
+  help.append(Object.assign(document.createElement('b'), { textContent: 'Capture area' }), Object.assign(el('hint', 'span'), { textContent: 'Drag, or click an element' }), quit);
   if (/Mac/.test(navigator.platform)) bar.querySelector('[data-action="copy"] kbd').textContent = '⌘C';
   else bar.querySelector('[data-action="copy"] kbd').textContent = 'Ctrl+C';
 
@@ -87,6 +88,7 @@ import { UI } from './ui.js';
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
   function draw() {
+    help.hidden = Boolean(sel);
     if (!sel) {
       box.style.display = 'none';
       size.style.display = 'none';
@@ -167,8 +169,6 @@ import { UI } from './ui.js';
       // First Esc drops the selection, the second leaves.
       if (sel && !drag) {
         sel = null;
-        help.textContent = HELP_START;
-        help.style.display = '';
         return draw();
       }
       return finish(null);
@@ -238,7 +238,7 @@ import { UI } from './ui.js';
 
   // Listened for inside the shadow root, where the handles can be told apart.
   root.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.composedPath().includes(bar)) return;
+    if (e.button !== 0 || e.composedPath().some((n) => n === bar || n === help)) return;
     e.preventDefault();
     pointer = { x: e.clientX, y: e.clientY };
     const p = toPage(e.clientX, e.clientY);
@@ -260,6 +260,7 @@ import { UI } from './ui.js';
       return apply();
     }
     if (sel) return;
+    if (e.composedPath().includes(help)) return void (hover.style.display = 'none');
     target = elementAt(e.clientX, e.clientY);
     if (target) place(hover, target.getBoundingClientRect());
     else hover.style.display = 'none';
@@ -284,7 +285,6 @@ import { UI } from './ui.js';
       element = false;
     }
     if (sel && (sel.w < 4 || sel.h < 4)) sel = null;
-    if (sel) help.textContent = HELP_ADJUST;
     draw();
   });
 

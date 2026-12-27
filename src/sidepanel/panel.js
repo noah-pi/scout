@@ -1,4 +1,4 @@
-import { MODELS } from '../shared/assessment.js';
+import { MODELS, modelName } from '../shared/assessment.js';
 import { MODES } from '../shared/modes.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
 import { keys, openSub, placeTools, setLabel, setResult } from './layout.js';
@@ -38,11 +38,11 @@ const empty = (text) => li('row empty', text);
 // Tones from the worker, mapped onto the panel's three colors.
 const TONE = { bad: 'bad', tampered: 'bad', mixed: 'mixed', ai: 'mixed', ok: 'good', captured: 'good', credentials: 'good' };
 
-// Verdicts state what Scout saw; the icon carries the status. Nothing found
+// Verdicts state what Scout saw; the icon carries the status. No warnings
 // stays neutral gray: green is for a site you chose to trust.
 const RING = '<circle cx="12" cy="12" r="9"/>';
 const LEVEL = {
-  quiet: { verdict: 'Nothing found', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
+  quiet: { verdict: 'No warnings', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
   note: { verdict: 'Worth a look', glyph: `${RING}<path d="M12 7.5v5.2"/><circle class="fill" cx="12" cy="16.3" r="1.1"/>` },
   stop: { verdict: 'Stop and check', glyph: `${RING}<path d="M9 9l6 6M15 9l-6 6"/>` },
   trusted: { verdict: 'You trust this site', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
@@ -53,14 +53,14 @@ const LEVEL = {
 // the reasons don't already say.
 function lede(level, tab) {
   if (level === 'idle') return 'Open a web page and Scout will look it over.';
-  if (level === 'trusted') return 'Warnings are off here. Trust lapses after a year, or if the domain changes hands.';
+  if (level === 'trusted') return 'Warnings are off here.';
   if (level === 'stop') return 'Don’t type anything here until you’ve read why.';
   if (level === 'note') return '';
   const stakes = tab.stakes && Object.entries(tab.stakes).filter(([, v]) => v).map(([k]) => ({ password: 'a password', payment: 'card details', otp: 'a one-time code', seed: 'a recovery phrase' })[k]);
   return stakes?.length ? `It asks for ${stakes.join(' and ')}.` : '';
 }
 
-const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can't tell", likely_safe: 'Nothing wrong found' };
+const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can’t tell", likely_safe: 'Nothing wrong found' };
 const VERDICT_TONE = { likely_scam: 'bad', unclear: 'mixed', likely_safe: 'good' };
 const COORDINATION = { none: 'No sign of coordination', weak: 'Weak signs of coordination', moderate: 'Moderate signs of coordination', strong: 'Strong signs of coordination' };
 const COORDINATION_TONE = { none: 'good', weak: '', moderate: 'mixed', strong: 'bad' };
@@ -68,8 +68,8 @@ const NANO = {
   available: 'Gemini Nano is ready on this device',
   downloadable: 'Gemini Nano can run on this device',
   downloading: 'Gemini Nano is downloading',
-  unavailable: "Gemini Nano isn't available here",
-  unsupported: "This Chrome doesn't offer Gemini Nano",
+  unavailable: "Gemini Nano isn’t available here",
+  unsupported: "This Chrome doesn’t offer Gemini Nano",
 };
 
 function card(box, { lead, tone = '', body = [], list = [], meta }) {
@@ -107,25 +107,25 @@ async function render() {
   $('glyph').innerHTML = LEVEL[level].glyph;
   $('lede').textContent = lede(level, tab);
   $('lede').hidden = !$('lede').textContent;
-  $('host').textContent = tab.host ?? '';
-  // A warning leads with its reasons, then the way out. Investigate is the
-  // second choice, and the first one on a page that's only worth a look.
+  // A warning's reasons name the address; the bare host would only repeat it.
+  $('host').textContent = (['note', 'stop'].includes(level) ? '' : tab.host) ?? '';
+  // A warning leads with its reasons, then the way out, then asking Claude.
   const warning = Boolean(tab.host && (level === 'note' || level === 'stop'));
   $('page-actions').hidden = !warning;
-  $('leave').className = `btn ${level === 'stop' ? 'primary' : 'outline'}`;
-  $('investigate-here').className = `btn ${level === 'stop' ? 'outline' : 'primary'}`;
-  $('page-actions').prepend(level === 'stop' ? $('leave') : $('investigate-here'));
-  // Investigate sends the page to Claude, so it needs a key and says where it goes.
+  // Asking Claude sends the page to Claude, so it needs a key and says where it goes.
   $('investigate-here').hidden = !settings.hasKey;
+  $('investigate-here').lastChild.textContent = tab.investigation ? 'Ask Claude again' : 'Ask Claude';
   renderChecks(tab, receipts, site, warning);
   renderTrust(tab, level);
 
   // Fingerprinting is reported in the label below, with what was read.
-  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info');
+  const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info')
+    // Claude's reading has its own card, right below.
+    .filter((f, _, all) => !(tab.investigation && /^Claude:/.test(f.kind) && all.length > 1));
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
     ...flags.map((flag) => {
-      const row = li(`reason ${flag.severity}`, el('span', 'dot'), el('span', 'grow', flag.text));
+      const row = li(`reason ${flag.severity}`, el('span', 'dot'), withHosts(flag.text));
       // A stop's reasons have no dismiss: a quiet × beside a phishing warning
       // is the wrong thing to make easy.
       if (flag.severity === 'soft' && level !== 'stop') {
@@ -155,27 +155,32 @@ async function render() {
 
   $('chrome').textContent =
     protection.safeBrowsing === false
-      ? 'Safe Browsing is off. Chrome isn’t checking pages against its list of known scams.'
+      ? 'Safe Browsing is off, so Chrome isn’t checking pages against its list of known scams'
       : protection.safeBrowsing
-        ? 'Safe Browsing is on. Enhanced protection adds on-device scam detection; extensions can’t see which you have.'
-        : 'Safe Browsing status is unavailable.';
+        ? 'Safe Browsing is on'
+        : 'Chrome isn’t saying whether Safe Browsing is on';
 
   $('spend').textContent = settings.cloud
-    ? `${spend.calls} of ${settings.dailyCap} page checks · ${plural(spend.spoilerCalls ?? 0, 'spoiler check')} · ${dollars(spend.usd)}`
+    ? `${dollars(spend.usd)} today · ${spend.calls} of ${settings.dailyCap} page checks · ${plural(spend.spoilerCalls ?? 0, 'spoiler check')}`
     : settings.hasKey
-      ? `Cloud checks are off · ${dollars(spend.usd)} today`
-      : 'Cloud checks are off. Add a key to use Investigate.';
+      ? `${dollars(spend.usd)} today`
+      : 'Nothing yet. Asking Claude needs a key.';
   $('nano').textContent = NANO[nano] ?? `Gemini Nano: ${nano}`;
   $('nano-download').hidden = nano !== 'downloadable';
   fillSettings(settings);
 
-  $('receipts').replaceChildren(...(receipts.length ? receipts.map(receiptRow) : [empty('Nothing has left this browser yet.')]));
+  const sent = receipts.filter((r) => !r.dryRun);
+  $('receipts').replaceChildren(...(sent.length ? sent.map(receiptRow) : [empty('No outside site yet.')]));
   renderSummaries(state);
 }
 
 function receiptRow(r) {
-  const row = li(`row receipt${r.dryRun ? ' dry' : ''}`, el('span', 'what', r.service), el('span', 'when', time(r.at)), el('span', 'sent', r.sent));
-  if (r.reason) row.append(el('span', 'why', r.reason));
+  // Why first, in words; then who got it and what they got.
+  const claude = r.service.match(/^claude \((.+)\)$/);
+  const to = claude ? `Claude ${modelName(claude[1])}` : r.service;
+  const nothing = /^(nothing|no data)\b/i.test(r.sent);
+  const row = li('row receipt', el('span', 'what', r.reason || to), el('span', 'when', time(r.at)), el('span', 'sent', `${r.reason ? `${to} · ` : ''}${nothing ? 'download only' : r.sent}`));
+  if (nothing) row.title = r.sent;
   if (r.usd) row.querySelector('.when').textContent += ` · ${dollars(r.usd)}`;
   return row;
 }
@@ -192,17 +197,16 @@ function pageReceipts(tab, receipts, site) {
 function renderChecks(tab, receipts, site, warning) {
   const checks = tab.host
     ? [
-        'lookalike domain',
-        Object.values(tab.stakes ?? {}).some(Boolean) && 'sensitive fields',
-        tab.registeredAt && 'domain age',
-        tab.checkout && 'checkout',
-        tab.census && 'thread accounts',
-        tab.consent && 'cookie banner',
+        'the address',
+        Object.values(tab.stakes ?? {}).some(Boolean) && 'what it asks for',
+        tab.registeredAt && 'its age',
+        tab.checkout && 'the checkout',
+        tab.census && 'the accounts in this thread',
       ].filter(Boolean)
     : [];
   const sent = pageReceipts(tab, receipts, site);
-  $('checks').hidden = warning || !checks.length;
-  $('checks').textContent = checks.length ? `Checked ${checks.join(', ')}. ${sent.length ? `${plural(sent.length, 'lookup')} left this browser, listed below.` : 'Nothing left this browser.'}` : '';
+  $('checks').hidden = warning || tab.trusted || !checks.length;
+  $('checks').textContent = checks.length ? `Checked ${checks.join(', ')}. ${sent.length ? `${plural(sent.length, 'lookup')} listed below.` : 'No outside site was contacted.'}` : '';
   $('left-section').hidden = !sent.length;
   $('page-receipts').replaceChildren(...sent.map(receiptRow));
 }
@@ -216,8 +220,9 @@ function renderTrust(tab, level) {
   b.hidden = !tab.host;
   const warning = level === 'note' || level === 'stop';
   const armed = warning && trustArmed === tab.host;
-  b.textContent = tab.trusted ? 'Stop trusting this site' : armed ? `Turn off all warnings for ${tab.host}?` : 'Trust this site';
-  b.classList.toggle('danger', armed);
+  b.textContent = tab.trusted ? 'Stop trusting this site' : 'Trust this site';
+  b.className = armed ? 'btn small danger' : 'btn link';
+  $('trust-ask').hidden = $('trust-cancel').hidden = !armed;
   b.dataset.armed = armed ? '1' : '';
 }
 
@@ -244,9 +249,9 @@ function renderSummaries({ guards, shields, settings, spend, trusted, extensions
   sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
   sum('research', [e.citeArchive ? 'Archives what you cite' : 'Cites without archiving', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
   sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
-  sum('ai', settings.cloud ? `Cloud checks on · ${dollars(spend.usd)} today` : settings.hasKey ? 'Cloud checks off' : 'No key added', false);
+  sum('ai', settings.cloud ? `Claude checks uncertain pages · ${dollars(spend.usd)} today` : settings.hasKey ? 'Claude answers only when asked' : 'No key added', false);
   const broad = extensions.filter((e) => e.broad).length;
-  sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad ? `${plural(broad, 'extension')} can read every site` : 'no extension reads every site'].join(' · '), protection.safeBrowsing === false || broad > 0);
+  sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad && `${plural(broad, 'extension')} can read every site`].filter(Boolean).join(' · '), protection.safeBrowsing === false || broad > 0);
 }
 
 function renderBlocked(tab, blocked) {
@@ -297,11 +302,18 @@ $('blocked-toggle').onclick = () => {
   $('trackers').hidden = !open;
 };
 
+// A web address in a sentence stays in one piece: the address is what to look at.
+function withHosts(text) {
+  const span = el('span', 'grow');
+  for (const part of text.split(/((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?)/i)) span.append(/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?$/i.test(part) ? el('span', 'at', part) : part);
+  return span;
+}
+
 function renderInvestigation(inv) {
   const box = $('investigation');
   if (!inv) return (box.hidden = true);
-  if (inv.declined) return card(box, { lead: 'Claude couldn’t assess this page', body: [inv.declined], meta: `${inv.model} · ${time(inv.at)}` });
-  card(box, { lead: VERDICTS[inv.verdict] ?? inv.verdict, tone: VERDICT_TONE[inv.verdict], body: [inv.summary], list: inv.reasons ?? [], meta: `${inv.model} · ${time(inv.at)}` });
+  if (inv.declined) return card(box, { lead: 'Claude couldn’t assess this page', body: [inv.declined], meta: `${modelName(inv.model)} · ${time(inv.at)}` });
+  card(box, { lead: `Claude: ${(VERDICTS[inv.verdict] ?? inv.verdict).replace(/^./, (c) => c.toLowerCase())}`, tone: VERDICT_TONE[inv.verdict], body: [inv.summary], list: inv.reasons ?? [], meta: `${modelName(inv.model)} · ${time(inv.at)}` });
 }
 
 function renderFinePrint(fp) {
@@ -316,7 +328,7 @@ function renderFinePrint(fp) {
     text.append(el('p', '', point.text), quote);
     list.append(li(`fine-point ${{ bad: 'bad', good: 'good' }[point.verdict] ?? ''}`, el('span', 'dot'), text));
   }
-  card(box, { lead: 'Fine print', body: [fp.summary], meta: `${fp.model} · ${fp.sources.map((s) => new URL(s).pathname).join(', ')}` });
+  card(box, { lead: 'Fine print', body: [fp.summary], meta: `${modelName(fp.model)} · ${fp.sources.map((s) => new URL(s).pathname).join(', ')}` });
   box.lastChild.before(list);
 }
 
@@ -333,8 +345,8 @@ function renderCensus(census) {
   const a = census.analysis;
   const box = $('census-analysis');
   if (!a) box.hidden = true;
-  else if (a.declined) card(box, { lead: 'Couldn’t assess this thread', body: [a.declined], meta: `${a.model} · ${time(a.at)}` });
-  else card(box, { lead: COORDINATION[a.coordination], tone: COORDINATION_TONE[a.coordination], body: [a.summary], list: a.patterns, meta: `${a.model} · ${time(a.at)}` });
+  else if (a.declined) card(box, { lead: 'Couldn’t assess this thread', body: [a.declined], meta: `${modelName(a.model)} · ${time(a.at)}` });
+  else card(box, { lead: COORDINATION[a.coordination], tone: COORDINATION_TONE[a.coordination], body: [a.summary], list: a.patterns, meta: `${modelName(a.model)} · ${time(a.at)}` });
 }
 
 function result(item, subject) {
@@ -443,11 +455,15 @@ $('trust').onclick = async () => {
     setTimeout(() => {
       trustArmed = null;
       render();
-    }, 6000);
+    }, 8000);
     return render();
   }
   trustArmed = null;
   await ask({ type: tab.trusted ? 'untrust' : 'trust', tabId });
+  render();
+};
+$('trust-cancel').onclick = () => {
+  trustArmed = null;
   render();
 };
 // The way out of a page that's warning you: back if there's somewhere to go,
@@ -468,17 +484,17 @@ function fillSettings(settings) {
   settingsFilled = true;
   const form = $('settings-form');
   for (const name of ['quickModel', 'deepModel']) {
-    form[name].replaceChildren(...MODELS.map((m) => Object.assign(el('option', '', m), { value: m })));
+    form[name].replaceChildren(...MODELS.map((m) => Object.assign(el('option', '', modelName(m)), { value: m })));
     form[name].value = settings[name];
   }
   form.cloud.checked = settings.cloud;
   form.keyInSession.checked = settings.keyInSession;
   form.dailyCap.value = settings.dailyCap;
   form.spoilerCap.value = settings.spoilerCap;
-  form.apiKey.placeholder = settings.hasKey ? 'API key saved · paste a new one to replace it' : 'Anthropic API key';
-  form.adobeKey.placeholder = settings.hasAdobeKey ? 'Adobe key saved · paste a new one to replace it' : 'Adobe key (optional)';
+  form.apiKey.placeholder = settings.hasKey ? 'Saved. Paste a new one to replace it' : 'Paste a key from console.anthropic.com';
+  form.adobeKey.placeholder = settings.hasAdobeKey ? 'Saved. Paste a new one to replace it' : 'Paste a key from Adobe';
   $('omdb-clear').hidden = settings.omdbKeySource !== 'settings';
-  form.omdbKey.placeholder = settings.omdbKeySource === 'file' ? 'Using the key in local-config.json · paste one to override it' : settings.hasOmdbKey ? 'OMDb key saved · paste a new one to replace it' : 'OMDb API key (optional)';
+  form.omdbKey.placeholder = settings.omdbKeySource === 'file' ? 'From local-config.json. Paste one to override it' : settings.hasOmdbKey ? 'Saved. Paste a new one to replace it' : 'Paste a free key from omdbapi.com';
 }
 
 // Settings save as they change, the way system settings do. The key saves
@@ -503,7 +519,7 @@ async function saveSettings(form) {
   settingsFilled = false;
   $('saved').textContent = changes.apiKey ? 'Key saved.' : 'Saved.';
   clearTimeout(savedTimer);
-  savedTimer = setTimeout(() => ($('saved').textContent = 'Changes save as you make them.'), 2000);
+  savedTimer = setTimeout(() => ($('saved').textContent = ''), 2000);
   render();
 }
 $('settings-form').onchange = (event) => saveSettings(event.currentTarget);
@@ -614,10 +630,10 @@ function renderCalm(tab, shields, rules) {
   );
   $('ai-labels').checked = shields.aiLabels !== false;
   $('ai-platforms').textContent = `By each platform’s own label: ${rules.platforms.join(', ')}`;
-  const when = rules.fetchedAt ? new Date(rules.fetchedAt).toLocaleDateString() : 'never';
+  const rulesDay = rules.updated ? new Date(`${String(rules.updated).slice(0, 10)}T12:00`).toLocaleDateString([], { month: 'long', day: 'numeric' }) : 'an unknown date';
   $('rules-status').textContent = rules.error
-    ? `Rules from ${rules.updated ?? 'unknown'}. The last update check failed: ${rules.error}`
-    : `Rules from ${rules.updated ?? 'unknown'}, checked ${when}. They update daily and can only hide things.`;
+    ? `Hiding rules from ${rulesDay}. The last update check failed: ${rules.error}`
+    : `Hiding rules from ${rulesDay}. Scout looks for newer ones daily.`;
 }
 
 // Rules that keep missing on the sites they're written for: the site has
@@ -761,7 +777,7 @@ async function renderFit(tab) {
   if (!web) return;
   const url = tab.url;
   ask({ type: 'techScan', tabId: tab.id, quiet: true })
-    .then((r) => url === fitUrl && setResult('tech-scan', r.groups.flatMap((g) => g.items.map((i) => i.name)).slice(0, 3).join(', ') || 'Nothing recognized'))
+    .then((r) => url === fitUrl && setResult('tech-scan', r.total ? `${r.total} found` : 'Nothing recognized'))
     .catch(() => {});
   if (/(^|\.)youtube\.com\/watch/.test(url.replace(/^https?:\/\//, '')))
     ask({ type: 'transcript', tabId: tab.id, quiet: true })
@@ -813,7 +829,7 @@ const toolStatus = (text) => ($('tool-status').textContent = text);
 $('xray').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'xray', tabId: await activeTabId() }), 'tool-status');
 $('peek').onclick = async (e) => busy(e.currentTarget, async () => {
   await ask({ type: 'peek', tabId: await activeTabId(), on: true });
-  toolStatus('Reloaded without Scout\'s blocking or marks. Restore from the banner; it also ends when you leave the site, or after five minutes.');
+  toolStatus('Reloaded without Scout’s blocking or marks. Restore from the banner; it also ends when you leave the site, or after five minutes.');
 }, 'tool-status');
 $('outlet-lookup').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'outlet', tabId: await activeTabId() }), 'tool-status');
 $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
@@ -893,13 +909,13 @@ const GUARDS = {
     // research-tools
     ['cleanLinks', 'Clean links', 'Strips tracking from links you click, type, paste or share. Gift links keep their token.'],
     ['deAmp', 'Skip AMP pages', 'Goes to the publisher’s real page.'],
-    ['bannerHeuristic', 'Reject banners no rule knows', 'Clicks a banner’s “reject all”, in 18 languages.'],
+    ['bannerHeuristic', 'Reject unfamiliar cookie banners', 'Finds the banner’s own “reject all”, in 18 languages.'],
     ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404 or a dead site. Sends the address to the Internet Archive.'],
     // /research-tools
-    ['walletPause', 'Pause risky wallet requests', 'Permits and unlimited approvals wait for you on untrusted sites.'],
+    ['walletPause', 'Pause risky wallet requests', 'Ones that could let a site empty your wallet wait for your answer.'],
   ],
   visible: [
-    ['toasts', 'Arrival card', 'What Scout handled, in a small card.', 'select'],
+    ['toasts', 'Note on arrival', 'One line on what Scout handled as a page opened.', 'select'],
     ['originLines', 'Say where posts came from', 'A line under posts a platform labels AI-made or camera-made.'],
     ['affiliateMarks', 'Mark affiliate links', 'A small $ on links that pay the site, and a count under “best of” headlines.'],
     ['dateNotes', 'Date old stories', 'On articles two or more years old.'],
@@ -911,10 +927,10 @@ const GUARDS = {
     ['desktopAlerts', 'Desktop notifications', 'A stop in a background tab, or a watched story edited. Six a day at most.'],
   ],
   optin: [
-    ['forgetOnClose', 'Forget sites when you close them', 'Cookies and storage cleared a minute after a site\'s last tab closes. Trusted sites are kept. You\'ll be signed out elsewhere.'],
-    ['honestTitles', 'Honest YouTube titles', 'Crowd-sourced titles from DeArrow. Sends a 4-character hash prefix per video, never the video ID.'],
-    ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site\'s domain to Wikidata.'],
-    ['stripAffiliate', 'Strip affiliate and referral codes too', 'Amazon tags, Substack referrals and the like, when you click or copy a link. They pay the site or a friend rather than track you.'],
+    ['forgetOnClose', 'Forget sites when you close them', 'Clears cookies a minute after a site’s last tab closes, which signs you out. Trusted sites are kept.'],
+    ['honestTitles', 'Honest YouTube titles', 'Volunteers’ plainer titles, from DeArrow. It gets a 4-character code many videos share, never the video.'],
+    ['outletAuto', 'Look up who runs news sites', 'Automatically, on article pages. Sends the site’s domain to Wikidata.'],
+    ['stripAffiliate', 'Strip affiliate and referral codes too', 'Amazon tags, Substack referrals and the like. They pay the site or a friend rather than track you.'],
     ['feedLimit', 'Daily feed limit', 'Minutes a day on each feed site (YouTube, X, Instagram, TikTok, Reddit…). 0 is off.', 'number'],
   ],
 };
@@ -980,6 +996,7 @@ function renderModeAndGuards(guards, shields, site) {
     }),
   );
   $('mode-about').textContent = MODES[guards.mode].about;
+  $('visible-note').textContent = `Set by your mode, ${MODES[guards.mode].label}. A change here overrides it.`;
   renderModeTable();
   for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['optin', 'guard-optin']]) {
     if ($(id).contains(document.activeElement)) continue; // don't redraw under your cursor
@@ -994,9 +1011,9 @@ function renderModeAndGuards(guards, shields, site) {
 // says if another extension or a policy holds one of the Chrome settings.
 function renderResearch(shields, status) {
   $('research-row').hidden = !shields.research;
-  const base = 'Sites still see your IP address. To hide it, use a VPN or Tor as well.';
+  const base = 'Sites still see your IP address. A VPN or Tor hides it.';
   const held = Object.entries(status ?? {}).filter(([, s]) => s?.blocked).map(([k]) => ({ webrtc: 'WebRTC', prediction: 'prefetching', auditing: 'link pings' })[k]);
-  $('research-status').textContent = shields.research && held.length ? `Another extension or a policy controls ${held.join(' and ')}, so Scout can't change it. ${base}` : base;
+  $('research-status').textContent = shields.research && held.length ? `Another extension or a policy controls ${held.join(' and ')}, so Scout can’t change it. ${base}` : base;
 }
 $('research').onchange = (e) => ask({ type: 'saveShields', changes: { research: e.target.checked } }).then(render);
 $('farble').onchange = async (e) => {
@@ -1111,7 +1128,7 @@ function renderEveryday(state, tab) {
   );
   $('ratings-source').textContent = state.settings.hasOmdbKey
     ? 'Rotten Tomatoes and Metacritic live from OMDb with your key; IndieWire’s grade from its review. Each title is looked up once a week at most.'
-    : 'Rotten Tomatoes and Metacritic as recorded on Wikidata, which lags (add a free OMDb key in Settings for live scores); IndieWire’s grade from its review. Each title is looked up once a week at most.';
+    : 'Without a key, Rotten Tomatoes and Metacritic scores come from Wikidata and can lag. A free one makes them live.';
 }
 
 for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
@@ -1171,7 +1188,7 @@ $('cap-tabs').onclick = async (e) =>
     captureStatus('Saving each tab in this window as a PDF…');
     const { windowId } = await chrome.tabs.get(await activeTabId());
     const r = await ask({ type: 'captureTabs', windowId });
-    captureStatus(`Captured ${plural(r.captured, 'tab')}${r.failed.length ? `; couldn't capture ${r.failed.length}` : ''}. The joined PDF opens in a new tab.`);
+    captureStatus(`Captured ${plural(r.captured, 'tab')}${r.failed.length ? `; couldn’t capture ${r.failed.length}` : ''}. The joined PDF opens in a new tab.`);
   }, 'capture-status');
 $('cap-list-open').onclick = (e) => {
   const open = $('cap-list-form').hidden;
@@ -1187,7 +1204,7 @@ $('cap-list-form').onsubmit = async (event) => {
     captureStatus(`Opening and capturing ${plural(urls.length, 'page')}, one at a time…`);
     const { windowId } = await chrome.tabs.get(await activeTabId());
     const r = await ask({ type: 'captureTabs', windowId, urls });
-    captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn't capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
+    captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn’t capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
   }, 'capture-status');
 };
 

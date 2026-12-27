@@ -20,17 +20,15 @@ if (!globalThis.__scoutGrab) {
   const root = host.attachShadow({ mode: 'open' });
   const box = h('div', { className: 'box', hidden: true });
   const tag = h('div', { className: 'tag', hidden: true });
-  const hint = h('span', { className: 'hint' }, 'Point at a table or list and click.');
-  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout table grabber' }, h('b', {}, 'Grab'), hint, h('button', { type: 'button', onclick: () => cycle(1) }, 'Bigger'), h('button', { type: 'button', onclick: () => cycle(-1) }, 'Smaller'), h('button', { type: 'button', onclick: () => done() }, 'Cancel'));
+  const hint = h('span', { className: 'hint' }, 'Click a table or list');
+  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout table grabber' }, h('b', {}, 'Grab table'), hint, h('button', { type: 'button', onclick: () => cycle(1) }, 'Bigger'), h('button', { type: 'button', onclick: () => cycle(-1) }, 'Smaller'), h('button', { type: 'button', onclick: () => done() }, 'Cancel'));
   root.append(
     h('style', {}, `${TOOL_CSS}
     .box { position: fixed; border: 2px solid var(--blue); background: var(--blue-soft); border-radius: 4px; }
-    .tag { position: fixed; padding: 3px 8px; border-radius: 6px; background: #0b57d0; color: #fff; font-weight: 600; font-size: 11.5px; line-height: 1.4; white-space: nowrap; }
-    .bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 34px -12px rgba(0,0,0,.4); font-size: 12.5px; pointer-events: auto; max-width: calc(100vw - 24px); }
-    .hint { color: var(--quiet); }
-    .sheet { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(980px, calc(100vw - 28px)); max-height: min(52vh, 480px); display: flex; flex-direction: column; border-radius: 16px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 18px 50px -14px rgba(0,0,0,.45); pointer-events: auto; font-size: 12.5px; overflow: hidden; }
+    .tag { position: fixed; padding: 3px 8px; border-radius: 6px; background: var(--blue); color: var(--on-blue); font-weight: 500; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+    .sheet { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(980px, calc(100vw - 28px)); max-height: min(52vh, 480px); display: flex; flex-direction: column; border-radius: 12px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); pointer-events: auto; font-size: 13px; overflow: hidden; }
     .head, .foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; }
-    .head { border-bottom: 1px solid var(--line); } .foot { border-top: 1px solid var(--line); }
+    .head { border-bottom: 1px solid var(--line); } .foot { border-top: 1px solid var(--line); } .foot label + label { margin-left: 12px; }
     .head strong { font-size: 14px; } .grow { flex: 1; min-width: 60px; }
     .status { color: var(--quiet); min-width: 0; }
     .scroll { overflow: auto; flex: 1; overscroll-behavior: contain; }
@@ -58,7 +56,7 @@ if (!globalThis.__scoutGrab) {
     const r = s.el.getBoundingClientRect();
     const top = Math.max(2, r.top);
     Object.assign(box.style, { left: `${r.left}px`, top: `${top}px`, width: `${r.width}px`, height: `${Math.max(0, Math.min(innerHeight - 2, r.bottom) - top)}px` });
-    const n = s.kind === 'table' ? s.el.querySelectorAll('tr, [role="row"]').length : s.items.length;
+    const n = s.kind === 'table' ? read(s, base).rows.length : s.items.length;
     tag.textContent = `${s.kind === 'table' ? 'Table' : 'List'} · ${n} ${s.kind === 'table' ? 'rows' : 'items'}`;
     Object.assign(tag.style, { left: `${Math.max(4, r.left)}px`, top: `${r.top > 28 ? r.top - 26 : top + 4}px` });
   }
@@ -248,8 +246,8 @@ if (!globalThis.__scoutGrab) {
       h('div', { className: 'head' }, count, status, more, h('button', { type: 'button', onclick: () => restart() }, 'Pick another'), h('button', { type: 'button', 'aria-label': 'Close', onclick: () => done() }, 'Close')),
       h('div', { className: 'scroll' }, table),
       h('div', { className: 'foot' },
-        h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Source and time'),
-        h('label', { title: 'Sends this page’s address to the Internet Archive when you save' }, withArchive, 'Archived copy'),
+        h('label', { title: 'Two columns on every row: the page’s address and when it was read' }, withSrc, 'Add source and time'),
+        h('label', { title: 'Sends this page’s address to the Internet Archive when you save' }, withArchive, 'Add archive link'),
         h('span', { className: 'grow' }), copy, save),
     );
     // The page's own shortcuts don't hear what's typed here.
@@ -291,7 +289,7 @@ if (!globalThis.__scoutGrab) {
     if (best && best !== near) best.s.el.scrollIntoView({ block: 'start', behavior: 'instant' });
     at = 0;
     outline();
-    if (options.length) hint.textContent = 'Click a table or list, or press Enter for the outlined one.';
+    hint.textContent = 'Click a table or list';
   }
   function restart() {
     busy = false;

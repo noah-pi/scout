@@ -26,7 +26,7 @@ if (!globalThis.__scoutRecBar) {
     const root = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = `
-      :host { all: initial; position: fixed; left: 16px; bottom: 16px; z-index: 2147483647; }
+      :host { all: initial; position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; }
       .bar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 999px;
         background: rgba(32, 33, 36, .88); color: #fff; font: 500 13px/1 ${UI.font};
         box-shadow: 0 2px 12px rgba(0, 0, 0, .25); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }

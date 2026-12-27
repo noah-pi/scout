@@ -19,6 +19,8 @@ if (url) {
 for (const b of document.querySelectorAll('[data-copy]'))
   b.onclick = async () => {
     await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+    // Step 1 is on its way, so step 2 is next.
+    if (b.dataset.copy === 'install') $('allow').className = 'btn primary';
     b.textContent = 'Copied';
     setTimeout(() => (b.textContent = 'Copy'), 1600);
   };
