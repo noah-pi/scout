@@ -163,6 +163,7 @@ function placeStrip(r, title, opts = {}) {
   // under; there the strip floats in the corner, with a × to put it away.
   const s = strip(r, { title, ...opts, float: !h1 });
   if (!s) return;
+  chrome.runtime.sendMessage({ type: 'pageScores', title: r.title ?? title, rt: r.rt?.value, metacritic: r.metacritic?.value, indiewire: r.indiewire?.value }).catch(() => {});
   if (h1) h1.after(s);
   else document.documentElement.append(s);
 }

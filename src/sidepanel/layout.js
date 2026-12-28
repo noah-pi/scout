@@ -1,9 +1,10 @@
-// Builds the parts of the panel that come from data: the mark, the Tools tab
-// (from the tool registry), the Capture menu and strip, and the Settings home
-// list (from the sub-pages in panel.html). Imported before panel.js runs, so
-// every button panel.js binds to already exists.
+// Builds the parts of the panel that come from data: the mark, the seats and
+// the dock, the drawers and Find (from the tool registry), and the Settings
+// home list (from the sub-pages in panel.html). Imported before panel.js runs,
+// so every button panel.js binds to already exists.
 import { TOOLS, TOOL_GROUPS, CAPTURE_SCOPES, icon } from '../shared/tools.js';
 import { RANGER } from '../shared/mark.js';
+import { DRAWERS, SEAT } from '../shared/desk.js';
 
 const $ = (id) => document.getElementById(id);
 const html = (s) => {
@@ -17,13 +18,84 @@ export const keys = (s) => (mac ? s.replace('Alt+Shift+', '⌥⇧') : s);
 
 $('mark').innerHTML = RANGER;
 
-// Only what leaves the browser is marked, with where it goes in a word or
-// two; on-device is the default and goes unsaid. The tooltip has the detail.
-const sendsMark = ({ kind, text, to }) => (kind === 'local' ? '' : `<span class="sends ${kind}" title="${esc(text)}">${icon('up')}${esc(to ?? text)}</span>`);
+// Only what leaves the browser is marked, with who gets it; on-device is the
+// default and goes unsaid. The tooltip has the detail.
+const asks = ({ kind, to, text }) => (kind === 'local' ? '' : to ?? text);
+const sendsMark = (sends) => (asks(sends) ? `<span class="sends ${sends.kind}" title="${esc(sends.text)}">${icon('up')}${esc(asks(sends))}</span>` : '');
 
-// ---- Tools tab ----------------------------------------------------------------
-// One line per tool: icon, name, and where its data goes if anything leaves.
-// Capture lives in the bar; its rows here appear only in search results.
+// ---- The seats --------------------------------------------------------------
+// Eight controls in a fixed order. Only the suggestion inside each of the four
+// tiles changes with the page, so your hand can learn where things are.
+const TILES = [['understand', 'spark'], ['keep', 'save'], ['fix', 'zap'], ['design', 'dropper']];
+const ENDS = [['today', 'history', 'Today'], ['settings', 'shield', 'Settings'], ['find', 'search', 'Find']];
+
+$('seats').append(
+  // Above Capture, so a warning never takes Capture's place.
+  html(`<button type="button" class="seat wide leave" id="leave" hidden>${icon('back', 22)}<span class="label">Leave this page</span></button>`),
+  html(`<div class="capture-seat"><button type="button" class="seat wide" id="capture-run"></button><button type="button" class="seat more" id="capture-open" data-view="capture" aria-label="Every way to capture" title="Every way to capture">${icon('list', 20)}</button></div>`),
+  html(`<div class="tiles">${TILES.map(([key, ic]) => `<div class="tile" data-seat="${key}"><button type="button" class="drawer" data-view="${key}" title="Everything under ${DRAWERS[key][0]}">${icon(ic)}<span>${DRAWERS[key][0]}</span>${icon('chev', 12)}</button><button type="button" class="suggest" hidden><span class="label"></span><small></small></button></div>`).join('')}</div>`),
+  html(`<div class="ends">${ENDS.map(([key, ic, name]) => `<button type="button" class="seat" data-view="${key}">${icon(ic, 17)}<span>${name}</span></button>`).join('')}</div>`),
+);
+$('dock').append(
+  html('<button type="button" id="dock-capture"></button>'),
+  ...[...TILES.map(([key, ic]) => [key, ic, DRAWERS[key][0]]), ...ENDS].map(([key, ic, name]) => html(`<button type="button" data-view="${key}" aria-label="${name}" title="${name}">${icon(ic, 20)}</button>`)),
+);
+
+// What each tile offers on this page: { understand: 'cite-open', … }, '' for
+// nothing. The button presses the real one in its drawer.
+export function setSeats(seats, { doi = false } = {}) {
+  for (const tile of document.querySelectorAll('[data-seat]')) {
+    const id = seats[tile.dataset.seat];
+    const b = tile.querySelector('.suggest');
+    b.hidden = !id;
+    tile.classList.toggle('empty', !id);
+    if (!id) {
+      delete b.dataset.proxy;
+      continue;
+    }
+    const tool = TOOLS.find((t) => t.id === id);
+    b.dataset.proxy = id;
+    b.title = tool?.about ?? '';
+    b.querySelector('.label').textContent = SEAT[id] ?? tool?.label ?? '';
+    // A citation asks no one unless the page has a DOI to look up.
+    const to = tool && (id !== 'cite-open' || doi) ? asks(tool.sends) : '';
+    b.querySelector('small').textContent = !to ? '' : tool.sends.kind === 'ai' && id === 'investigate' ? 'sends the page’s text' : `asks ${to.replace(/^(The|This|Each) /, (w) => w.toLowerCase())}`;
+    b.querySelector('small').hidden = !to;
+  }
+}
+
+// ---- Views ------------------------------------------------------------------
+// The desk, a drawer, Find, what Scout saw, Today, Settings. One at a time;
+// away from the desk the seats fold into the dock.
+let view = 'desk';
+export const currentView = () => view;
+export function showView(name) {
+  view = name;
+  const drawer = DRAWERS[name] ? name : '';
+  const panel = drawer || name === 'find' ? 'tools' : name;
+  for (const m of document.querySelectorAll('main[data-panel]')) m.hidden = m.dataset.panel !== panel;
+  $('seats').hidden = name !== 'desk';
+  $('dock').hidden = name === 'desk';
+  $('where').hidden = name !== 'desk';
+  $('home').hidden = name === 'desk';
+  for (const b of $('dock').children) b.setAttribute('aria-current', String((b.dataset.view ?? 'capture') === name));
+  if (panel === 'tools') openDrawer(drawer);
+  if (name === 'settings' && !$('settings-search').value) openSub(null);
+  document.querySelector(`main[data-panel="${panel}"]`).scrollTop = 0;
+  if (name === 'find') $('tool-search').focus();
+}
+// "What Scout saw here" shows everything; a tool's answer shows by itself.
+export function showAnswer(cardId, waiting = '') {
+  const page = document.querySelector('main[data-panel="page"]');
+  page.classList.toggle('solo', Boolean(cardId));
+  for (const c of $('results').querySelectorAll('.card')) c.classList.toggle('aside', Boolean(cardId) && c.id !== cardId);
+  $('waiting').textContent = waiting;
+  $('waiting').hidden = !waiting;
+  showView('page');
+}
+
+// ---- Drawers and Find ---------------------------------------------------------
+// One line per tool: icon, name, and who it contacts if anything leaves.
 const groups = $('tool-groups');
 const capture = TOOLS.filter((t) => t.group === 'capture');
 const row = (t) => {
@@ -31,142 +103,143 @@ const row = (t) => {
   if (t.id === 'xray' || t.id === 'watch') b.setAttribute('aria-pressed', 'false');
   return b;
 };
-const section = (key, name, list) => {
-  const sec = html(`<section data-group="${key}"><h3 class="group-title">${esc(name)}</h3><div class="group"></div></section>`);
+const section = (key, drawer, name, list) => {
+  const sec = html(`<section data-group="${key}" data-drawer="${drawer}"><h3 class="group-title">${esc(name)}</h3><div class="group"></div></section>`);
   sec.querySelector('.group').append(...list.map(row));
   return sec;
 };
-const captureSection = html('<div id="capture-section" class="search-only"></div>');
-for (const [scope, name] of CAPTURE_SCOPES) captureSection.append(section(`capture-${scope}`, name, capture.filter((t) => t.scope === scope)));
-groups.append(captureSection);
+for (const [scope, name] of CAPTURE_SCOPES) groups.append(section(`capture-${scope}`, 'capture', name, capture.filter((t) => t.scope === scope)));
+for (const [key, name] of TOOL_GROUPS.filter(([k]) => k !== 'capture')) groups.append(section(key, key, name, TOOLS.filter((x) => x.group === key)));
+// The address box belongs to "Links as PDFs", the citation list to Keep.
+$('cap-list-open').closest('section').append($('cap-list-form'));
+groups.querySelector('[data-group="keep"]').after($('citations-section'));
 
-const rest = html('<div id="tools"></div>');
-for (const [key, name] of TOOL_GROUPS.filter(([k]) => k !== 'capture')) rest.append(section(key, name, TOOLS.filter((x) => x.group === key)));
-groups.append(rest);
-// Wrapping rows get borders from .group > * + *; buttons aren't li, so add them.
-for (const g of groups.querySelectorAll('.group')) [...g.children].forEach((c, i) => i && (c.style.borderTop = '1px solid var(--border-soft)'));
-// Tools that don't fit this page wait at the bottom; panel.js decides which.
-const elsewhere = html('<section data-group="elsewhere" hidden><h3 class="group-title">Not on this page</h3><div class="group"></div></section>');
-rest.append(elsewhere);
-export function placeTools(misfits) {
-  for (const t of TOOLS.filter((x) => x.group !== 'capture')) {
-    const b = $(t.id);
-    const home = rest.querySelector(`[data-group="${t.group}"] .group`);
-    const dest = misfits.has(t.id) ? elsewhere.querySelector('.group') : home;
-    if (b.parentElement !== dest) dest.append(b);
-  }
-  // Keep each group in registry order, and rule between rows.
-  for (const g of rest.querySelectorAll('.group')) {
-    const order = TOOLS.map((t) => t.id);
-    [...g.children].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).forEach((c, i) => {
-      g.append(c);
-      c.style.borderTop = i ? '1px solid var(--border-soft)' : '';
-    });
-    g.closest('section').hidden = !g.children.length;
-  }
+function openDrawer(drawer) {
+  $('find-box').hidden = Boolean(drawer);
+  $('drawer-name').textContent = drawer ? DRAWERS[drawer][0] : 'Everything Scout can do.';
+  $('drawer-says').textContent = drawer ? DRAWERS[drawer][1] : '';
+  groups.dataset.open = drawer;
+  $('tool-search').value = '';
+  find('');
 }
-// Shows what a tool already found here, in place of where its data goes.
+
+// Tools with nothing to work on here keep their place and say so.
+export function placeTools(misfits) {
+  for (const t of TOOLS) $(t.id).classList.toggle('misfit', misfits.has(t.id));
+}
+// Shows what a tool already found here.
 export function setResult(id, text) {
   const b = $(id);
-  let r = b?.querySelector('.result');
   if (!b) return;
+  let r = b.querySelector('.result');
   if (!text) return r?.remove();
   if (!r) b.querySelector('.t').append((r = html('<span class="result"></span>')));
   r.textContent = text;
 }
-
-// The citation list belongs to the Cite tools, under Keep.
-elsewhere.after($('citations-section'));
-
-// Changes a tool's visible label without disturbing its icon and chip.
+// Changes a tool's visible label without disturbing its icon and mark.
 export function setLabel(id, text) {
   const node = $(id)?.querySelector('.label');
   if (node) node.textContent = text;
-  for (const proxy of document.querySelectorAll(`[data-proxy="${id}"] .label`)) proxy.textContent = text;
 }
 
-// Search filters rows and hides groups left empty.
-$('tool-search').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
+// Find filters every tool, hides groups left empty, and looks in Settings too.
+function find(text) {
+  const q = text.trim().toLowerCase();
+  const { open } = groups.dataset;
   let any = false;
-  for (const section of groups.querySelectorAll('section[data-group]')) {
+  for (const sec of groups.querySelectorAll('section[data-group]')) {
     let shown = 0;
-    for (const b of section.querySelectorAll('[data-search]')) {
-      const hit = !q || b.dataset.search.toLowerCase().includes(q);
+    for (const b of sec.querySelectorAll('[data-search]')) {
+      const hit = open ? sec.dataset.drawer === open : !q || b.dataset.search.toLowerCase().includes(q);
       b.hidden = !hit;
       shown += hit;
     }
-    section.hidden = !shown;
+    sec.hidden = !shown;
     any ||= shown > 0;
   }
-  $('tools-empty').hidden = any;
-  $('tools-empty').textContent = `No tool matches “${e.target.value.trim()}”.`;
-  groups.classList.toggle('searching', Boolean(q));
-});
-
-// ---- Capture: a split button in the bar, on every tab ----------------------
-// The main half repeats your last capture; the arrow opens every kind,
-// grouped by whose pixels they take. Both press the real buttons in Tools.
-const pop = $('capture-pop');
-for (const [scope, name] of CAPTURE_SCOPES) {
-  if (pop.children.length) pop.append(html('<hr>'));
-  pop.append(html(`<p class="pop-head">${esc(name)}</p>`));
-  for (const t of capture.filter((x) => x.scope === scope))
-    pop.append(html(`<button type="button" role="menuitem" data-proxy="${t.id}">${icon(t.icon)}<span class="label">${esc(t.label)}</span>${sendsMark(t.sends)}${t.shortcut ? `<kbd>${keys(t.shortcut)}</kbd>` : ''}</button>`));
+  groups.classList.toggle('no-list', open !== 'keep');
+  const found = q.length > 1 ? settingsMatching(q) : [];
+  $('found-settings').hidden = !found.length;
+  $('found-list').replaceChildren(...found);
+  $('tools-empty').hidden = any || found.length > 0;
+  $('tools-empty').textContent = `Scout has nothing called “${text.trim()}”.`;
 }
+$('tool-search').addEventListener('input', (e) => find(e.target.value));
+
+const labelOf = (li) => {
+  const span = li.querySelector('span');
+  const node = span && [...span.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
+  return (node?.data ?? span?.querySelector('span')?.textContent ?? '').trim();
+};
+function settingsMatching(q) {
+  const out = [];
+  for (const page of document.querySelectorAll('.sub-page')) {
+    for (const li of page.querySelectorAll('ul.group > li')) {
+      const label = labelOf(li);
+      if (!label || !li.textContent.toLowerCase().includes(q)) continue;
+      const item = html(`<li><button type="button" class="nav-row"><span class="t"><span class="label">${esc(label)}</span><span class="sum">${esc(page.dataset.title)}</span></span>${icon('chev')}</button></li>`);
+      item.firstElementChild.onclick = () => {
+        showView('settings');
+        openSub(page.dataset.sub);
+        li.scrollIntoView({ block: 'center' });
+        li.classList.add('found');
+        setTimeout(() => li.classList.remove('found'), 1600);
+      };
+      out.push(item);
+    }
+  }
+  return out.slice(0, 6);
+}
+
+// ---- Capture ------------------------------------------------------------------
+// The seat repeats your last capture, or takes an area. On a page Chrome keeps
+// extensions out of, it captures a window.
 const LAST = 'scout-capture-last';
 let last = 'cap-area';
 try {
   last = localStorage.getItem(LAST) || last;
 } catch {}
-function setRun(id) {
+let here = 'cap-area'; // what this page allows
+export function setCapture(kind = here, recording = false) {
+  here = kind;
+  const id = recording ? 'rec-tab' : here === 'cap-area' ? last : capture.find((t) => t.id === last)?.scope === 'tab' ? here : last;
   const t = capture.find((x) => x.id === id) ?? capture.find((x) => x.id === 'cap-area');
-  last = t.id;
-  const run = $('capture-run');
-  run.dataset.proxy = t.id;
-  run.innerHTML = `${icon(t.icon)}<span class="label">${esc(t.bar)}</span>`;
-  run.title = `${t.about}${t.shortcut ? ` (${keys(t.shortcut)})` : ''}. The arrow has every kind of capture.`;
+  const label = recording ? 'Stop recording' : t.bar;
+  for (const b of [$('capture-run'), $('dock-capture')]) {
+    b.dataset.proxy = t.id;
+    b.title = recording ? label : `${t.about}${t.shortcut ? ` (${keys(t.shortcut)})` : ''}`;
+    b.classList.toggle('recording', recording);
+  }
+  $('capture-run').innerHTML = `${icon(t.icon, 22)}<span class="label">${esc(label)}</span>`;
+  $('dock-capture').innerHTML = icon(t.icon, 20);
+  $('dock-capture').setAttribute('aria-label', label);
 }
-setRun(last);
-// Whatever starts a capture here, the bar's button repeats it next time.
+setCapture();
+// Whatever starts a capture here, the seat repeats it next time.
 for (const t of capture)
   $(t.id).addEventListener('click', () => {
     if (t.id === 'rec-tab' && $(t.id).classList.contains('recording')) return;
-    setRun(t.id);
+    last = t.id;
+    setCapture();
     try {
       localStorage.setItem(LAST, t.id);
     } catch {}
   });
+
 document.addEventListener('click', (e) => {
   const proxy = e.target.closest('[data-proxy]');
-  if (proxy) {
-    closeMenu();
-    $(proxy.dataset.proxy)?.click();
-    return;
-  }
-  if (!e.target.closest('.capture-menu')) closeMenu();
+  if (proxy) return $(proxy.dataset.proxy)?.click();
+  const to = e.target.closest('[data-view]')?.dataset.view;
+  if (to === 'page') showAnswer('');
+  else if (to) showView(to);
 });
-function closeMenu() {
-  pop.hidden = true;
-  $('capture-open').setAttribute('aria-expanded', 'false');
-}
-$('capture-open').addEventListener('click', () => {
-  const open = pop.hidden;
-  pop.hidden = !open;
-  $('capture-open').setAttribute('aria-expanded', String(open));
-  if (open) pop.querySelector('button')?.focus();
-});
-pop.addEventListener('keydown', (e) => {
-  const items = [...pop.querySelectorAll('button')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') {
-    closeMenu();
-    $('capture-open').focus();
-  }
-  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (step) {
+// Esc puts you back at the desk; / finds anything.
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.closest?.('input, textarea, select');
+  if (e.key === 'Escape' && view !== 'desk' && !(typing && typing.value && typing.type === 'search')) showView('desk');
+  if (e.key === '/' && !typing) {
     e.preventDefault();
-    items[(i + step + items.length) % items.length].focus();
+    showView('find');
   }
 });
 
@@ -180,9 +253,9 @@ for (const page of pages) {
 }
 
 export function openSub(key) {
-  $('settings-home').hidden = Boolean(key);
+  $('settings-home').hidden = $('settings-line').hidden = Boolean(key);
   for (const page of pages) page.hidden = page.dataset.sub !== key;
-  scrollTo(0, 0);
+  document.querySelector('main[data-panel="settings"]').scrollTop = 0;
   if (key) document.querySelector(`.sub-page[data-sub="${key}"] h2`)?.focus();
 }
 nav.addEventListener('click', (e) => {
@@ -211,7 +284,7 @@ $('settings-search').addEventListener('input', (e) => {
     $('settings-empty').hidden = true;
     return;
   }
-  $('settings-home').hidden = true;
+  $('settings-home').hidden = $('settings-line').hidden = true;
   const hide = (node, yes) => {
     if (yes) {
       node.hidden = true;
@@ -257,10 +330,12 @@ $('settings-search').addEventListener('input', (e) => {
   $('settings-empty').textContent = `No setting matches “${e.target.value.trim()}”.`;
 });
 
-// Cards a tool opened on This page close with ×.
+// An answer closes with ×; alone on the screen, that's back to the desk.
 document.addEventListener('click', (e) => {
   const x = e.target.closest('[data-close]');
-  if (x) x.closest('.card').hidden = true;
+  if (!x) return;
+  x.closest('.card').hidden = true;
+  if (document.querySelector('main[data-panel="page"]').classList.contains('solo')) showView('desk');
 });
 export function cardHead(title) {
   return html(`<div class="card-head"><p class="lead">${esc(title)}</p><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>`);

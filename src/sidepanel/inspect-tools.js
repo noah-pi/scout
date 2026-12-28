@@ -1,7 +1,7 @@
 // The panel's inspecting tools: what a site is built with, the table grabber
 // and font finder buttons, and the color picker. panel.js calls
 // installInspectPanel() once with its helpers, then render() on every refresh.
-import { cardHead } from './layout.js';
+import { cardHead, showAnswer } from './layout.js';
 import { contrast, formats, grade, parseHex } from '../shared/color.js';
 
 const KEEP_COLORS = 12;
@@ -9,7 +9,6 @@ const SWITCHES = ['bylines', 'nytHideTimes', 'skipSponsors', 'viewImage', 'paper
 
 export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday }) {
   const status = (text) => ($('tool-status').textContent = text);
-  const showPage = () => document.querySelector('[data-tab="page"]').click();
   let lastUrl = null;
   let lastHost = '';
 
@@ -43,8 +42,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       status('');
       const r = await ask({ type: 'techScan', tabId: await activeTabId() });
       renderTech(r);
-      showPage();
-      $('tech-card').scrollIntoView({ block: 'nearest' });
+      showAnswer('tech-card');
     }, 'tool-status');
 
   // ---- A free copy of this paper ---------------------------------------------
@@ -72,8 +70,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       status('');
       const facts = await chrome.tabs.sendMessage(await activeTabId(), { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null);
       renderPaper(await ask({ type: 'freeCopy', doi: facts?.doi, page: lastHost }));
-      showPage();
-      $('paper-card').scrollIntoView({ block: 'nearest' });
+      showAnswer('paper-card');
     }, 'tool-status');
 
   // ---- Grabber and font finder: both work on the page, so the panel steps aside.
@@ -143,8 +140,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     const { colors = [] } = await chrome.storage.local.get('colors');
     await chrome.storage.local.set({ colors: [hex, ...colors.filter((c) => c !== hex)].slice(0, KEEP_COLORS) });
     await renderColor(hex);
-    showPage();
-    $('color-card').scrollIntoView({ block: 'nearest' });
+    showAnswer('color-card');
     copy(hex);
   };
 

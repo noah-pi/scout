@@ -15,6 +15,8 @@ import { ageInDays } from '../shared/tripwire.js';
 import { mentionsAi, originalUrl, summarizeProvenance } from '../shared/provenance.js';
 import { getSpend, publicSettings, saveSettings } from './settings.js';
 import { pageFlags } from '../shared/assessment.js';
+import { deskFor } from '../shared/desk.js';
+import { impostorRuns, swapLine } from '../shared/impostor.js';
 import { normalizeEntry } from '../shared/spoilers.js';
 import { GUARD_KEYS, MODES, effectiveGuards, keptAcrossModes } from '../shared/modes.js';
 import { evalSnippets, filterCompactRules } from '../../dist/consent-lib.js';
@@ -220,7 +222,30 @@ async function reassess(tabId, state) {
   state.escalate = result.escalate;
   state.trusted = Boolean(trusted);
   setBadge(tabId, state);
+  cover(tabId, state);
   return state;
+}
+
+// A page posing as someone else, asking for a password or a card, is covered
+// where it stands (content/cover.js), so nothing can be typed into it. Only
+// impersonation is covered: a young site or a strange shop still warns in
+// the panel, because Scout can be wrong about those.
+function impostor(host, fake) {
+  if (!fake?.target || !/^lookalike:/.test(fake.kind)) return {};
+  return { runs: impostorRuns(host, fake.target), swap: swapLine(host, fake.target) };
+}
+function cover(tabId, state) {
+  const flags = state.trusted ? [] : state.flags;
+  const has = (test) => flags.find((f) => test.test(f.kind));
+  const fake = flags.find((f) => /^lookalike:/.test(f.kind) && f.severity === 'hard') ?? (has(/^form-elsewhere$/) && has(/^brand-mention$/)) ?? null;
+  const why = has(/^seed-phrase$/) ?? fake;
+  const on = Boolean(state.level === 'stop' && why && currentGuards().stopCover);
+  if (on === Boolean(state.covered)) return;
+  state.covered = on;
+  const posed = impostor(state.host, fake);
+  // The swapped letter, when there is one, already says how it imitates.
+  const reasons = flags.filter((f) => f.severity !== 'info' && !(posed.swap && f === fake)).map((f) => f.text);
+  chrome.tabs.sendMessage(tabId, on ? { type: 'cover', head: deskFor({ tab: state, url: state.url }).head, ...posed, reasons } : { type: 'uncover' }, { frameId: 0 }).catch(() => {});
 }
 
 // Notes and stops always show. A quiet tab shows a blue dot while the Log
@@ -576,7 +601,7 @@ const handlers = {
     return {
       tab,
       blocked,
-      receipts: (await getReceipts()).slice(0, 25),
+      receipts: (await getReceipts()).slice(0, 200),
       chrome: await chromeProtection(),
       shields: await getShields(),
       pageRules: await pageRulesSummary(),
@@ -861,6 +886,31 @@ const handlers = {
     const registered = state.registeredAt ?? (await registrationOf(state.host));
     await memory.trust(registrableDomain(state.host), registered);
     return updateTab(tabId, (s) => reassess(tabId, { ...s, registeredAt: registered }));
+  },
+
+  // From the cover over a fake login: the page's own tab, and nothing else.
+  async coverLeave(_, sender) {
+    if (!sender.tab) return;
+    await chrome.tabs.goBack(sender.tab.id).catch(() => chrome.tabs.update(sender.tab.id, { url: 'chrome://newtab/' }));
+  },
+  async coverTrust(_, sender) {
+    if (!sender.tab || !(await getTab(sender.tab.id)).covered) return false;
+    await handlers.trust({ tabId: sender.tab.id });
+    return true;
+  },
+
+  // What the page's own scripts did there, for the desk to say.
+  async sponsorSkipped({ seconds }, sender) {
+    if (!sender.tab) return;
+    return updateTab(sender.tab.id, (s) => {
+      const before = s.skipped?.url === sender.tab.url ? s.skipped.seconds : 0;
+      s.skipped = { url: sender.tab.url, seconds: Math.max(0, before + (Number(seconds) || 0)) };
+    });
+  },
+  async pageScores({ title, rt, metacritic, indiewire }, sender) {
+    if (!sender.tab) return;
+    const str = (v) => (v ? String(v).slice(0, 12) : '');
+    return updateTab(sender.tab.id, (s) => void (s.scores = { url: sender.tab.url, title: String(title ?? '').slice(0, 120), rt: str(rt), metacritic: str(metacritic), indiewire: str(indiewire) }));
   },
 
   async untrust({ tabId }) {

@@ -153,7 +153,7 @@ export function pageFlags(registrable, page, protectedDomains) {
     const brand = target.split('.')[0];
     if (brand.length < 4 || brand === name || name.split('-').includes(brand)) continue;
     if (new RegExp(`\\b${brand}\\b`).test(said)) {
-      flags.push({ kind: 'brand-mention', severity: 'soft', text: `The page names ${target}, but it’s on ${registrable}.` });
+      flags.push({ kind: 'brand-mention', severity: 'soft', target, text: `The page names ${target}, but it’s on ${registrable}.` });
       break;
     }
   }

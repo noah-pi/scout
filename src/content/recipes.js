@@ -412,6 +412,18 @@ function printRecipe() {
   window.print();
 }
 
+// How many words a reader would scroll past to reach the recipe card.
+function wordsAbove(card) {
+  if (!card) return 0;
+  const story = card.closest('article, main, [role="main"]') ?? document.body;
+  const walker = document.createTreeWalker(story, NodeFilter.SHOW_TEXT);
+  let words = 0;
+  for (let n = walker.nextNode(); n && !card.contains(n); n = walker.nextNode()) {
+    if (!n.parentElement?.closest('script, style, noscript, nav, header, footer, aside, template')) words += n.data.match(/\S+/g)?.length ?? 0;
+  }
+  return words;
+}
+
 let found = null;
 
 async function start() {
@@ -424,7 +436,7 @@ async function start() {
     found = detect();
   }
   if (!found) return;
-  chrome.runtime.sendMessage({ type: 'recipeFound', name: found.recipe?.name ?? document.title, card: Boolean(found.card), data: Boolean(found.recipe) }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'recipeFound', name: found.recipe?.name ?? document.title, card: Boolean(found.card), data: Boolean(found.recipe), above: wordsAbove(found.card) }).catch(() => {});
   if (everyday.recipes === false) return;
   const off = (everyday.recipeOff ?? []).some((h) => location.hostname === h || location.hostname.endsWith(`.${h}`));
   if (off) return;

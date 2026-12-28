@@ -91,13 +91,13 @@ test('the switch turns every chip off', async () => {
   await browser.ext.send({ type: 'saveShields', changes: { guards: {} } });
 });
 
-test('Tools sorts by the page and shows what Scout already found', async () => {
+test('the drawers say what doesn’t fit the page, and show what Scout already found', async () => {
   await page.bringToFront();
   const p = browser.probe;
   await p.reload();
   await p.waitForTimeout(2500);
-  const misfits = await p.evaluate(() => [...document.querySelectorAll('[data-group="elsewhere"] .tool')].map((b) => b.id));
-  assert.deepEqual(misfits.sort(), ['free-copy', 'transcript-open', 'video-save'], 'an article with no video that is no paper: those three wait at the bottom');
+  const misfits = await p.evaluate(() => [...document.querySelectorAll('.tool.misfit')].map((b) => b.id));
+  assert.deepEqual(misfits.sort(), ['free-copy', 'transcript-open', 'video-save'], 'an article with no video that is no paper: those three say so, in their usual places');
   const built = await p.evaluate(() => document.querySelector('#tech-scan .result')?.textContent ?? '');
   assert.ok(built.length > 0, 'What it’s built with ran by itself');
   const log = await browser.ext.send({ type: 'activity' }).catch(() => null);

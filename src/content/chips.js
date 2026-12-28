@@ -55,7 +55,7 @@ function savable(v) {
 const youtube = () => /(^|\.)youtube\.com$/.test(location.hostname);
 const youtubeWatch = () => /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === '/watch';
 
-// What the panel's Tools tab sorts by.
+// What the panel's drawers mark as not on this page.
 export function pageFacts(doc = document) {
   return {
     tables: [...doc.querySelectorAll('table')].filter(grabbable).length,

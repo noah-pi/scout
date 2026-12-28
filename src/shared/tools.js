@@ -1,7 +1,7 @@
 // Every tool in the panel, in one place: what it's called, what it does in a
 // line, its shortcut, and exactly what leaves the browser when you use it.
-// The panel builds the Tools tab from this list, so a new tool is one entry
-// here plus its click handler in panel.js.
+// The panel builds its drawers and Find from this list, so a new tool is one
+// entry here plus its click handler in panel.js.
 //
 // sends.kind: 'local' never leaves this device; 'out' goes to a named
 // service; 'ai' goes to Claude, which costs money and sends page content.
@@ -24,16 +24,16 @@ const local = { kind: 'local', text: 'On device' };
 
 export const TOOLS = [
   // Capture leads. Each says whose pixels it takes: this tab, your screen,
-  // or many pages at once. The bar's split button repeats the last one.
-  { id: 'cap-area', bar: 'Capture area', group: 'capture', scope: 'tab', icon: 'crop', label: 'Area', about: 'Drag an area or click an element, then edit, copy or save', shortcut: 'Alt+Shift+C', sends: local },
-  { id: 'cap-full', bar: 'Capture full page', group: 'capture', scope: 'tab', icon: 'fullpage', label: 'Full page', about: 'The whole page, top to bottom, as one image', sends: local },
-  { id: 'cap-visible', bar: 'Capture visible part', group: 'capture', scope: 'tab', icon: 'visible', label: 'Visible part', about: 'What fits in the window now', sends: local },
+  // or many pages at once. The Capture seat repeats the last one.
+  { id: 'cap-area', bar: 'Capture an area', group: 'capture', scope: 'tab', icon: 'crop', label: 'Area', about: 'Drag an area or click an element, then edit, copy or save', shortcut: 'Alt+Shift+C', sends: local },
+  { id: 'cap-full', bar: 'Capture the full page', group: 'capture', scope: 'tab', icon: 'fullpage', label: 'Full page', about: 'The whole page, top to bottom, as one image', sends: local },
+  { id: 'cap-visible', bar: 'Capture what’s visible', group: 'capture', scope: 'tab', icon: 'visible', label: 'Visible part', about: 'What fits in the window now', sends: local },
   { id: 'cap-pdf', bar: 'Save as PDF', group: 'capture', scope: 'tab', icon: 'pdf', label: 'Page as PDF', about: 'The whole page as one PDF', shortcut: 'Alt+Shift+S', sends: local },
-  { id: 'rec-tab', bar: 'Record tab', group: 'capture', scope: 'tab', icon: 'rec', label: 'Record this tab', about: 'Video of this tab, with its sound', shortcut: 'Alt+Shift+R', sends: local },
-  { id: 'cap-screen', bar: 'Capture screen', group: 'capture', scope: 'screen', icon: 'monitor', label: 'Window or screen', about: 'A still of another app or your whole screen, then crop', sends: local },
-  { id: 'rec-screen', bar: 'Record screen', group: 'capture', scope: 'screen', icon: 'recscreen', label: 'Record window or screen', about: 'Video of another app or your whole screen', sends: local },
-  { id: 'cap-tabs', bar: 'Tabs to PDF', group: 'capture', scope: 'many', icon: 'stack', label: 'All tabs as one PDF', about: 'Every tab in this window, joined', sends: local },
-  { id: 'cap-list-open', bar: 'Links to PDFs', group: 'capture', scope: 'many', icon: 'list', label: 'Links as PDFs', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address', to: 'Each site' } },
+  { id: 'rec-tab', bar: 'Record this tab', group: 'capture', scope: 'tab', icon: 'rec', label: 'Record this tab', about: 'Video of this tab, with its sound', shortcut: 'Alt+Shift+R', sends: local },
+  { id: 'cap-screen', bar: 'Capture a window', group: 'capture', scope: 'screen', icon: 'monitor', label: 'Window or screen', about: 'A still of another app or your whole screen, then crop', sends: local },
+  { id: 'rec-screen', bar: 'Record a window', group: 'capture', scope: 'screen', icon: 'recscreen', label: 'Record window or screen', about: 'Video of another app or your whole screen', sends: local },
+  { id: 'cap-tabs', bar: 'Save tabs as one PDF', group: 'capture', scope: 'many', icon: 'stack', label: 'All tabs as one PDF', about: 'Every tab in this window, joined', sends: local },
+  { id: 'cap-list-open', bar: 'Save links as PDFs', group: 'capture', scope: 'many', icon: 'list', label: 'Links as PDFs', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address', to: 'Each site' } },
 
   { id: 'investigate', group: 'understand', icon: 'spark', label: 'Ask Claude about this page', about: 'Investigate: a careful read for scams and tricks', sends: { kind: 'ai', text: 'Page text to Claude', to: 'Claude' } },
   { id: 'page-check', group: 'understand', icon: 'scan', label: 'Check every image', about: 'Content Credentials in all the images and videos here', sends: { kind: 'out', text: 'Fetches the page’s own files again', to: 'This site' } },

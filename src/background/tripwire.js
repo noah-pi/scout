@@ -16,6 +16,7 @@ export async function localFlags(host) {
     flags.push({
       kind: `lookalike:${lookalike.kind}`,
       severity: hard ? 'hard' : 'soft',
+      target: lookalike.target,
       text: hard
         ? `The address imitates ${lookalike.target}${{ confusable: ' with look-alike letters', typo: ', one letter off' }[lookalike.kind] ?? ''}.`
         : `The address is ${lookalike.target} with a different ending.`,

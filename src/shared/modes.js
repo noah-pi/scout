@@ -53,6 +53,7 @@ export const PROTECTIVE = {
   replayBlock: true,
   ipLoggers: true,
   walletPause: true,
+  stopCover: true,
   // Research tools.
   cleanLinks: true,
   deAmp: true,

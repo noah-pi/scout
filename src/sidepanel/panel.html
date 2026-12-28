@@ -5,44 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scout</title>
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="desk.css">
 </head>
 <body>
-  <header class="bar">
-    <div class="bar-row">
-      <h1><svg class="mark" id="mark" viewBox="0 0 32 32" aria-hidden="true"></svg>Scout</h1>
-      <span class="grow"></span>
-      <div class="capture-menu">
-        <button type="button" class="btn tonal small split-main" id="capture-run"></button><button type="button" class="btn tonal small split-arrow" id="capture-open" aria-expanded="false" aria-controls="capture-pop" aria-label="Every kind of capture"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
-        <div class="pop" id="capture-pop" role="menu" hidden></div>
-      </div>
-    </div>
-    <nav class="pills" role="tablist" aria-label="Sections">
-      <button type="button" role="tab" data-tab="page" aria-selected="true">This page</button>
-      <button type="button" role="tab" data-tab="tools">Tools</button>
-      <button type="button" role="tab" data-tab="activity">Log</button>
-      <button type="button" role="tab" data-tab="settings">Settings</button>
-    </nav>
+  <header class="top">
+    <p class="where" id="where"><svg class="mark" id="mark" viewBox="0 0 32 32" aria-hidden="true"></svg><span id="host"></span></p>
+    <button type="button" class="home" id="home" data-view="desk" hidden><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg>The desk</button>
   </header>
 
-  <!-- THIS PAGE: the verdict, what Scout did here, and what left the browser. -->
-  <main data-panel="page">
+  <div class="banners">
     <div class="banner" id="peek-banner" hidden><span class="grow">You’re seeing <b id="peek-site"></b> without Scout.</span><button type="button" class="btn primary small" id="peek-restore">Restore</button></div>
     <div class="banner" id="update-banner" hidden><span class="grow" id="update-text"></span></div>
+  </div>
 
-    <section class="verdict" id="hero" data-level="quiet" aria-live="polite">
-      <div class="verdict-head">
-        <svg class="glyph" id="glyph" viewBox="0 0 24 24" aria-hidden="true"></svg>
-        <h2 id="verdict">No warnings</h2>
-      </div>
-      <p id="host"></p>
-      <p id="lede"></p>
+  <!-- THE DESK: Scout's line about this page. The controls are in the foot. -->
+  <main data-panel="desk">
+    <section id="hero" data-level="quiet" aria-live="polite">
+      <h1 class="says" id="verdict"></h1>
+      <p class="address" id="address" hidden></p>
+      <p class="goes-on" id="lede"></p>
       <ul class="reasons" id="notes" hidden></ul>
-      <div class="actions" id="page-actions" hidden>
-        <button type="button" class="btn primary" id="leave">Leave this page</button>
-        <button type="button" class="btn outline" id="investigate-here"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12"/></svg>Ask Claude</button>
-      </div>
-      <p class="checks" id="checks" hidden></p>
+      <button type="button" class="btn link" id="open-report-page" data-view="page">What Scout saw here</button>
     </section>
+  </main>
+
+  <!-- WHAT SCOUT SAW: this page in full. A tool's answer opens here alone. -->
+  <main data-panel="page" hidden>
+    <div class="report-head">
+      <h1 class="says" id="report-title">What Scout saw here.</h1>
+      <p class="goes-on" id="checks" hidden></p>
+    </div>
+    <p class="says waiting" id="waiting" role="status" hidden></p>
 
     <section id="results" aria-label="Results">
       <div class="card" id="investigation" hidden></div>
@@ -153,11 +146,15 @@
     </div>
   </main>
 
-  <!-- TOOLS: every tool, with what it sends. Built from src/shared/tools.js. -->
+  <!-- DRAWERS AND FIND: every tool, with what it contacts, built from
+       src/shared/tools.js. A drawer shows one group; Find shows them all. -->
   <main data-panel="tools" hidden>
-    <label class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="tool-search" placeholder="Search tools" aria-label="Search tools"></label>
+    <h1 class="says" id="drawer-name"></h1>
+    <p class="goes-on" id="drawer-says"></p>
+    <label class="search" id="find-box"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="tool-search" placeholder="Say what you need" aria-label="Find a tool or a setting"></label>
     <p class="footnote" id="tools-empty" hidden></p>
     <div id="tool-groups"></div>
+    <section id="found-settings" hidden><h3 class="group-title">Settings</h3><ul class="group nav" id="found-list"></ul></section>
     <form id="cap-list-form" class="group form" hidden>
       <textarea name="urls" rows="4" placeholder="One address per line (up to 50)" aria-label="Addresses to capture"></textarea>
       <button type="submit" class="btn tonal small">Capture each as PDF</button>
@@ -181,8 +178,10 @@
     <!-- /research-tools -->
   </main>
 
-  <!-- LOG: what Scout did, what it sent, and the stories it watches. -->
-  <main data-panel="activity" hidden>
+  <!-- TODAY: what Scout did, what it sent, and the stories it watches. -->
+  <main data-panel="today" hidden>
+    <h1 class="says" id="today-line"></h1>
+    <p class="goes-on" id="today-more"></p>
     <div class="chips" role="radiogroup" aria-label="Show" id="log-filter">
       <button type="button" role="radio" aria-checked="true" data-filter="all">All</button>
       <button type="button" role="radio" aria-checked="false" data-filter="warnings">Warnings</button>
@@ -214,13 +213,12 @@
 
   <!-- SETTINGS: the mode, then one row per area that opens its own page. -->
   <main data-panel="settings" hidden>
+    <div id="settings-line"><h1 class="says" id="mode-says"></h1><p class="goes-on" id="mode-about"></p></div>
     <label class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="settings-search" placeholder="Search settings" aria-label="Search settings"></label>
 
     <div id="settings-home">
       <section>
-        <h3 class="group-title">How much Scout says</h3>
         <div class="modes" role="radiogroup" aria-label="Mode" id="modes"></div>
-        <p class="footnote" id="mode-about"></p>
         <details class="mode-table">
           <summary>What each mode changes</summary>
           <table id="mode-table"></table>
@@ -283,13 +281,13 @@
         <li><label class="row switch"><span>Wikipedia first<small>Lifts the Wikipedia result to the top on Google, Bing, DuckDuckGo, Brave Search and Startpage.</small></span><input type="checkbox" role="switch" id="ev-wikiFirst"></label></li>
         <li class="row"><span class="grow">Wikipedia language<small>A code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
         <li class="row field stacked"><span>Other sites to move up<small>In order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
-        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed in the Log.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed under Today.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
         <li><label class="row switch"><span>“View image” on Google Images<small>A button on the opened picture that goes straight to the full-size file.</small></span><input type="checkbox" role="switch" id="ev-viewImage"></label></li>
       </ul>
 
       <h3 class="group-title">Papers</h3>
       <ul class="group">
-        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex. Listed in the Log. Off: only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
+        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex. Listed under Today. Off: only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
       </ul>
 
       <h3 class="group-title">News sites</h3>
@@ -423,8 +421,14 @@
     </section>
   </main>
 
-  <!-- One status line, visible from every tab. -->
+  <!-- What just happened, above the controls on every screen. -->
   <div class="status" role="status"><p id="tool-status"></p><p id="capture-status"></p><p id="research-tool-status"></p></div>
+
+  <!-- THE SEATS: eight controls that never move. On the desk they're spread
+       out; when something else needs the room they fold to a row, in order.
+       Built in layout.js. -->
+  <footer id="seats"></footer>
+  <nav id="dock" aria-label="Scout" hidden></nav>
 
   <script type="module" src="panel.js"></script>
 </body>

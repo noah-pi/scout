@@ -101,11 +101,11 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   $('cite-add').onclick = async () => {
     if (!item) return;
     await ask({ type: 'citeAdd', item });
-    status('Added to your citation list, under Tools → Keep.');
+    status('Added to your citation list, under Keep.');
     renderCitations();
   };
 
-  // ---- Citation list (Tools, under Keep) -------------------------------------------
+  // ---- Citation list (under Keep) -------------------------------------------
   let list = [];
   async function renderCitations() {
     list = await ask({ type: 'citeList' });

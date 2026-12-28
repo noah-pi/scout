@@ -1,0 +1,228 @@
+/* The desk: Scout's sentence on top, its controls below, always in the same
+   place. Serif is Scout talking; sans is something you press. Loaded after
+   panel.css, which the capture, report and transcript pages share. */
+@font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: block; }
+@font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader-italic.woff2') format('woff2'); font-weight: 200 800; font-style: italic; font-display: block; }
+
+:root {
+  --bg: #eceef1;
+  --surface: #ffffff;
+  --surface2: #e9ebee;
+  --fill: #e3e6ea;
+  --border: transparent;
+  --border-soft: #dfe2e6;
+  --outline: #b9bfc5;
+  --text: #14181a;
+  --text-dim: #50585b;
+  --text-faint: #50585b;
+  --key: #14181a;
+  --on-key: #ffffff;
+  --on-blue: #ffffff;
+  --serif: 'Newsreader', ui-serif, Georgia, serif;
+  --r-md: 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181a;
+    --surface: #292b2e;
+    --surface2: #3a3c40;
+    --fill: #35383c;
+    --border-soft: #3a3d41;
+    --outline: #676d73;
+    --text: #ecefec;
+    --text-dim: #adb5b0;
+    --text-faint: #adb5b0;
+    --key: #ecefec;
+    --on-key: #14181a;
+    --on-blue: #062e6f;
+  }
+}
+
+/* A warning colors every screen until you've left the page: amber for doubt,
+   red for a stop, and nothing else in the panel is ever either. */
+body[data-tone='warn'] {
+  --bg: light-dark(#ffd98a, #57400b);
+  --surface: light-dark(#f3c463, #6e5315);
+  --surface2: var(--surface);
+  --fill: light-dark(#eab84f, #7d6020);
+  --border-soft: light-dark(#d9a63c, #8a6a22);
+  --outline: light-dark(#8a661a, #b8954a);
+  --text: light-dark(#2e1f00, #ffefcf);
+  --text-dim: light-dark(#5c4308, #ebcf94);
+  --text-faint: var(--text-dim);
+  --blue: var(--text);
+  --blue-hover: var(--text);
+  --blue-soft: light-dark(#eab84f, #7d6020);
+  --on-blue-soft: var(--text);
+  --on-blue: var(--bg);
+  --danger: light-dark(#7a1512, #ffd0c9);
+  --danger-soft: var(--surface);
+  --warn: var(--text);
+  --warn-soft: var(--fill);
+  --accent: var(--text);
+  --orange: var(--text);
+  --key: var(--surface);
+  --on-key: var(--text);
+}
+body[data-tone='stop'] {
+  color-scheme: dark;
+  --bg: #a81c19;
+  --surface: #8a1311;
+  --surface2: #8a1311;
+  --fill: #760e0c;
+  --border-soft: #b5423e;
+  --outline: #e08e88;
+  --text: #ffffff;
+  --text-dim: #ffd9d4;
+  --text-faint: #ffd9d4;
+  --blue: #ffffff;
+  --blue-hover: #ffffff;
+  --blue-soft: #760e0c;
+  --on-blue-soft: #ffffff;
+  --on-blue: #8a1311;
+  --danger: #ffffff;
+  --danger-ink: #ffffff;
+  --danger-soft: #760e0c;
+  --warn: #ffffff;
+  --warn-soft: #760e0c;
+  --accent: #ffffff;
+  --orange: #ffd9d4;
+  --key: #8a1311;
+  --on-key: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  body[data-tone='stop'] { --bg: #6d1411; --surface: #530c0a; --surface2: #530c0a; --fill: #430806; --border-soft: #7d2a26; --outline: #b56a64; --text: #fff1ef; --text-dim: #f6c2bc; --text-faint: #f6c2bc; --blue: #ffe4e0; --on-blue: #6d1411; --blue-soft: #430806; --key: #530c0a; }
+}
+
+/* ---- The frame: a line on top, the seats at the foot, the rest scrolls ---- */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+.top { flex: none; display: flex; align-items: center; min-height: 48px; padding: 6px 22px 0; }
+.where { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 14px; color: var(--text-dim); }
+.where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#host { margin: 0; font-size: 14px; color: inherit; }
+.home { display: flex; align-items: center; gap: 6px; min-height: 40px; margin-left: -8px; padding: 0 10px 0 8px; border: 0; border-radius: 12px; background: none; color: var(--text-dim); font: 500 14px var(--sans); cursor: pointer; }
+.home:hover { color: var(--text); background: var(--fill); }
+.banners { flex: none; padding: 0 16px; }
+.banner { margin: 4px 0 6px; background: var(--surface); }
+main { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 22px 16px; scrollbar-width: thin; scrollbar-color: var(--outline) transparent; mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
+main[data-panel='desk'] { padding-bottom: 8px; }
+
+/* ---- Scout talking ---- */
+.says { margin: 0; font: 500 34px/1.06 var(--serif); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: break-word; }
+.goes-on { margin-top: 12px; font: 400 18px/1.42 var(--serif); color: var(--text-dim); text-wrap: pretty; }
+.goes-on:empty { display: none; }
+#lede { margin-top: 12px; font-size: 18px; color: var(--text-dim); }
+.address { margin: 16px 0 0; font: 500 24px/1.25 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.address mark { padding: 0 .1em; border-radius: .08em; background: var(--text); color: var(--bg); }
+.reasons { margin-top: 14px; }
+.reason { padding: 9px 0; font: 400 17px/1.36 var(--serif); }
+.reason + .reason, .reason:first-child { border-top: 1px solid var(--border-soft); }
+.reason .dot { display: none; }
+.reason .at { white-space: normal; overflow-wrap: anywhere; }
+.reason .dismiss { width: 32px; height: 32px; margin: -4px -8px -4px 0; color: inherit; }
+#open-report-page { margin: 12px 0 0 -4px; min-height: 32px; font-size: 14px; color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 4px; }
+#open-report-page:hover { color: var(--text); }
+.waiting { margin-top: 4px; }
+.solo > :not(#results):not(#waiting), .solo .aside { display: none !important; }
+.report-head { margin-bottom: 18px; }
+
+/* ---- The seats ---- */
+#seats { flex: none; display: grid; gap: 8px; padding: 8px 16px 16px; }
+.seat, .tile { border-radius: 18px; background: var(--surface); color: var(--text); }
+.seat { appearance: none; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 0 14px; border: 0; font: 600 15px/1.2 var(--sans); text-align: left; cursor: pointer; }
+.seat .ic { width: auto; height: auto; }
+.seat.wide { gap: 12px; min-height: 60px; padding: 0 18px; font-size: 18px; }
+.seat.leave { background: var(--blue); color: var(--on-blue); }
+.capture-seat { display: flex; gap: 8px; }
+.capture-seat .seat { background: var(--key); color: var(--on-key); }
+.capture-seat .wide { flex: 1; }
+.capture-seat .more { flex: none; width: 60px; justify-content: center; padding: 0; }
+.capture-seat .wide.recording { background: #a81c19; color: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; height: 104px; padding: 0; border: 0; overflow: hidden; }
+.tile button { appearance: none; width: 100%; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.tile .drawer { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; color: var(--text-dim); font: 400 13px var(--sans); }
+.tile .drawer span { flex: 1; }
+.tile .drawer .ic { width: auto; height: auto; color: inherit; }
+.tile .suggest { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 14px 13px; font: 600 16.5px/1.18 var(--sans); }
+.tile .suggest small { margin-top: 3px; font-size: 12.5px; font-weight: 400; line-height: 1.25; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile.empty .drawer { flex: 1; align-items: flex-start; padding-top: 13px; }
+.ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+:is(.seat, .tile button):hover { background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0); }
+:is(.seat, .suggest)[aria-busy='true'] .label { opacity: .5; }
+:is(.seat, .tile button, #dock button):focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 16px; }
+.capture-seat .seat:focus-visible, .seat.leave:focus-visible { outline-color: var(--bg); outline-offset: -5px; }
+
+#dock { flex: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 8px 16px 16px; padding: 4px; border-radius: 18px; background: var(--surface); }
+#dock button { appearance: none; display: grid; place-items: center; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text); cursor: pointer; }
+#dock button:hover { background: var(--fill); }
+#dock .ic { width: auto; height: auto; }
+#dock button[aria-current='true'] { background: var(--blue); color: var(--on-blue); }
+#dock .recording { background: #a81c19; color: #fff; }
+
+/* A short window: keep every seat, give Scout's line the room that's left. */
+@media (max-height: 640px) {
+  .tile { height: 84px; }
+  .tile .drawer { min-height: 34px; }
+  .tile .suggest { padding-bottom: 10px; }
+  .seat.wide { min-height: 50px; }
+  .ends .seat { min-height: 44px; }
+  #hero .says { font-size: 28px; }
+}
+@media (max-width: 340px) {
+  .ends .ic { display: none; }
+  .ends .seat { justify-content: center; }
+  .tile .suggest { font-size: 15px; }
+}
+
+/* ---- What just happened ---- */
+.status { position: static; flex: none; margin: 0; padding: 0 22px; border: 0; background: none; box-shadow: none; }
+.status p { margin: 6px 0; padding: 0; border-radius: 0; background: none; box-shadow: none; font: 400 16px/1.38 var(--serif); color: var(--text); overflow-wrap: anywhere; }
+.status p:empty { display: none; }
+
+/* ---- Drawers and Find ---- */
+.search { height: 52px; margin-top: 14px; border-radius: 26px; background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 2px var(--blue); }
+#tool-search { font-size: 16px; }
+#settings-search { font-size: 15px; }
+#tool-groups > section { margin-top: 18px; }
+#tool-groups > section:first-of-type { margin-top: 14px; }
+#tool-groups .group-title, #found-settings .group-title { margin-left: 0; }
+#tool-groups .group { border-radius: 0; background: none; overflow: visible; }
+#tool-groups .tool { min-height: 46px; padding: 6px 0; border-top: 1px solid var(--border-soft); border-radius: 0; font-size: 16px; }
+#tool-groups .tool:hover { background: none; }
+#tool-groups .tool:hover .label { text-decoration: underline; text-underline-offset: 4px; }
+#tool-groups .tool .label { font-size: 16px; font-weight: 500; }
+#tool-groups:is([data-open='understand'], [data-open='keep'], [data-open='fix'], [data-open='design']) > section[data-drawer] > .group-title { display: none; }
+#tool-groups.no-list #citations-section { display: none; }
+#tool-groups kbd { font-size: 12px; }
+.tool.misfit > *, .tool:disabled > * { opacity: .62; }
+.tool.misfit .sends { display: none; }
+.tool.misfit::after { content: 'not on this page'; flex: none; font-size: 12px; color: var(--text-dim); }
+.sends { font-size: 12.5px; }
+.group-title { font: 600 17px/1.2 var(--serif); }
+
+/* ---- Today and Settings ---- */
+main[data-panel='today'] .chips { margin-top: 18px; }
+#settings-line + .search { margin-top: 18px; box-shadow: none; }
+#settings-line + .search:focus-within { box-shadow: inset 0 0 0 2px var(--blue); }
+.modes { grid-template-columns: 1fr; gap: 4px; border: 0; border-radius: 0; overflow: visible; }
+.modes button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 14px; text-align: left; }
+.modes button + button { border-left: 0; }
+.modes .name { font-size: 16px; font-weight: 600; }
+.modes .when { font-size: 13px; font-weight: 400; text-align: right; }
+.modes button[aria-checked='true'] { background: var(--blue); color: var(--on-blue); }
+.modes button[aria-checked='true']::before { content: none; }
+.sub-head h2 { font: 500 26px/1.1 var(--serif); letter-spacing: -.01em; }
+li.found { background: var(--blue-soft); transition: background .4s; }
+
+/* ---- Answers ---- */
+.card .lead { font: 500 21px/1.15 var(--serif); letter-spacing: -.01em; }
+.solo .card { margin: 0 !important; padding: 0; border: 0; background: none; }
+.solo .card .lead { font-size: 32px; line-height: 1.06; letter-spacing: -.02em; }
+.solo .card > p:not(.lead):not(.meta):not(.footnote), .solo .card > ul:not(.facts) { font: 400 17px/1.42 var(--serif); }
+.solo .cite-preview { font: 400 20px/1.36 var(--serif); }
+.cite-preview { font-family: var(--serif); }
+.solo .btn { min-height: 40px; padding: 0 18px; font-size: 14.5px; }
+.solo .btn.link { padding: 0 4px; }
+.btn.primary { color: var(--on-blue); }

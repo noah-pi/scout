@@ -1,7 +1,10 @@
 import { MODELS, modelName } from '../shared/assessment.js';
 import { MODES, effectiveGuards } from '../shared/modes.js';
+import { TOOLS } from '../shared/tools.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
-import { keys, openSub, placeTools, setLabel, setResult } from './layout.js';
+import { MODE_SAYS, deskFor, todayFor } from '../shared/desk.js';
+import { impostorRuns, swapLine } from '../shared/impostor.js';
+import { currentView, openSub, placeTools, setCapture, setLabel, setResult, setSeats, showAnswer, showView } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
 
@@ -38,28 +41,6 @@ const empty = (text) => li('row empty', text);
 // Tones from the worker, mapped onto the panel's three colors.
 const TONE = { bad: 'bad', tampered: 'bad', mixed: 'mixed', ai: 'mixed', ok: 'good', captured: 'good', credentials: 'good' };
 
-// Verdicts state what Scout saw; the icon carries the status. No warnings
-// stays neutral gray, and so does a site you trust, where Scout watches less.
-const RING = '<circle cx="12" cy="12" r="9"/>';
-const LEVEL = {
-  quiet: { verdict: 'No warnings', glyph: `${RING}<path d="M8.2 12.3l2.6 2.6 5-5.2"/>` },
-  note: { verdict: 'Worth a look', glyph: `${RING}<path d="M12 7.5v5.2"/><circle class="fill" cx="12" cy="16.3" r="1.1"/>` },
-  stop: { verdict: 'Stop and check', glyph: `${RING}<path d="M9 9l6 6M15 9l-6 6"/>` },
-  trusted: { verdict: 'You trust this site', glyph: '<path d="M12 3.5l7 2.6v5.2c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V6.1z"/><path d="M4.5 4.5l15 15"/>' },
-  idle: { verdict: 'No page open', glyph: `${RING}<path d="M8.5 12h7"/>` },
-};
-
-// One line under the verdict, only when it adds something the verdict and
-// the reasons don't already say.
-function lede(level, tab) {
-  if (level === 'idle') return 'Open a web page and Scout will look it over.';
-  if (level === 'trusted') return 'Warnings are off here.';
-  if (level === 'stop') return 'Don’t type anything here until you’ve read why.';
-  if (level === 'note') return '';
-  const stakes = tab.stakes && Object.entries(tab.stakes).filter(([, v]) => v).map(([k]) => ({ password: 'a password', payment: 'card details', otp: 'a one-time code', seed: 'a recovery phrase' })[k]);
-  return stakes?.length ? `It asks for ${stakes.join(' and ')}.` : '';
-}
-
 const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can’t tell", likely_safe: 'Nothing wrong found' };
 const VERDICT_TONE = { likely_scam: 'bad', unclear: 'mixed', likely_safe: 'good' };
 const COORDINATION = { none: 'No sign of coordination', weak: 'Weak signs of coordination', moderate: 'Moderate signs of coordination', strong: 'Strong signs of coordination' };
@@ -85,42 +66,38 @@ function card(box, { lead, tone = '', body = [], list = [], meta }) {
   box.hidden = false;
 }
 
+const activeTab = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+const isWeb = (url) => /^https?:/.test(url ?? '');
+
 async function render() {
-  const tabId = await activeTabId();
-  if (tabId === undefined) return;
+  const active = await activeTab();
+  if (!active) return;
+  const tabId = active.id;
   const state = await ask({ type: 'panelState', tabId });
   const { tab, blocked, receipts, chrome: protection, settings, spend, nano, shields, site, trusted, extensions, pageRules } = state;
+  const url = active.url || tab.url || '';
   renderBanners(state, site);
-  renderTools(state, tab);
+  renderTools(state, tab, url);
   renderEveryday(state, tab);
   researchPanel?.render(state, tab);
   inspectPanel?.render(state, tab);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
-  renderActivity();
+  renderActivity(receipts);
   renderOutlet(tab.outlet);
+  renderDesk(state, tab, url, site);
 
   const level = !tab.host ? 'idle' : tab.trusted ? 'trusted' : tab.level;
-  $('hero').dataset.level = level;
-  $('verdict').textContent = LEVEL[level].verdict;
-  $('glyph').innerHTML = LEVEL[level].glyph;
-  $('lede').textContent = lede(level, tab);
-  $('lede').hidden = !$('lede').textContent;
-  // A warning's reasons name the address; the bare host would only repeat it.
-  $('host').textContent = (['note', 'stop'].includes(level) ? '' : tab.host) ?? '';
-  // A warning leads with its reasons, then the way out, then asking Claude.
-  const warning = Boolean(tab.host && (level === 'note' || level === 'stop'));
-  $('page-actions').hidden = !warning;
-  // Asking Claude sends the page to Claude, so it needs a key and says where it goes.
-  $('investigate-here').hidden = !settings.hasKey;
-  $('investigate-here').lastChild.textContent = tab.investigation ? 'Ask Claude again' : 'Ask Claude';
+  const warning = level === 'note' || level === 'stop';
   renderChecks(tab, receipts, site, warning);
   renderTrust(tab, level);
 
   // Fingerprinting is reported in the label below, with what was read.
   const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info')
     // Claude's reading has its own card, right below.
+    // The swapped letter, pointed out above, already says how it imitates.
+    .filter((f) => !(/^lookalike:/.test(f.kind) && f.target && swapLine(tab.host, f.target)))
     .filter((f, _, all) => !(tab.investigation && /^Claude:/.test(f.kind) && all.length > 1));
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
@@ -177,6 +154,42 @@ async function render() {
   };
   $('receipts').replaceChildren(...(sent.length ? byDay(sent).flatMap(([day, rows]) => [el('p', 'act-day', day), group(...rows.map(receiptRow))]) : [group(empty('No outside site yet.'))]));
   renderSummaries(state);
+}
+
+// ---- The desk ----------------------------------------------------------------
+let lastDesk = ''; // the page the desk last spoke about
+let answered = 0; // when the newest right-click answer came in
+function renderDesk(state, tab, url, site) {
+  const { shields, settings, peek, recording } = state;
+  // A new page: what the last one's tools said is no longer about this one.
+  if (url !== lastDesk) {
+    if (lastDesk) {
+      clearStatus();
+      if (currentView() === 'page') showView('desk');
+    }
+    lastDesk = url;
+  }
+  const recipes = shields.everyday.recipes && !shields.everyday.recipeOff.some((h) => tab.host === h || tab.host?.endsWith(`.${h}`));
+  const desk = deskFor({ tab, url, facts: facts?.url === url ? facts : null, paused: Boolean(site && shields.paused.includes(site)), peeking: Boolean(peek && peek.domain === site), hasKey: settings.hasKey, recipes });
+  document.body.dataset.tone = desk.tone;
+  $('hero').dataset.level = desk.tone || 'quiet';
+  // Set only on a change, so a screen reader hears it once.
+  const set = (id, text) => $(id).textContent !== text && ($(id).textContent = text);
+  set('verdict', desk.head);
+  const fake = desk.tone && tab.flags.find((f) => /^lookalike:/.test(f.kind) && f.severity === 'hard' && f.target);
+  $('address').hidden = !fake;
+  if (fake) $('address').replaceChildren(...impostorRuns(tab.host, fake.target).map((r) => (r.off ? el('mark', '', r.text) : r.text)));
+  set('lede', (fake && swapLine(tab.host, fake.target)) || desk.body);
+  $('lede').hidden = !$('lede').textContent;
+  set('host', isWeb(url) ? tab.host || new URL(url).hostname : /^file:/.test(url) ? 'A file on this computer' : 'One of Chrome’s own pages');
+  $('open-report-page').hidden = !tab.host;
+  $('leave').hidden = !desk.tone;
+  setSeats(desk.seats, { doi: Boolean(facts?.doi) });
+  setCapture(desk.capture, Boolean(recording));
+  // Asked with a right-click on the page: the answer is why the panel opened.
+  const newest = Math.max(0, ...[...(tab.asked ?? []), ...(tab.images ?? [])].map((a) => a.at ?? 0));
+  if (newest > answered && Date.now() - newest < 20_000) showAnswer('');
+  answered = Math.max(answered, newest);
 }
 
 function byDay(rows) {
@@ -426,21 +439,33 @@ function renderAsked(asked) {
   $('asked-list').replaceChildren(...asked.map((a) => result(a, a.kind === 'link' ? a.subject : `“${a.subject}”`)));
 }
 
+const clearStatus = () => ['tool-status', 'capture-status', 'research-tool-status'].forEach((id) => ($(id).textContent = ''));
+
 // Runs a button's work with a spinner in place of its label; errors land in
 // the named box so nothing fails silently.
 async function busy(button, work, errorBox) {
+  // A seat that pressed this button shows the wait too.
+  const seats = [...document.querySelectorAll(`[data-proxy="${button.id}"]`)];
   button.disabled = true;
-  button.setAttribute('aria-busy', 'true');
+  clearStatus();
+  let failed = false;
+  for (const b of [button, ...seats]) b.setAttribute('aria-busy', 'true');
   try {
     await work();
   } catch (error) {
     const box = $(errorBox);
-    if (box.classList.contains('card')) card(box, { lead: 'Something went wrong', body: [error.message] });
-    else box.textContent = error.message;
+    const why = /Failed to fetch|NetworkError/.test(error.message) ? 'Nobody answered. Check your connection and try again.' : error.message.replace(/^\w*Error: /, '');
+    failed = true;
+    if (box.classList.contains('card')) card(box, { lead: 'That didn’t work.', body: [why] });
+    else {
+      if (!$('waiting').hidden) $('waiting').textContent = 'That didn’t work.';
+      box.textContent = why;
+    }
     box.hidden = false;
   } finally {
     button.disabled = false;
-    button.removeAttribute('aria-busy');
+    for (const b of [button, ...seats]) b.removeAttribute('aria-busy');
+    if (!failed || $(errorBox).classList.contains('card')) $('waiting').hidden = true;
     render();
   }
 }
@@ -448,7 +473,7 @@ async function busy(button, work, errorBox) {
 $('page-check').onclick = (e) => busy(e.currentTarget, async () => {
   toolStatus('Reading the images and videos on this page.');
   const r = await ask({ type: 'checkPage', tabId: await activeTabId() });
-  toolStatus(r.found.length ? `${r.found.length} of ${plural(r.checked, 'file')} had something to say. They’re marked on the page and listed under This page.` : `Checked ${plural(r.checked, 'file')}. None carried credentials or AI metadata, which is usual: most sites strip them.`);
+  toolStatus(r.found.length ? `${r.found.length} of ${plural(r.checked, 'file')} had something to say. They’re marked on the page and listed under What Scout saw here.` : `Checked ${plural(r.checked, 'file')}. None carried credentials or AI metadata, which is usual: most sites strip them.`);
 }, 'tool-status');
 $('investigate').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'investigate', tabId: await activeTabId() }), 'investigation');
 $('fine-print').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'finePrint', tabId: await activeTabId() }), 'fine-print-result');
@@ -690,36 +715,21 @@ $('import').onchange = async (event) => {
   render();
 };
 
-// Tabs. The choice is a per-viewer convenience, so localStorage is fine;
-// it may be unavailable, and the panel works without it.
-const tabs = [...document.querySelectorAll('.pills button')];
-function showTab(name) {
-  if (name === 'settings' && !$('settings-search').value) openSub(null);
-  for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === name));
-  for (const m of document.querySelectorAll('main[data-panel]')) m.hidden = m.dataset.panel !== name;
-  scrollTo(0, 0);
-  try {
-    localStorage.setItem('scout-tab', name);
-  } catch {}
-}
-for (const b of tabs) b.onclick = () => showTab(b.dataset.tab);
-document.querySelector('.pills').onkeydown = (e) => {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (!step) return;
-  const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true');
-  const next = tabs[(i + step + tabs.length) % tabs.length];
-  showTab(next.dataset.tab);
-  next.focus();
+// Tools that answer with a card: it opens by itself, with a line to read
+// while it's on its way.
+const ANSWERS = {
+  investigate: ['investigation', 'Claude is reading.'],
+  'fine-print': ['fine-print-result', 'Claude is reading the fine print, so you needn’t.'],
+  'outlet-lookup': ['outlet', 'Asking Wikidata.'],
+  'earliest-check': ['earliest', 'Asking the Internet Archive.'],
+  'archive-open': ['archive-card', 'Asking the Internet Archive.'],
+  cite: ['cite-card', 'Archiving, then citing.'],
+  'cite-open': ['cite-card', 'Reading the byline.'],
+  'free-copy': ['paper-card', 'Asking OpenAlex.'],
+  'tech-scan': ['tech-card', 'Looking under the hood.'],
 };
-let saved = 'page';
-try {
-  saved = localStorage.getItem('scout-tab') || 'page';
-} catch {}
-showTab(tabs.some((b) => b.dataset.tab === saved) ? saved : 'page');
-
-// Tools whose answer is a card on This page take you there to read it.
-for (const id of ['investigate', 'fine-print', 'outlet-lookup', 'earliest-check', 'cite', 'cite-open', 'archive-open']) $(id).addEventListener('click', () => showTab('page'));
-$('investigate-here').onclick = () => $('investigate').click();
+for (const [id, [cardId, waiting]] of Object.entries(ANSWERS)) $(id).addEventListener('click', () => showAnswer(cardId, waiting));
+$('cap-list-open').addEventListener('click', () => showView('capture'));
 
 // Opening the panel is seeing what waited: the icon's blue dot clears.
 // The panel follows Chrome's mode too, so it can set the toolbar icon's.
@@ -758,6 +768,12 @@ function applyLogFilter() {
 }
 
 chrome.tabs.onActivated.addListener(render);
+// An app like YouTube changes pages without loading one.
+chrome.tabs.onUpdated.addListener((_, change, t) => {
+  if (!t.active || !(change.url || change.status === 'complete')) return;
+  if (change.status === 'complete') fitUrl = null; // a story or a table may have come late
+  render();
+});
 chrome.storage.onChanged.addListener(() => render());
 render();
 
@@ -777,36 +793,39 @@ $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'chec
 // once per address. Nothing here leaves the browser except the YouTube
 // transcript, which goes to YouTube, already playing the video.
 let fitUrl = null;
-async function renderFit(tab) {
-  if (tab.url === fitUrl) return;
-  fitUrl = tab.url;
-  const id = await activeTabId();
-  tab = { ...tab, id };
-  const web = /^https?:/.test(tab.url ?? '');
-  const facts = web ? await chrome.tabs.sendMessage(tab.id, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
+let facts = null; // { url, tables, article, doi, video }
+async function renderFit(url) {
+  if (url === fitUrl) return;
+  fitUrl = url;
+  const tabId = await activeTabId();
+  const web = isWeb(url);
+  const found = web ? await chrome.tabs.sendMessage(tabId, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
+  if (url !== fitUrl) return;
+  facts = found && { ...found, url };
   const misfits = new Set();
-  if (facts) {
-    if (!facts.video) for (const id of ['transcript-open', 'video-save']) misfits.add(id);
-    if (!facts.doi) misfits.add('free-copy');
-    if (!facts.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
+  if (found) {
+    if (!found.video) for (const id of ['transcript-open', 'video-save']) misfits.add(id);
+    if (!found.doi) misfits.add('free-copy');
+    if (!found.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
   }
   placeTools(misfits);
   setResult('tech-scan', '');
   setResult('transcript-open', '');
+  render(); // the desk's line and suggestions follow what the page holds
   if (!web) return;
-  const url = tab.url;
-  ask({ type: 'techScan', tabId: tab.id, quiet: true })
+  ask({ type: 'techScan', tabId, quiet: true })
     .then((r) => url === fitUrl && setResult('tech-scan', r.total ? `${r.total} found` : 'Nothing recognized'))
     .catch(() => {});
   if (/(^|\.)youtube\.com\/watch/.test(url.replace(/^https?:\/\//, '')))
-    ask({ type: 'transcript', tabId: tab.id, quiet: true })
+    ask({ type: 'transcript', tabId, quiet: true })
       .then((r) => url === fitUrl && setResult('transcript-open', `Ready, ${plural(r.segments.length, 'line')}`))
       .catch(() => url === fitUrl && setResult('transcript-open', 'None for this video'));
 }
 
-function renderTools({ xray, peek, watching }, tab) {
-  renderFit(tab);
-  $('tools').hidden = !tab.host;
+function renderTools({ xray, peek, watching }, tab, url) {
+  renderFit(url);
+  // Where Chrome keeps extensions out, only your screen is left to work with.
+  for (const t of TOOLS) $(t.id).disabled = t.group === 'capture' ? t.scope === 'tab' && !/^(https?|file):/.test(url) : t.id !== 'color-pick' && !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
   setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
   $('peek').disabled = Boolean(peek);
@@ -933,6 +952,7 @@ const GUARDS = {
     ['bannerHeuristic', 'Reject unfamiliar cookie banners', 'Finds the banner’s own “reject all”, in 18 languages.'],
     ['waybackRescue', 'Offer archived copies of dead pages', 'On a 404 or a dead site. Sends the address to the Internet Archive.'],
     // /research-tools
+    ['stopCover', 'Cover fake logins', 'Hides a page that poses as someone else, or asks for a wallet’s recovery phrase, so you can’t type into it.'],
     ['walletPause', 'Pause risky wallet requests', 'Asks you before a site can empty your wallet.'],
   ],
   visible: [
@@ -1027,13 +1047,15 @@ function renderModeAndGuards(guards, shields, site) {
   lastShields = shields;
   $('modes').replaceChildren(
     ...Object.entries(MODES).map(([key, m]) => {
-      const b = Object.assign(el('button', '', m.label), { type: 'button' });
+      const b = Object.assign(el('button'), { type: 'button' });
+      b.append(el('span', 'name', m.label), el('span', 'when', MODE_SAYS[key][1]));
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(guards.mode === key));
       b.onclick = () => ask({ type: 'saveShields', changes: { mode: key } }).then(render);
       return b;
     }),
   );
+  $('mode-says').textContent = MODE_SAYS[guards.mode][0];
   $('mode-about').textContent = MODES[guards.mode].about;
   $('visible-head').textContent = `Adjust ${MODES[guards.mode].label}`;
   $('visible-note').textContent = 'Your mode sets these. A change here lasts until you switch modes.';
@@ -1120,9 +1142,14 @@ function savedPostRow(p) {
   return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop watching', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
 }
 
-async function renderActivity() {
+let lastReceipts = [];
+async function renderActivity(receipts = lastReceipts) {
+  lastReceipts = receipts;
   renderWatched();
   const items = await ask({ type: 'getActivity' });
+  const today = todayFor({ activity: items, receipts });
+  $('today-line').textContent = today.head;
+  $('today-more').textContent = today.body;
   const list = $('activity-list');
   if (!items.length) return list.replaceChildren(el('p', 'footnote', 'Nothing yet. When Scout steps in, it says so here.'));
   const out = [];
@@ -1140,7 +1167,7 @@ async function renderActivity() {
   applyLogFilter();
 }
 $('open-report').onclick = () => ask({ type: 'openReport' });
-$('clear-activity').onclick = () => ask({ type: 'clearActivity' }).then(renderActivity);
+$('clear-activity').onclick = () => ask({ type: 'clearActivity' }).then(() => renderActivity());
 
 // --- Everyday tools: recipes, Wikipedia first, ratings, capture ---------------
 
@@ -1150,17 +1177,12 @@ const saveEveryday = (changes) => ask({ type: 'saveShields', changes: { everyday
 function renderEveryday(state, tab) {
   const e = state.shields.everyday;
   lastEveryday = e;
-  const web = /^(https?|file):/.test(tab.url ?? '');
-  $('capture-section').hidden = !web;
-  $('capture-open').disabled = !web;
-  $('capture-run').disabled = !web;
   $('recipe-section').hidden = !tab.recipe;
   if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
   $('wiki-row').hidden = !tab.wikiLifted;
   const recording = state.recording;
   setLabel('rec-tab', recording ? 'Stop recording' : 'Record this tab');
-  if ($('capture-run').dataset.proxy === 'rec-tab') $('capture-run').querySelector('.label').textContent = recording ? 'Stop recording' : 'Record tab';
-  for (const b of [$('rec-tab'), ...document.querySelectorAll('[data-proxy="rec-tab"]')]) b.classList.toggle('recording', Boolean(recording));
+  $('rec-tab').classList.toggle('recording', Boolean(recording));
 
   for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
   for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).checked = e.capture[key];

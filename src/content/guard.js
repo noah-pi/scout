@@ -10,6 +10,7 @@ import { effectiveGuards } from '../shared/modes.js';
 import { countLinks, isRoundup, roundupLine } from '../shared/roundup.js';
 import { SHOP } from '../shared/shops.js';
 import { installChips } from './chips.js';
+import { showCover, hideCover } from './cover.js';
 import { TOOL_CSS } from './dom.js';
 import { UI } from './ui.js';
 
@@ -601,6 +602,8 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'xray') setXray(Boolean(message.on), message.blocked ?? []);
+    if (message?.type === 'cover') chrome.storage.local.get('peek').then(({ peek }) => peek?.domain && (host === peek.domain || host.endsWith(`.${peek.domain}`)) ? null : showCover(message, send));
+    if (message?.type === 'uncover') hideCover();
     if (message?.type === 'toast' && message.line) toast(String(message.line), message.rows ?? []);
   });
 
