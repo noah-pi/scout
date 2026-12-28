@@ -51,6 +51,15 @@ export async function addReceipt({ service, sent, reason, dryRun = false, usd = 
   await chrome.storage.local.set({ receipts: receipts.slice(0, RECEIPT_CAP) });
 }
 
+// Adds what came back to the newest receipt for this lookup.
+export async function answerReceipt(service, sent, reason) {
+  const { receipts = [] } = await chrome.storage.local.get('receipts');
+  const r = receipts.find((x) => x.service === service && x.sent === sent);
+  if (!r) return;
+  r.reason = reason;
+  await chrome.storage.local.set({ receipts });
+}
+
 export async function getReceipts() {
   return (await chrome.storage.local.get('receipts')).receipts ?? [];
 }

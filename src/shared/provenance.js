@@ -136,7 +136,7 @@ export function summarizeProvenance({ store, meta = {}, c2paError = null, triedO
         ? 'Content Credentials present, but the picture was changed after it was signed.'
         : credentialChanged
           ? 'Content Credentials present, but the credential itself was altered.'
-          : "Content Credentials present, but they don't verify.";
+          : "Content Credentials present, but they don’t verify.";
       return { tone: 'tampered', headline, lines: [`Validation: ${failures.join(', ') || store.validation_state}.`, `Signed by ${signer}${tool}.`] };
     }
     const sources = manifestSources(manifest);
@@ -144,7 +144,7 @@ export function summarizeProvenance({ store, meta = {}, c2paError = null, triedO
     lines.push(`Signed by ${signer}${tool}. Signature checks out.`);
     lines.push(
       untrusted
-        ? "The signer isn't on the C2PA trust list, so the file is unaltered since signing, but who signed it can't be confirmed."
+        ? "The signer isn’t on the C2PA trust list, so the file is unaltered since signing, but who signed it can’t be confirmed."
         : 'The signer is on the C2PA trust list.',
     );
     if (ai) return { tone: 'ai', signed: true, headline: `Content Credentials say this ${what} was ${AI_SOURCES[ai]}.`, lines };
@@ -180,7 +180,7 @@ export function summarizeProvenance({ store, meta = {}, c2paError = null, triedO
   lines.push('Most sites strip credentials and metadata on upload, so this says nothing either way.');
   if (triedOriginal) lines.push('Scout also checked the original-size file.');
   if (c2paError) lines.push(`The credential reader reported: ${c2paError}`);
-  lines.push("Invisible watermarks such as Google's SynthID can only be checked with their makers' tools.");
+  lines.push("Invisible watermarks such as Google’s SynthID can only be checked with their makers’ tools.");
   return { tone: 'none', headline: 'No Content Credentials or AI labels found.', lines };
 }
 

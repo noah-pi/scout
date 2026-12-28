@@ -3,6 +3,7 @@
 // settings in Shields. panel.js calls installResearchPanel() once with its
 // helpers, then render() on every refresh.
 import { STYLES, format, formatList, normalizeDate, parseNames, toCsl } from '../shared/cite.js';
+import { cardHead } from './layout.js';
 import { summarize } from '../shared/wayback.js';
 
 export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeTabId, card, saveEveryday }) {
@@ -86,7 +87,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   $('cite-copy').onclick = async () => {
     const out = preview();
     if (out) await copy(out);
-    status('Copied.');
+    status('Citation copied.');
   };
   $('cite-archive').onclick = (e) =>
     busy(e.currentTarget, async () => {
@@ -100,11 +101,11 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   $('cite-add').onclick = async () => {
     if (!item) return;
     await ask({ type: 'citeAdd', item });
-    status('Added to your citation list, under Tools → Keep.');
+    status('Added to your citation list, under Keep.');
     renderCitations();
   };
 
-  // ---- Citation list (Tools, under Keep) -------------------------------------------
+  // ---- Citation list (under Keep) -------------------------------------------
   let list = [];
   async function renderCitations() {
     list = await ask({ type: 'citeList' });
@@ -115,7 +116,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
             const row = li('row cite-row');
             const text = el('span', 'grow');
             text.innerHTML = format(c, s === 'bibtex' || s === 'ris' ? 'chicago-bib' : s).html;
-            row.append(text, linkButton('Remove', async () => ask({ type: 'citeRemove', url: c.url }).then(renderCitations)));
+            row.append(text, linkButton('Remove', async () => ask({ type: 'citeRemove', url: c.url }).then(renderCitations), 'danger'));
             return row;
           })
         : []),
@@ -145,6 +146,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   function renderArchive(info) {
     const box = $('archive-card');
     card(box, { lead: summarize(info), tone: info.found ? '' : 'mixed', body: [info.found ? '' : 'Save it now to make the first copy.'] });
+    box.firstChild.replaceWith(cardHead(summarize(info)));
     const links = el('p', 'links');
     const a = (text, href) => Object.assign(el('a', '', text), { href, target: '_blank', rel: 'noopener' });
     const l = info.links;
@@ -188,14 +190,14 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
     }, 'research-tool-status');
   $('zap-open').onclick = (e) =>
     busy(e.currentTarget, async () => {
-      if (await globalThis.scoutPageTool('zap')) status('Point at what to hide and click. ↑ and ↓ change how much; Esc when done.');
+      if (await globalThis.scoutPageTool('zap')) status('Click what you want gone from the page.');
     }, 'research-tool-status');
   $('clean-copy').onclick = (e) =>
     busy(e.currentTarget, async () => {
       const r = await ask({ type: 'cleanTabUrl', tabId: await activeTabId() });
       await navigator.clipboard.writeText(r.url);
       const what = [r.unwrapped && 'unwrapped', r.amp && 'off AMP', r.removed.length && `${r.removed.length} tracking ${r.removed.length === 1 ? 'parameter' : 'parameters'} removed (${r.removed.slice(0, 5).join(', ')}${r.removed.length > 5 ? '…' : ''})`].filter(Boolean);
-      status(`Copied ${r.url}${what.length ? `: ${what.join(', ')}` : ''}.`);
+      status(`Link copied${what.length ? `: ${what.join(', ')}` : ', already clean'}.`);
     }, 'research-tool-status');
 
   // ---- Settings and zaps (Shields) ---------------------------------------------
@@ -212,7 +214,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
         const stale = Date.now() - (z.seen ?? z.added) > month;
         const text = el('span', 'grow', `${site}: ${z.label || z.selector}`);
         text.append(el('small', stale ? 'warn' : '', stale ? `Hasn’t matched since ${new Date(z.seen ?? z.added).toLocaleDateString()}` : z.selector));
-        rows.push(li('row', text, linkButton('Remove', () => ask({ type: 'zapRemove', host: site, selector: z.selector }).then(renderZaps))));
+        rows.push(li('row', text, linkButton('Remove', () => ask({ type: 'zapRemove', host: site, selector: z.selector }).then(renderZaps), 'danger')));
       }
     }
     $('zap-list').hidden = !rows.length;

@@ -1,6 +1,9 @@
 // Loads Scout unpacked into headless Chromium, maps every hostname to a local
 // test server, and exposes the extension's own APIs through its panel page.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -44,9 +47,11 @@ export async function launch({ extension = EXTENSION, profile = '' } = {}) {
     executablePath: process.env.SCOUT_CHROMIUM || undefined,
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1'],
   });
-  let [worker] = context.serviceWorkers();
-  worker ??= await context.waitForEvent('serviceworker');
-  const id = new URL(worker.url()).host;
+  // Playwright can miss a worker that starts before it's listening, so the ID
+  // comes from the manifest's key, as Chrome itself works it out.
+  const { key } = JSON.parse(readFileSync(join(extension, 'manifest.json'), 'utf8'));
+  const id = [...createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+  if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker', { timeout: 3000 }).catch(() => {});
 
   // An extension page can call chrome.* (Playwright's worker handle can't).
   const probe = await context.newPage();

@@ -174,10 +174,10 @@ export function detect(compiled, facts, cats = {}) {
 // The order a person asks in: what is it, what sells, what watches, what serves.
 const GROUPS = [
   ['Built on', [1, 6, 11, 51, 57, 108, 21, 2, 8, 80, 81, 82]],
-  ['Add-ons', [87, 100, 5, 59, 90, 84, 52, 110, 98, 102, 107]],
+  ['Add-ons', [87, 100, 5, 90, 84, 52, 110, 98, 102, 107]],
   ['Payments', [41, 91]],
   ['Tracking and ads', [10, 42, 36, 77, 32, 97, 78, 74, 76, 86, 83, 71, 94, 73, 53, 54]],
-  ['Code', [12, 18, 66, 25, 26, 27, 17, 14, 35, 4, 47]],
+  ['Code', [59, 12, 18, 66, 25, 26, 27, 17, 14, 35, 4, 47]],
   ['Runs on', [22, 23, 31, 62, 63, 64, 65, 88, 28, 34, 33, 60, 92, 16, 70]],
 ];
 export function groupStack(found) {

@@ -170,7 +170,7 @@ test('Permit and Permit2 signatures read as drains', () => {
   const permit = { types: { Permit: [] }, primaryType: 'Permit', domain: { name: 'USD Coin', verifyingContract: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' }, message: { owner: '0x2', spender: SPENDER, value: `0x${MAX}`, nonce: 0, deadline: 9e9 } };
   const d = decodeWalletRequest({ method: 'eth_signTypedData_v4', params: ['0x2', JSON.stringify(permit)] });
   assert.equal(d.risk, 'drain');
-  assert.match(d.text, /unlimited/);
+  assert.match(d.text, /take all your/);
   assert.match(d.text, /USD Coin/);
   assert.match(d.text, /0x1111…1111/);
   const p2 = { types: { PermitSingle: [] }, primaryType: 'PermitSingle', domain: { name: 'Permit2' }, message: { details: { token: '0xdac17f958d2ee523a2206206994597c13d831ec7', amount: '1461501637330902918203684832716283019655932542975' }, spender: SPENDER } };

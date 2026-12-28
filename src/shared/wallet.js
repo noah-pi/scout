@@ -48,19 +48,19 @@ function typedData(params) {
   const token = d.domain?.name ? String(d.domain.name).slice(0, 40) : 'token';
   const via = d.domain?.verifyingContract ? ` (contract ${short(d.domain.verifyingContract)})` : '';
   if (type === 'Permit' && 'allowed' in m) {
-    return m.allowed ? { kind: 'permit', risk: 'drain', text: `This signature gives ${short(m.spender)} unlimited use of your ${token}${via}. No transaction, no gas: once signed, they can take it.` } : null;
+    return m.allowed ? { kind: 'permit', risk: 'drain', text: `Signing lets ${short(m.spender)} take all your ${token}${via}, at any time and without asking again.` } : null;
   }
   if (type === 'Permit') {
-    return { kind: 'permit', risk: 'drain', text: `This signature lets ${short(m.spender)} spend ${amountText(m.value)} your ${token}${via}. No transaction, no gas: once signed, they can take it. Drainers use exactly this.` };
+    return { kind: 'permit', risk: 'drain', text: `Signing lets ${short(m.spender)} take ${isMax(m.value) ? 'all' : amountText(m.value)} your ${token}${via}, without asking again.` };
   }
   if (type === 'PermitSingle' || type === 'PermitBatch') {
     const details = [m.details ?? []].flat();
     const unlimited = details.some((x) => isMax(x?.amount));
-    return { kind: 'permit2', risk: 'drain', text: `This Permit2 signature lets ${short(m.spender)} spend ${unlimited ? 'unlimited amounts of' : ''} ${details.length > 1 ? `${details.length} of your tokens` : 'one of your tokens'}${details[0]?.token ? ` (${short(details[0].token)})` : ''}. Once signed, they can move them without asking again.`.replace(/\s+/g, ' ') };
+    return { kind: 'permit2', risk: 'drain', text: `Signing lets ${short(m.spender)} take ${unlimited ? 'any amount of' : ''} ${details.length > 1 ? `${details.length} of your tokens` : 'one of your tokens'}${details[0]?.token ? ` (${short(details[0].token)})` : ''}, without asking again.`.replace(/\s+/g, ' ') };
   }
   if (/^Permit(Batch)?(Witness)?TransferFrom$/.test(type)) {
     const permitted = [m.permitted ?? []].flat();
-    return { kind: 'permit2', risk: 'drain', text: `This Permit2 signature lets ${short(m.spender)} transfer ${permitted.length > 1 ? `${permitted.length} of your tokens` : 'your tokens'} out of your wallet, once.` };
+    return { kind: 'permit2', risk: 'drain', text: `Signing lets ${short(m.spender)} take ${permitted.length > 1 ? `${permitted.length} of your tokens` : 'your tokens'} out of your wallet, once.` };
   }
   if (type === 'OrderComponents' || (m.offerer && m.consideration && m.offer)) {
     const offerer = String(m.offerer ?? '').toLowerCase();
@@ -121,7 +121,7 @@ export function decodeWalletRequest(request = {}) {
   const params = Array.isArray(request.params) ? request.params : [request.params];
   if (/^eth_signTypedData/.test(method)) return typedData(params);
   if (method === 'eth_sign') {
-    return { kind: 'blind-sign', risk: 'drain', text: 'This asks your wallet to sign a raw hash it can\'t show you. That can authorize anything, including a transfer of everything you hold. Legitimate sites almost never ask for it.' };
+    return { kind: 'blind-sign', risk: 'drain', text: 'This asks your wallet to sign a raw hash it can’t show you. That can authorize anything, including a transfer of everything you hold. Legitimate sites almost never ask for it.' };
   }
   if (method === 'eth_sendTransaction') return decodeCall(params[0] ?? {});
   if (method === 'wallet_sendCalls') return worst([params[0]?.calls ?? []].flat().map((c) => decodeCall(c)));

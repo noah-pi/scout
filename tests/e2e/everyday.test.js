@@ -120,8 +120,8 @@ test('the recipe card comes first, closes on Escape, and stays off where you tur
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#scout-recipe').count(), 1);
 
-  // Turn off on this site, from the bar in the card's shadow root.
-  await page.evaluate(() => [...document.querySelector('#scout-recipe > div').shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Turn off on this site').click());
+  // Turn off on this site, from the line under the card.
+  await page.evaluate(() => [...document.querySelectorAll('#scout-recipe > div')].flatMap((d) => [...(d.shadowRoot?.querySelectorAll('button') ?? [])]).find((b) => b.textContent === 'Turn off on this site').click());
   await page.waitForTimeout(500);
   const everyday = (await browser.ext.send({ type: 'panelState', tabId: state.tabId })).value.shields.everyday;
   assert.deepEqual(everyday.recipeOff, ['food.example']);
@@ -287,7 +287,7 @@ test('a recording trims and turns into a GIF', async () => {
   });
   const page = await browser.context.newPage();
   await page.goto(`chrome-extension://${new URL(browser.probe.url()).host}/src/capture/capture.html#${id}`);
-  await page.waitForFunction(() => /320 × 180/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /320 × 180/.test(document.getElementById('video-size').textContent));
   await page.selectOption('#gif-width', '320');
   await page.check('#gif-boomerang');
   await page.click('#save-gif');

@@ -10,7 +10,7 @@ const ask = async (message) => {
 
 $('url').textContent = url;
 ask({ type: 'ipLoggerStopped', url })
-  .then((logger) => logger && ($('what').textContent = `It goes through ${logger.service}, an IP-logging service (${logger.domain}).`))
+  .then((logger) => logger && ($('what').textContent = `It goes through ${logger.service}, an IP-logging service.`))
   .catch(() => {});
 
 $('back').onclick = () => (history.length > 1 ? history.back() : window.close());

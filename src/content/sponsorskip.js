@@ -53,9 +53,11 @@ export function skipSponsors(send) {
       if (!hit) return;
       const from = video.currentTime;
       video.currentTime = hit.end;
+      send({ type: 'sponsorSkipped', seconds: hit.end - from });
       say(`Skipped a sponsor read, ${clock(hit.end - from)}`, () => {
         for (const s of hit.all) s.kept = true;
         video.currentTime = hit.start;
+        send({ type: 'sponsorSkipped', seconds: from - hit.end });
       });
     },
     true,

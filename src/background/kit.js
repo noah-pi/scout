@@ -588,8 +588,8 @@ export function installKit({ handlers }) {
     ratings: (message) => ratings(message),
     wikiSummary: (message) => wikiSummary(message),
     wikiLifted: ({ count }, sender) => sender.tab && updateTab(sender.tab.id, (s) => void (s.wikiLifted = Number(count) || 0)).then(() => true),
-    recipeFound: ({ name, card, data }, sender) =>
-      sender.tab && updateTab(sender.tab.id, (s) => void (s.recipe = { name: String(name ?? '').slice(0, 120), card: Boolean(card), data: Boolean(data) })).then(() => true),
+    recipeFound: ({ name, card, data, above }, sender) =>
+      sender.tab && updateTab(sender.tab.id, (s) => void (s.recipe = { name: String(name ?? '').slice(0, 120), card: Boolean(card), data: Boolean(data), above: Math.min(Number(above) || 0, 99_999) })).then(() => true),
     showRecipe: ({ tabId, view }) => chrome.tabs.sendMessage(tabId, { type: 'showRecipe', view }, { frameId: 0 }),
     async recipeSite({ host, off }) {
       const { shields } = await chrome.storage.local.get('shields');

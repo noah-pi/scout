@@ -56,7 +56,7 @@ test('valid credentials: capture vs AI, trusted vs untrusted signer', () => {
   assert.match(trusted.lines[1], /is on the C2PA trust list/);
   const selfSigned = summarizeProvenance({ store: { ...manifest('digitalCapture'), validation_status: [{ code: 'signingCredential.untrusted' }] } });
   assert.equal(selfSigned.tone, 'captured', 'an unknown signer is not tampering');
-  assert.match(selfSigned.lines[1], /can't be confirmed/);
+  assert.match(selfSigned.lines[1], /can’t be confirmed/);
   assert.equal(summarizeProvenance({ store: manifest('trainedAlgorithmicMedia') }).tone, 'ai');
 });
 

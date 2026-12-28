@@ -9,7 +9,8 @@
 </head>
 <body>
   <header class="t-head">
-    <button type="button" class="btn link" id="back">← Scout</button>
+    <button type="button" class="icon-btn" id="back" aria-label="Back to Scout" title="Back to Scout"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg></button>
+    <h1>Transcript</h1>
     <span class="grow"></span>
     <button type="button" class="btn link" id="pop" title="Open in a tab, for reading at length">Open in a tab</button>
   </header>
@@ -18,27 +19,28 @@
     <section class="t-video">
       <h2 id="title">Reading the transcript…</h2>
       <p class="t-meta" id="meta"></p>
-      <p class="t-warn" id="auto" hidden>Auto-generated captions. Check a quote against the audio before you use it.</p>
+      <p class="t-warn" id="auto" hidden>Automatic captions. Check a quote against the audio.</p>
       <div class="t-row">
         <select id="lang" aria-label="Language" hidden></select>
-        <label class="t-follow"><input type="checkbox" id="follow" checked> Follow the video</label>
       </div>
     </section>
 
     <section class="t-tools">
-      <input type="search" id="search" placeholder="Search the transcript" aria-label="Search the transcript" autocomplete="off">
-      <span class="t-count" id="count" aria-live="polite"></span>
+      <label class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="search" placeholder="Search the transcript" aria-label="Search the transcript" autocomplete="off"><span class="t-count" id="count" aria-live="polite"></span></label>
       <div class="tools">
-        <button type="button" class="btn secondary small" id="copy">Copy text</button>
-        <button type="button" class="btn secondary small" id="moments">Key moments</button>
-        <select id="export" class="btn secondary small" aria-label="Download as">
-          <option value="">Download…</option>
+        <button type="button" class="btn outline small" id="copy">Copy text</button>
+        <button type="button" class="btn outline small" id="moments"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12"/></svg>Key moments</button>
+        <select id="export" aria-label="Download as">
+          <option value="">Download</option>
           <option value="txt">Text (.txt)</option>
           <option value="md">Markdown with links (.md)</option>
           <option value="srt">Subtitles (.srt)</option>
           <option value="vtt">WebVTT (.vtt)</option>
         </select>
-        <label class="t-follow"><input type="checkbox" id="times" checked> Times in copies</label>
+      </div>
+      <div class="t-checks">
+        <label class="t-follow"><input type="checkbox" id="follow" checked> Follow the video</label>
+        <label class="t-follow" title="In what you copy or download"><input type="checkbox" id="times" checked> Include times</label>
       </div>
     </section>
 
@@ -48,8 +50,8 @@
   </main>
 
   <div class="t-quote" id="quote" hidden>
-    <button type="button" class="btn small" id="quote-copy">Copy quote</button>
-    <button type="button" class="btn secondary small" id="quote-link">Link to this moment</button>
+    <button type="button" class="btn primary small" id="quote-copy">Copy quote</button>
+    <button type="button" class="btn outline small" id="quote-link">Link to this moment</button>
   </div>
 
   <script type="module" src="transcript.js"></script>

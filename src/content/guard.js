@@ -4,12 +4,15 @@
 // the page only where it matters, and how much it says follows your mode:
 // a mark on a paid link, a date on an old story, a note on a tracked email,
 // a warning beside a swapped wallet address or a poisoned clipboard.
-import { rangerSvg } from '../shared/mark.js';
+import { rangerNode, rangerSvg } from '../shared/mark.js';
 import { ADDON, SCARCITY, SHAMING, addressKind, dateNote, emailTracker, gmailOriginal, paidLink, parseDate, replayVendor, unwrap } from '../shared/guards.js';
 import { effectiveGuards } from '../shared/modes.js';
 import { countLinks, isRoundup, roundupLine } from '../shared/roundup.js';
 import { SHOP } from '../shared/shops.js';
 import { installChips } from './chips.js';
+import { showCover, hideCover } from './cover.js';
+import { TOOL_CSS } from './dom.js';
+import { UI } from './ui.js';
 
 if (window.top === window && /^https?:$/.test(location.protocol)) {
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => null);
@@ -23,7 +26,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
   const report = () => (reportTimer ??= setTimeout(() => ((reportTimer = null), send({ type: 'guardFacts', facts })), 600));
 
   // ---- Styles -------------------------------------------------------------
-  const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  const FONT = UI.font;
   function style() {
     if (document.getElementById('scout-guard-style')) return;
     const css = document.createElement('style');
@@ -31,15 +34,13 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     css.textContent = `
       a[data-scout-aff]::after { content: '$'; display: inline-block; margin-left: 2px; vertical-align: super;
         font: 700 9px/1 ${FONT}; color: #a4741c; text-decoration: none; }
-      .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; text-transform: none; }
-      .scout-roundup::before { content: '$'; margin-right: 6px; font-weight: 700; color: #a4741c; }
-      .scout-date { all: initial; display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 4px 10px;
-        border-radius: 999px; background: rgba(61, 107, 142, .1); color: #3d6b8e; font: 600 12px/1.35 ${FONT}; }
-      .scout-date b { all: initial; font: 800 9.5px/1 ${FONT}; letter-spacing: 1.6px; text-transform: uppercase; color: inherit; }
-      [data-scout-dark] { outline: 2px dashed rgba(164, 116, 28, .7) !important; outline-offset: 2px; }
-      .scout-email { all: initial; display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 0 10px; padding: 5px 11px;
-        border-radius: 999px; background: rgba(164, 116, 28, .1); color: #8a5f12; font: 600 12px/1.35 ${FONT}; }
-      .scout-email b { all: initial; font: 800 9.5px/1 ${FONT}; letter-spacing: 1.6px; text-transform: uppercase; color: inherit; }
+      .scout-roundup { box-sizing: border-box; width: 100%; margin: 6px 0 10px; font: 400 13px/18px ${FONT}; letter-spacing: normal; text-transform: none; }
+      .scout-roundup svg, .scout-date svg { all: initial; display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; fill: currentColor; color: inherit; }
+      .scout-date { all: initial; display: block; margin: 0 0 8px; color: color-mix(in srgb, var(--scout-ink, #1f1f1f) 66%, transparent); font: 400 13px/18px ${FONT}; }
+      [data-scout-dark] { text-decoration: underline 2px dotted #c98a1b !important; text-underline-offset: 4px !important; }
+      label[data-scout-dark], button[data-scout-dark], input[data-scout-dark] { outline: 1.5px dotted #c98a1b !important; outline-offset: 3px; text-decoration: none !important; }
+      .scout-email { all: initial; display: block; width: fit-content; margin: 0 0 10px; padding: 4px 12px; border: 1px solid #dfe1e5; border-radius: 999px; background: #fff; color: #5e5e5e; font: 400 12px/18px ${FONT}; }
+      .scout-email b { all: initial; font: 600 12px/18px ${FONT}; color: #8a5a00; }
       html.scout-xray [data-scout-slop], html.scout-xray [data-scout-calm] { display: revert !important; opacity: .45; }
     `;
     (document.head ?? document.documentElement).append(css);
@@ -53,38 +54,37 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     layer = document.createElement('scout-layer');
     layer.style.cssText = 'all: initial; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 2147483646;';
     const root = layer.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>
-      :host { all: initial; }
-      * { box-sizing: border-box; font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
-      .card { position: fixed; z-index: 2; background: #fff; color: #1f1f1f; border: 0; border-radius: 12px;
-        box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 8px 24px -6px rgba(0,0,0,.22); padding: 12px 14px; font-size: 13px; line-height: 1.45; pointer-events: auto; }
-      .kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #78787d; }
+    root.innerHTML = `<style>${TOOL_CSS}
+      .card { z-index: 2; }
+      .kicker { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; font-weight: 500; color: var(--quiet); }
       .kicker svg { width: 16px; height: 16px; }
       .kicker svg path { fill: currentColor; }
       .row { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; }
-      .row .n { color: #6e6e73; }
-      .row .v { font-family: Menlo, ui-monospace, monospace; font-size: 12px; }
-      .toast { right: 18px; bottom: 18px; width: 280px; transition: opacity .3s cubic-bezier(.22,.8,.3,1), transform .3s cubic-bezier(.22,.8,.3,1); }
+      .row .n { color: var(--quiet); }
+      .row .v { font-variant-numeric: tabular-nums; }
+      .toast { display: flex; align-items: center; gap: 8px; right: 16px; bottom: 16px; max-width: 320px; padding: 8px 14px 8px 12px; border-radius: 999px; cursor: default; transition: opacity .3s cubic-bezier(.22,.8,.3,1), transform .3s cubic-bezier(.22,.8,.3,1); }
+      .toast svg { flex: none; width: 16px; height: 16px; } .toast svg path { fill: var(--quiet); }
       .toast.out { opacity: 0; transform: translateY(8px); }
-      .alarm { top: 16px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); border-color: rgba(192,53,39,.55); background: #fff7f6; }
-      .alarm .kicker, .warn .kicker { color: #c03527; }
-      .alarm h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #c03527; letter-spacing: -.2px; }
-      .alarm p, .warn p { margin: 0; color: #1d1d1f; }
-      .alarm code { font-family: Menlo, ui-monospace, monospace; font-size: 11.5px; color: #6e6e73; word-break: break-all; }
-      .actions { display: flex; justify-content: flex-end; margin-top: 10px; }
-      button { appearance: none; border: 0; border-radius: 999px; padding: 8px 16px; font: 500 13px/1 inherit; background: #0b57d0; color: #fff; cursor: pointer; }
-      .warn { width: 300px; border-color: rgba(192,53,39,.55); background: #fff7f6; }
-      .box { position: absolute; border: 2px dashed var(--tone); border-radius: 4px; pointer-events: none; }
-      .box span { position: absolute; top: -2px; left: -2px; padding: 3px 7px; border-radius: 4px 0 6px 0; background: var(--tone); color: #fff;
-        font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-      .legend { left: 18px; bottom: 18px; max-width: 340px; }
-      @media (prefers-color-scheme: dark) {
-        .card { background: #151519; color: #e8e8ec; border-color: #26262c; }
-        .alarm, .warn { background: #1f1213; }
-        .alarm p, .warn p { color: #e8e8ec; }
-        .row .n { color: #a9a9b2; }
-        button { background: #a8c7fa; color: #062e6f; }
-      }
+      .alarm, .warn { background: var(--stop-paper); border-color: var(--stop-line); }
+      .alarm .kicker, .warn .kicker { color: var(--stop-ink); }
+      .alarm { top: 16px; right: 16px; width: min(420px, calc(100vw - 32px)); }
+      .alarm h2, .warn h2 { margin: 0 0 6px; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--stop-title); }
+      .alarm p, .warn p { margin: 0; }
+      .alarm code { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--paper); font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+      .actions { display: flex; gap: 8px; margin-top: 14px; }
+      .alarm button, .warn button { border-color: var(--stop-line); }
+      .alarm button.primary, .warn button.primary { background: var(--stop); border-color: var(--stop); color: var(--stop-paper); }
+      .warn { width: min(430px, calc(100vw - 24px)); }
+      .pair { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--paper); }
+      .pair dt { color: var(--quiet); font-size: 12px; line-height: 18px; }
+      .pair dd { margin: 0; font: 12px/18px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .pair mark { background: none; color: var(--stop); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+      .pair .was mark { color: inherit; }
+      .box { position: absolute; border: 1.5px dashed var(--tone); border-radius: 4px; pointer-events: none; }
+      .box span { position: absolute; top: 4px; left: 4px; padding: 2px 8px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+        font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+      .legend .x { margin: -6px -8px -6px auto; }
+      .legend { right: 16px; bottom: 16px; width: 260px; }
     </style>`;
     (document.body ?? document.documentElement).append(layer);
     return root;
@@ -138,19 +138,29 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     walletCard(verdict, decoded, answer);
   }
 
+  // The headline names what's at stake.
+  const WALLET_TITLES = {
+    permit: 'Signing could give away your tokens',
+    permit2: 'Signing could give away your tokens',
+    approve: 'Approving could give away your tokens',
+    'approve-all': 'Approving could give away your collection',
+    listing: 'Signing could give away your items',
+    delegation: 'This could give away your whole wallet',
+    'blind-sign': 'Signing could give away your whole wallet',
+  };
   function walletCard(verdict, decoded, answer) {
-    const title = verdict.listed ? 'This site is on a crypto-phishing list' : 'Read this before your wallet opens';
+    const title = verdict.listed ? 'This site is on a crypto-phishing list' : (WALLET_TITLES[decoded?.kind] ?? 'Read this before you sign');
     const body = verdict.listed
       ? `${esc(verdict.listedBy ?? 'A public phishing list')} names ${esc(host)} as a wallet-draining scam.${decoded?.text ? ` ${esc(decoded.text)}` : ''}`
-      : `${esc(decoded?.text ?? 'This request can move what you hold.')} You haven't marked ${esc(host)} as trusted.`;
+      : `${esc(decoded?.text ?? 'This request can move what you hold.')}`;
     const el = card(
       'alarm',
       `<div class="kicker">${MARK} Scout paused a wallet request</div>
        <h2>${title}</h2>
        <p>${body}</p>
-       <div class="actions" style="gap:8px">
-         <button type="button" data-go style="background:transparent;color:inherit;border:1px solid currentColor">Show it in my wallet</button>
-         <button type="button" data-cancel>Cancel request</button>
+       <div class="actions">
+         <button type="button" class="primary" data-cancel>Cancel request</button>
+         <button type="button" data-go>Continue to wallet</button>
        </div>`,
     );
     const done = (value) => {
@@ -168,13 +178,14 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     alarmShown = true;
     const el = card(
       'alarm',
-      `<div class="kicker">${MARK} Scout stopped this</div>
-       <h2>Don't paste anything this page asked you to</h2>
-       <p>It tried to put a command on your clipboard. Fake “verify you're human” pages do this, then tell you to press Win+R or open Terminal and paste. That installs malware.</p>
-       <p style="margin-top:6px"><code>${esc(command)}…</code></p>
-       <div class="actions"><button type="button">Understood</button></div>`,
+      `<div class="kicker">${MARK} Scout blocked this</div>
+       <h2>This page tried to copy a command for you to run</h2>
+       <p>Your clipboard is unchanged. Fake “verify you’re human” pages do this to install malware, so don’t paste or run anything it asks you to.</p>
+       <code>${esc(command)}…</code>
+       <div class="actions"><button type="button" class="primary" data-leave>Leave this page</button><button type="button" data-close>Close</button></div>`,
     );
-    el.querySelector('button').onclick = () => el.remove();
+    el.querySelector('[data-leave]').onclick = () => (history.length > 1 ? history.back() : location.replace('about:blank'));
+    el.querySelector('[data-close]').onclick = () => el.remove();
   }
 
   // ---- Wrapped links ------------------------------------------------------
@@ -237,6 +248,15 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
   // it can't read settings, so it's told.
   const tellMainWorld = () => window.postMessage({ __scoutIn: 'clean-share', on: Boolean(guards.cleanLinks), referral: Boolean(guards.stripAffiliate) }, location.origin);
 
+  // The pasted address, with each character that differs from the copied one marked.
+  const differing = (text, copied) =>
+    [...text].reduce((runs, c, i) => {
+      const off = c !== copied[i];
+      if (runs.at(-1)?.off === off) runs.at(-1).s += c;
+      else runs.push({ off, s: c });
+      return runs;
+    }, []).map(({ off, s }) => (off ? `<mark>${esc(s)}</mark>` : esc(s))).join('');
+
   // ---- Wallet addresses ---------------------------------------------------
   document.addEventListener(
     'copy',
@@ -259,13 +279,23 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       const rect = field?.getBoundingClientRect?.() ?? { left: 20, bottom: 20 };
       const el = card(
         'warn',
-        `<div class="kicker">${MARK} Check this address</div><p>${esc(swap.text)}</p>
-         <p style="margin-top:6px;font-family:Menlo,monospace;font-size:11px;color:#6e6e73;word-break:break-all">Copied: ${esc(swap.copied)}<br>Pasted: ${esc(text)}</p>
-         <div class="actions"><button type="button">Got it</button></div>`,
+        `<div class="kicker">${MARK} Scout checked what you pasted</div>
+         <h2>This isn’t the address you copied</h2><p>${esc(swap.text)}</p>
+         <dl class="pair"><dt>Copied</dt><dd class="was">${differing(swap.copied, text)}</dd><dt>Pasted</dt><dd>${differing(text, swap.copied)}</dd></dl>
+         <div class="actions">${'value' in (field ?? {}) ? '<button type="button" class="primary" data-clear>Clear the field</button>' : ''}<button type="button" data-close>Close</button></div>`,
       );
-      el.style.left = `${Math.max(12, Math.min(rect.left, innerWidth - 320))}px`;
-      el.style.top = `${Math.min(rect.bottom + 8, innerHeight - 180)}px`;
-      el.querySelector('button').onclick = () => el.remove();
+      // Beside the field when there's room, so it stays in view; else below it.
+      const size = el.getBoundingClientRect();
+      const beside = rect.right + 12 + size.width <= innerWidth - 12;
+      el.style.left = `${Math.max(12, beside ? rect.right + 12 : Math.min(rect.left, innerWidth - size.width - 12))}px`;
+      el.style.top = `${Math.max(12, Math.min(beside ? rect.top : rect.bottom + 8, innerHeight - size.height - 12))}px`;
+      el.querySelector('[data-close]').onclick = () => el.remove();
+      el.querySelector('[data-clear]')?.addEventListener('click', () => {
+        field.value = '';
+        field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }));
+        field.focus();
+        el.remove();
+      });
     },
     true,
   );
@@ -329,13 +359,11 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       style();
       roundupNote = document.createElement('div');
       roundupNote.className = 'scout-roundup';
-      const face = getComputedStyle(document.querySelector('main time, time, article p, main p') ?? h1);
-      roundupNote.style.fontFamily = face.fontFamily;
       roundupNote.style.color = `color-mix(in srgb, ${getComputedStyle(h1).color} 62%, transparent)`;
       roundupNote.style.textAlign = getComputedStyle(h1).textAlign;
       h1.after(roundupNote);
     }
-    if (roundupNote.textContent !== text) roundupNote.textContent = text;
+    if (roundupNote.textContent !== text) roundupNote.replaceChildren(rangerNode(''), text);
     roundupNote.title = `Counted by Scout. Paid through: ${count.networks.slice(0, 6).join(', ')}. Each is marked with a small $.`;
   }
 
@@ -368,8 +396,9 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
     style();
     const chip = document.createElement('span');
     chip.className = 'scout-date';
-    const year = new Date(published).getFullYear();
-    chip.append(Object.assign(document.createElement('b'), { textContent: `From ${year}` }), document.createTextNode(note.text.replace(/\.$/, '')));
+    chip.style.setProperty('--scout-ink', getComputedStyle(anchor).color);
+    chip.append(rangerNode(''), note.text.replace(/\.$/, ''));
+    chip.title = 'Added by Scout';
     anchor.before(chip);
   }
 
@@ -465,7 +494,7 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         const chip = document.createElement('span');
         chip.className = 'scout-email';
         const parts = [pixels && 'knows when you open it', links && `${links} tracked link${links === 1 ? '' : 's'}`].filter(Boolean);
-        chip.append(Object.assign(document.createElement('b'), { textContent: 'Tracked' }), document.createTextNode(`${[...names].join(', ') || 'A tracker'} ${parts.join(' · ')}`));
+        chip.append(Object.assign(document.createElement('b'), { textContent: 'Tracked email' }), document.createTextNode(` · ${[...names].join(', ') || 'A tracker'} ${parts.join(', ')}`));
         body.before(chip);
       }
     }
@@ -514,12 +543,12 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
         }
         target = ghost;
       }
-      add(target, `${hit.list === 'ads' ? 'Ad' : 'Tracker'} blocked · ${hit.company}`, '#c03527', hit.list === 'ads' ? 'ads' : 'trackers');
+      add(target, `${hit.list === 'ads' ? 'Ad' : 'Tracker'} blocked · ${hit.company}`, 'var(--quiet)', hit.list === 'ads' ? 'ads' : 'trackers');
     }
-    for (const el of document.querySelectorAll(AD_SLOTS)) add(el, 'Ad slot · emptied', '#c03527', 'ads');
-    for (const el of document.querySelectorAll('[data-scout-calm], [data-scout-slop], [data-scout-xray]')) add(el, el.dataset.scoutXray ?? (el.hasAttribute('data-scout-slop') ? 'Folded · AI-heavy site' : 'Folded by Calm'), '#8a5f12', 'folded');
-    for (const el of document.querySelectorAll('[data-scout-dark]')) add(el, el.title.replace(/^Scout: /, '') || 'Dark pattern', '#a4741c', 'dark');
-    for (const el of document.querySelectorAll('.scout-spoiler')) add(el, 'Spoiler veiled', '#3d6b8e', 'spoilers');
+    for (const el of document.querySelectorAll(AD_SLOTS)) add(el, 'Ad slot · emptied', 'var(--quiet)', 'ads');
+    for (const el of document.querySelectorAll('[data-scout-calm], [data-scout-slop], [data-scout-xray]')) add(el, el.dataset.scoutXray ?? (el.hasAttribute('data-scout-slop') ? 'Folded · AI-heavy site' : 'Folded by Calm'), 'var(--quiet)', 'folded');
+    for (const el of document.querySelectorAll('[data-scout-dark]')) add(el, el.title.replace(/^Scout: /, '') || 'Dark pattern', 'var(--warn)', 'dark');
+    for (const el of document.querySelectorAll('.scout-spoiler')) add(el, 'Spoiler veiled', 'var(--blue)', 'spoilers');
     for (const { r, label, tone } of boxes) {
       const box = document.createElement('div');
       box.className = 'box';
@@ -527,14 +556,16 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
       box.append(Object.assign(document.createElement('span'), { textContent: label }));
       root.append(box);
     }
-    const names = { ads: 'Ad spots', trackers: 'Tracker frames', folded: 'Folded', dark: 'Dark patterns', spoilers: 'Spoilers' };
+    const names = { ads: 'Ads blocked', trackers: 'Trackers blocked', folded: 'Folded', dark: 'Dark patterns', spoilers: 'Spoilers' };
     const unseen = blocked.filter((b) => b.list !== 'ads').length;
-    const rows = Object.entries(counts).map(([k, n]) => `<div class="row"><span class="n">${names[k]}</span><span class="v">${n}</span></div>`).join('');
+    // Every tracker once, seen or not, and Scout's own additions to the page.
+    counts.trackers = Math.max(unseen, counts.trackers ?? 0);
+    const tally = [...Object.entries(counts).map(([k, n]) => [names[k], n]), ['Affiliate links marked', guards.affiliateMarks && !quiet ? facts.affiliates.total : 0], ['Publish date added', document.querySelectorAll('.scout-date').length && ' ']].filter(([, n]) => n);
+    const rows = tally.map(([k, n]) => `<div class="row"><span class="n">${k}</span><span class="v">${n}</span></div>`).join('');
     const legend = card(
       'legend',
-      `<div class="kicker">${MARK} X-ray</div>${rows || '<div class="row"><span class="n">Nothing visible to mark</span></div>'}
-       ${unseen ? `<div class="row"><span class="n">Trackers with no visible part</span><span class="v">${unseen}</span></div>` : ''}
-       <div class="actions"><button type="button">Close</button></div>`,
+      `<div class="kicker">${MARK} Scout’s changes to this page<button type="button" class="x" title="Close" aria-label="Close">×</button></div>${rows || '<div class="row"><span class="n">Nothing visible to mark</span></div>'}
+`,
     );
     legend.querySelector('button').onclick = () => setXray(false);
   }
@@ -555,8 +586,10 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
   }
 
   // ---- Toast --------------------------------------------------------------
-  function toast(rows) {
-    const el = card('toast', `<div class="kicker">${MARK} Scout on ${esc(host.replace(/^www\./, ''))}</div>${rows.map(([n, v]) => `<div class="row"><span class="n">${esc(n)}</span><span class="v">${esc(v)}</span></div>`).join('')}`);
+  function toast(line, rows) {
+    const el = card('toast', `${MARK}<span>${esc(line)}</span>`);
+    el.setAttribute('role', 'status');
+    el.title = rows.map(([n, v]) => `${n}: ${v}`).join('\n');
     let timer = setTimeout(() => close(), 4500);
     const close = () => {
       el.classList.add('out');
@@ -569,7 +602,9 @@ if (window.top === window && /^https?:$/.test(location.protocol)) {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'xray') setXray(Boolean(message.on), message.blocked ?? []);
-    if (message?.type === 'toast' && Array.isArray(message.rows) && message.rows.length) toast(message.rows);
+    if (message?.type === 'cover') chrome.storage.local.get('peek').then(({ peek }) => peek?.domain && (host === peek.domain || host.endsWith(`.${peek.domain}`)) ? null : showCover(message, send));
+    if (message?.type === 'uncover') hideCover();
+    if (message?.type === 'toast' && message.line) toast(String(message.line), message.rows ?? []);
   });
 
   // ---- Start --------------------------------------------------------------

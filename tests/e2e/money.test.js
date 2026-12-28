@@ -116,7 +116,7 @@ test('a Permit signature on an untrusted site waits for you, and cancelling reje
   await page.click('button');
   const cancel = page.locator('scout-layer').getByRole('button', { name: 'Cancel request' });
   await cancel.waitFor({ timeout: 5000 });
-  assert.match(await page.locator('scout-layer .alarm p').innerText(), /unlimited/);
+  assert.match(await page.locator('scout-layer .alarm p').innerText(), /take all your/);
   await cancel.click();
   await page.waitForFunction(() => document.title.startsWith('error:'));
   assert.equal(await page.title(), 'error:4001');

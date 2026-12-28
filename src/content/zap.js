@@ -6,45 +6,29 @@
 // Keys while zapping: ↑ bigger, ↓ smaller, Enter hide, A hide all like it,
 // Z undo, Esc done. Everything is drawn in one shadow root.
 
+import { TOOL_CSS } from './dom.js';
+
 if (!globalThis.__scoutZap) {
   globalThis.__scoutZap = true;
-
-  // Colors as variables, for the shared tokens to replace.
-  const THEME = `
-    :host { --zap-ink: #1d1d1f; --zap-paper: #fff; --zap-line: #e6e6eb; --zap-quiet: #78787d;
-      --zap-target: #c0392b; --zap-target-fill: rgba(192, 57, 43, .12); --zap-like: rgba(164, 116, 28, .55); }`;
-  const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
   const host = document.createElement('scout-zap');
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${THEME}
-    * { box-sizing: border-box; font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
-    .box { position: fixed; border: 2px solid var(--zap-target); background: var(--zap-target-fill); border-radius: 3px; pointer-events: none; transition: all .06s linear; }
-    .like { position: fixed; outline: 1px dashed var(--zap-like); pointer-events: none; }
-    .tag { position: fixed; max-width: 60vw; padding: 3px 7px; border-radius: 6px; background: var(--zap-target); color: #fff; font: 600 11px/1.3 ui-monospace, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-    .bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 24px);
-      padding: 8px; border-radius: 14px; background: var(--zap-paper); color: var(--zap-ink); border: 1px solid var(--zap-line);
-      box-shadow: 0 12px 34px -12px rgba(0,0,0,.35); font-size: 12.5px; pointer-events: auto; }
-    .bar b { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--zap-quiet); padding: 0 6px; }
-    button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--zap-line); font-weight: 600; white-space: nowrap; }
-    button.primary { background: var(--zap-ink); color: var(--zap-paper); border-color: var(--zap-ink); }
-    button:disabled { opacity: .4; cursor: default; }
-    button:focus-visible { outline: 2px solid var(--zap-target); outline-offset: 2px; }
-    label { display: flex; align-items: center; gap: 5px; color: var(--zap-quiet); padding: 0 4px; cursor: pointer; }
-    .hint { color: var(--zap-quiet); padding: 0 4px; }
+  root.innerHTML = `<style>${TOOL_CSS}
+    .box { position: fixed; border: 2px solid var(--stop); background: rgba(179, 38, 30, .12); border-radius: 4px; pointer-events: none; transition: all .06s linear; }
+    .like { position: fixed; outline: 1px dashed var(--stop); pointer-events: none; }
+    .tag { position: fixed; max-width: 60vw; padding: 3px 8px; border-radius: 6px; background: var(--stop); color: var(--stop-paper); font-weight: 500; font-size: 12px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    label { display: flex; align-items: center; gap: 6px; padding: 0 6px; cursor: pointer; } label input { margin: 0; accent-color: var(--blue); }
   </style>
   <div class="box" hidden></div><div class="tag" hidden></div><div class="likes"></div>
   <div class="bar" role="toolbar" aria-label="Scout zapper">
-    <b>Zap</b>
-    <button type="button" data-do="bigger" title="↑">Bigger</button>
-    <button type="button" data-do="smaller" title="↓">Smaller</button>
-    <button type="button" class="primary" data-do="hide" title="Enter">Hide</button>
-    <button type="button" data-do="all" title="A">Hide all like it</button>
-    <button type="button" data-do="undo" title="Z" disabled>Undo</button>
-    <label><input type="checkbox" checked> Every visit</label>
+    <b>Zap an element</b><span class="hint" role="status">Click what you want gone</span>
+    <button type="button" data-do="bigger" title="Take in more (↑)">Bigger</button>
+    <button type="button" data-do="smaller" title="Take in less (↓)">Smaller</button>
+    <button type="button" data-do="all" title="Hide everything like it (A)" hidden>Hide all</button>
+    <button type="button" data-do="undo" title="Put the last one back (Z)" hidden>Undo</button>
+    <label title="Keep it hidden each time you come back"><input type="checkbox" checked> Every visit</label>
     <button type="button" data-do="done" title="Esc">Done</button>
-    <span class="hint">Point and click. Esc when done.</span>
   </div>`;
   const $ = (s) => root.querySelector(s);
   const box = $('.box');
@@ -122,8 +106,8 @@ if (!globalThis.__scoutZap) {
 
   const label = (el) => {
     const text = (el.getAttribute('aria-label') || el.querySelector?.('h1,h2,h3,h4')?.textContent || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    const kind = el.localName === 'iframe' ? 'a frame' : el.localName === 'video' ? 'a video' : el.localName === 'img' ? 'an image' : getComputedStyle(el).position === 'fixed' || getComputedStyle(el).position === 'sticky' ? 'a pinned box' : 'a box';
-    return text ? `${kind}: “${text}${text.length === 40 ? '…' : ''}”` : kind;
+    const kind = el.localName === 'iframe' ? 'Embedded frame' : el.localName === 'video' ? 'Video' : el.localName === 'img' ? 'Image' : getComputedStyle(el).position === 'fixed' || getComputedStyle(el).position === 'sticky' ? 'Pinned box' : 'Box';
+    return text ? `${kind === 'Box' ? '' : `${kind}: `}“${text}${text.length === 40 ? '…' : ''}”` : kind;
   };
 
   // An overlay that covers the page usually came with a scroll lock on
@@ -148,6 +132,7 @@ if (!globalThis.__scoutZap) {
     likes.replaceChildren();
     if (!el) {
       box.hidden = tag.hidden = true;
+      $('[data-do="all"]').hidden = true;
       return;
     }
     const r = el.getBoundingClientRect();
@@ -155,11 +140,11 @@ if (!globalThis.__scoutZap) {
     box.hidden = false;
     const like = likeSelector(el);
     const n = like ? count(like) : 0;
-    tag.textContent = `${el.localName}${goodId(el.id) ? `#${el.id}` : ''}${[...el.classList].filter(goodClass).slice(0, 2).map((c) => `.${c}`).join('')}${n > 1 ? `  ·  ${n} like it` : ''}`;
+    tag.textContent = `${label(el)}${n > 1 ? ` · ${n} like it` : ''}`;
     Object.assign(tag.style, { left: `${Math.max(4, r.left)}px`, top: `${r.top > 26 ? r.top - 24 : Math.min(innerHeight - 24, r.bottom + 4)}px` });
     tag.hidden = false;
-    $('[data-do="all"]').disabled = n < 2;
-    $('[data-do="all"]').textContent = n > 1 ? `Hide all ${n} like it` : 'Hide all like it';
+    $('[data-do="all"]').hidden = n < 2;
+    $('[data-do="all"]').textContent = `Hide all ${n}`;
     if (n > 1) {
       for (const other of [...document.querySelectorAll(like)].slice(0, 60)) {
         if (other === el) continue;
@@ -204,7 +189,7 @@ if (!globalThis.__scoutZap) {
     if (!el) return;
     const selector = all ? likeSelector(el) : uniqueSelector(el);
     if (!selector) {
-      hint.textContent = 'Couldn’t name that one so it sticks. Try Bigger.';
+      hint.textContent = 'Can’t hide just that. Try Bigger.';
       return;
     }
     const unlock = locksScroll(el);
@@ -214,8 +199,8 @@ if (!globalThis.__scoutZap) {
     hiddenNow.push({ selector, saved, unlock });
     applySession();
     if (saved) await chrome.runtime.sendMessage({ type: 'zapSave', rule }).catch(() => {});
-    hint.textContent = saved ? `Hidden on every visit${unlock ? ', and scrolling restored' : ''}.` : 'Hidden until you reload.';
-    $('[data-do="undo"]').disabled = false;
+    hint.textContent = saved ? `Hidden on every visit${unlock ? ', scrolling restored' : ''}` : 'Hidden until you reload';
+    $('[data-do="undo"]').hidden = false;
     hovered = null;
     show(null);
   }
@@ -233,8 +218,8 @@ if (!globalThis.__scoutZap) {
     // A saved zap is applied by calm.js too; take it out of storage, which
     // calm.js follows.
     if (last.saved) await chrome.runtime.sendMessage({ type: 'zapRemove', host: location.hostname.replace(/^www\./, ''), selector: last.selector }).catch(() => {});
-    hint.textContent = 'Put back.';
-    $('[data-do="undo"]').disabled = !hiddenNow.length;
+    hint.textContent = 'Put back';
+    $('[data-do="undo"]').hidden = !hiddenNow.length;
   }
 
   function done() {
@@ -303,7 +288,7 @@ if (!globalThis.__scoutZap) {
       while (pickable(el.parentElement) && el.getBoundingClientRect().height < 40) el = el.parentElement;
     }
     show(el);
-    hint.textContent = 'Enter hides it. ↑ and ↓ change how much.';
+    hint.textContent = 'Press Enter to hide it';
   };
 }
 

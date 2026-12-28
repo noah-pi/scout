@@ -126,7 +126,7 @@ export function installTech({ handlers }) {
     const { host, facts, cats, found } = await scan(tabId);
     const siblings = await siblingsOf({ host, scripts: facts.code, metas: facts.tokens, stack: found.map((f) => f.name) });
     // The panel runs it by itself on opening; that isn't worth a Log line.
-    if (!quiet) logActivity({ kind: 'tech', host, text: `Looked at what ${host} is built with (${found.length} ${found.length === 1 ? 'thing' : 'things'} recognized).` });
+    if (!quiet) logActivity({ kind: 'tech', host, text: `Checked what the site is built with: ${found.length} found.` });
     const item = (f) => ({ name: f.name, version: f.version, what: cats[f.cats[0]]?.[0] ?? '', via: f.via, impliedBy: f.impliedBy ?? null });
     return { host, total: found.length, groups: groupStack(found).map((g) => ({ label: g.label, items: g.items.map(item) })), siblings, headers: Boolean(facts.headers) };
   };

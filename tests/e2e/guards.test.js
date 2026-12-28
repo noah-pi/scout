@@ -117,7 +117,7 @@ test('a wrapped Google link goes straight to its destination', async () => {
 
 test('an old story is dated, its affiliate link marked, its session recorder blocked', async () => {
   const page = await visit(browser.context, url('reviews.example', '/story'), 2500);
-  assert.match(await page.textContent('.scout-date'), /From 2019.*Published Mar 12, 2019/);
+  assert.match(await page.textContent('.scout-date'), /^Published Mar 12, 2019, \d+ years ago$/);
   assert.equal(await page.getAttribute('#aff', 'data-scout-aff'), 'Amazon');
   assert.equal(await page.getAttribute('#plain', 'data-scout-aff'), null);
   assert.ok(!server.seen.some((r) => r.url === '/c/hotjar-1.js'), 'the recorder never loaded');

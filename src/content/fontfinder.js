@@ -12,21 +12,19 @@ if (!globalThis.__scoutFont) {
   const root = host.attachShadow({ mode: 'open' });
   const tip = h('div', { className: 'tip', hidden: true });
   const cards = h('div');
-  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout font finder' }, h('b', {}, 'Fonts'), h('span', { className: 'quiet' }, 'Point at text. Click to keep the details.'), h('button', { type: 'button', onclick: () => done() }, 'Done'));
+  const bar = h('div', { className: 'bar', role: 'toolbar', 'aria-label': 'Scout font finder' }, h('b', {}, 'Find a font'), h('span', { className: 'hint' }, 'Click text to keep its details'), h('button', { type: 'button', onclick: () => done() }, 'Done'));
   root.append(
     h('style', {}, `${TOOL_CSS}
     .tip { position: fixed; padding: 6px 10px; border-radius: 8px; background: #1f1f1f; color: #fff; font-size: 12.5px; line-height: 1.35; white-space: nowrap; box-shadow: 0 6px 18px -6px rgba(0,0,0,.5); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }
     .tip small { display: block; color: #c4c7c5; font-size: 11.5px; }
-    .bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 34px -12px rgba(0,0,0,.4); font-size: 12.5px; pointer-events: auto; }
-    .quiet { color: var(--quiet); }
-    .card { position: fixed; width: 290px; padding: 12px 14px; border-radius: 14px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 14px 40px -14px rgba(0,0,0,.45); pointer-events: auto; font-size: 12.5px; line-height: 1.4; }
-    .top { display: flex; gap: 8px; align-items: baseline; } .top strong { flex: 1; font-size: 16px; overflow-wrap: anywhere; }
-    .sample { margin: 8px 0; font-size: 22px; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 10px; } dt { color: var(--quiet); } dd { margin: 0; overflow-wrap: anywhere; }
+    .card { width: 290px; }
+    .ring { position: fixed; outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; pointer-events: none; }
+    .top { display: flex; gap: 8px; align-items: center; margin-right: -8px; } .top strong { flex: 1; font-size: 16px; overflow-wrap: anywhere; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 12px; } dt { color: var(--quiet); } dd { margin: 0; overflow-wrap: anywhere; }
     .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line); vertical-align: -1px; margin-right: 5px; }
-    .x { padding: 0 7px; border: 0; color: var(--quiet); }`),
-    cards,
+`),
     tip,
+    cards,
     bar,
   );
 
@@ -112,6 +110,9 @@ if (!globalThis.__scoutFont) {
     tip.hidden = !el;
     if (!el) return;
     const r = tip.getBoundingClientRect();
+    // Not over, or crowding, a card you kept.
+    const near = { left: e.clientX, top: e.clientY, right: e.clientX + 14 + r.width, bottom: e.clientY + 22 + r.height };
+    if ([...cards.children].some((c) => ((b) => near.left < b.right + 8 && near.right > b.left - 8 && near.top < b.bottom + 8 && near.bottom > b.top - 8)(c.getBoundingClientRect()))) return void (tip.hidden = true);
     Object.assign(tip.style, { left: `${Math.min(e.clientX + 14, innerWidth - r.width - 8)}px`, top: `${e.clientY + 22 + r.height > innerHeight ? e.clientY - r.height - 12 : e.clientY + 20}px` });
   }
   const swallow = (e) => {
@@ -129,13 +130,10 @@ if (!globalThis.__scoutFont) {
   function pin(el, x, y) {
     const d = describe(el);
     const css = [`font-family: ${d.cs.fontFamily};`, `font-size: ${d.cs.fontSize};`, `font-weight: ${d.cs.fontWeight};`, d.cs.fontStyle !== 'normal' && `font-style: ${d.cs.fontStyle};`, `line-height: ${d.cs.lineHeight};`, d.cs.letterSpacing !== 'normal' && `letter-spacing: ${d.cs.letterSpacing};`, `color: ${d.color};`].filter(Boolean).join('\n');
-    const sample = h('div', { className: 'sample' }, ((el.textContent || '').replace(/\s+/g, ' ').trim() || 'Hamburgefonstiv').slice(0, 40));
-    Object.assign(sample.style, { fontFamily: d.cs.fontFamily, fontWeight: d.cs.fontWeight, fontStyle: d.cs.fontStyle });
     const copy = h('button', { type: 'button', onclick: () => copyText(css, copy) }, 'Copy CSS');
     const row = (k, ...v) => [h('dt', {}, k), h('dd', {}, ...v)];
     const card = h('div', { className: 'card', role: 'dialog', 'aria-label': `Font: ${d.name}` },
       h('div', { className: 'top' }, h('strong', {}, d.name), h('button', { type: 'button', className: 'x', 'aria-label': 'Close', onclick: () => card.remove() }, '×')),
-      sample,
       h('dl', {},
         ...row('Size', d.size), ...row('Weight', d.weight), ...row('Line height', d.line),
         ...(d.cs.letterSpacing !== 'normal' ? row('Spacing', px(d.cs.letterSpacing)) : []),
@@ -146,9 +144,30 @@ if (!globalThis.__scoutFont) {
     cards.append(card);
     while (cards.childElementCount > 4) cards.firstElementChild.remove();
     const r = card.getBoundingClientRect();
-    Object.assign(card.style, { left: `${Math.max(8, Math.min(x + 12, innerWidth - r.width - 8))}px`, top: `${Math.max(8, Math.min(y + 12, innerHeight - r.height - 8))}px` });
+    // Under the text it describes, or above when there's no room below.
+    const t = el.getBoundingClientRect();
+    const top = t.bottom + 8 + r.height < innerHeight - 8 ? t.bottom + 8 : t.top - r.height - 8 > 8 ? t.top - r.height - 8 : y + 12;
+    Object.assign(card.style, { left: `${Math.max(8, Math.min(x - 20, innerWidth - r.width - 8))}px`, top: `${Math.max(8, Math.min(top, innerHeight - r.height - 8))}px` });
+    // What it describes, outlined for as long as the card is open.
+    const ring = h('div', { className: 'ring' });
+    card.append(ring);
+    rings.set(ring, el);
+    placeRings();
     tip.hidden = true;
   }
+  const rings = new Map();
+  function placeRings() {
+    for (const [ring, el] of rings) {
+      if (!ring.isConnected) {
+        rings.delete(ring);
+        continue;
+      }
+      const t = el.getBoundingClientRect();
+      Object.assign(ring.style, { left: `${t.left}px`, top: `${t.top}px`, width: `${t.width}px`, height: `${t.height}px` });
+    }
+  }
+  addEventListener('scroll', placeRings, { capture: true, passive: true });
+  addEventListener('resize', placeRings);
 
   function copyText(text, button) {
     const area = h('textarea', { value: text, style: 'position:fixed;top:-1000px;opacity:0' });
@@ -171,6 +190,8 @@ if (!globalThis.__scoutFont) {
     removeEventListener('click', onClick, true);
     removeEventListener('keydown', onKey, true);
     for (const t of SWALLOWED) removeEventListener(t, swallow, true);
+    removeEventListener('scroll', placeRings, true);
+    removeEventListener('resize', placeRings);
     host.remove();
     globalThis.__scoutFont = false;
   }

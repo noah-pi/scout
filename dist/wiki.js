@@ -3,7 +3,7 @@
     a { all: initial; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 12px 14px; border-radius: 10px;
       border: 1px solid rgba(120,120,125,.3); font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: inherit; }
     a:hover { border-color: ${m.blue}; }
-    .k { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: #78787d; font-weight: 600; }
+    .k { font-size: 12px; color: #78787d; }
     .t { display: block; font-size: 18px; font-weight: 600; margin: 2px 0 4px; color: #1a0dab; }
     .d { display: block; color: #78787d; font-size: 13px; margin-bottom: 4px; }
     .x { display: block; }

@@ -4,7 +4,7 @@
 export const MODES = {
   quiet: {
     label: 'Quiet',
-    about: 'Protects silently. Speaks only to stop you from harm.',
+    about: 'Speaks only to stop you from harm.',
     toasts: 'off',
     originLines: false,
     affiliateMarks: false,
@@ -14,11 +14,10 @@ export const MODES = {
     pageTools: false,
     badgeCount: false,
     unreadDot: false,
-    desktopAlerts: true,
   },
   balanced: {
     label: 'Balanced',
-    about: 'Marks what matters on the page, and says hello once per site.',
+    about: 'Marks what matters on the page, and says what it handled on your first visit.',
     toasts: 'first',
     originLines: true,
     affiliateMarks: true,
@@ -28,11 +27,10 @@ export const MODES = {
     pageTools: true,
     badgeCount: false,
     unreadDot: true,
-    desktopAlerts: true,
   },
   watchful: {
     label: 'Watchful',
-    about: 'Shows its work everywhere: counts on the icon, a note on every site.',
+    about: 'Counts blocks on the icon and says what it handled on every site.',
     toasts: 'always',
     originLines: true,
     affiliateMarks: true,
@@ -42,7 +40,6 @@ export const MODES = {
     pageTools: true,
     badgeCount: true,
     unreadDot: true,
-    desktopAlerts: true,
   },
 };
 
@@ -56,11 +53,13 @@ export const PROTECTIVE = {
   replayBlock: true,
   ipLoggers: true,
   walletPause: true,
+  stopCover: true,
   // Research tools.
   cleanLinks: true,
   deAmp: true,
   bannerHeuristic: true,
   waybackRescue: true,
+  desktopAlerts: true,
 };
 
 // Research mode: for reading up on people who may check who visits. It turns
@@ -79,6 +78,9 @@ export const OPT_IN = {
 };
 
 export const GUARD_KEYS = [...Object.keys(PROTECTIVE), ...Object.keys(MODES.balanced).filter((k) => !['label', 'about'].includes(k)), ...Object.keys(OPT_IN)];
+
+// What survives a change of mode: every choice the modes don't set.
+export const keptAcrossModes = (guards = {}) => Object.fromEntries(Object.entries(guards).filter(([k]) => k in PROTECTIVE || k in OPT_IN));
 
 export function effectiveGuards(shields) {
   const mode = MODES[shields?.mode] ? shields.mode : 'balanced';

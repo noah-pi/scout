@@ -159,12 +159,12 @@ test('the panel: the stack card, and a picked color in every format', async () =
     window.EyeDropper = class { open = async () => ({ sRGBHex: '#1A73E8' }); };
   }, tabId);
   await panel.goto(`chrome-extension://${id}/src/sidepanel/panel.html`);
-  await panel.click('[data-tab="tools"]');
+  await panel.click('#seats [data-view="understand"]');
   await panel.click('#tech-scan');
   await panel.waitForSelector('#tech-card:not([hidden])');
   await panel.waitForTimeout(500);
   assert.match(await panel.textContent('#tech-card'), /WordPress6\.4\.2/);
-  await panel.click('[data-tab="tools"]');
+  await panel.click('#dock [data-view="design"]');
   await panel.click('#color-pick');
   await panel.waitForSelector('#color-card:not([hidden])');
   assert.match(await panel.textContent('#color-card'), /#1a73e8.*rgb\(26, 115, 232\).*hsl\(214, 82%, 51%\).*oklch/);

@@ -14,8 +14,9 @@ const GUARD_NAMES = {
   'clipboard-noted': 'Clipboard commands noted',
   'address-swap': 'Swapped wallet addresses caught',
   downloads: 'Downloads paused',
+  'ip-logger': 'IP-logging links stopped',
   notifications: 'Notification prompts held back',
-  replay: 'Session recorders seen',
+  replay: 'Session recorders found',
   unwrapped: 'Tracked links unwrapped',
   email: 'Tracked emails marked',
   forgotten: 'Sites forgotten on close',
@@ -38,7 +39,7 @@ function rows(list, entries, empty, bars = false) {
     ...(entries.length
       ? entries.map(([name, n]) => {
           const li = el('li', `label-row${bars ? ' bar' : ''}`);
-          if (bars) li.style.setProperty('--w', `${Math.round((n / max) * 100)}%`);
+          if (bars) li.style.setProperty('--w', (n / max).toFixed(3));
           li.append(el('span', 'n', name), el('span', 'v', n.toLocaleString()));
           return li;
         })
@@ -63,7 +64,7 @@ async function main() {
   const stats = [
     [week.blocked.trackers ?? 0, 'Trackers blocked'],
     [week.blocked.ads ?? 0, 'Ads blocked'],
-    [week.banners, 'Cookie banners answered'],
+    [week.banners, 'Cookie banners closed'],
     [Object.keys(week.companies).length, 'Companies kept out'],
   ];
   $('totals').replaceChildren(
@@ -76,7 +77,7 @@ async function main() {
   const top = (o, n = 10) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
   rows($('companies'), top(week.companies), 'None yet', true);
   rows($('sites'), top(week.sites), 'None yet', true);
-  rows($('guards'), top(week.guards, 20).map(([k, n]) => [GUARD_NAMES[k] ?? k, n]), 'Nothing needed stepping in. Good.');
+  rows($('guards'), top(week.guards, 20).map(([k, n]) => [GUARD_NAMES[k] ?? k, n]), 'None this week');
 
   const { receipts = [] } = await chrome.storage.local.get('receipts');
   const since = Date.now() - 7 * 86_400_000;
@@ -84,13 +85,14 @@ async function main() {
   let usd = 0;
   for (const r of receipts) {
     if (r.at < since || r.dryRun) continue;
-    sent[r.service] = (sent[r.service] ?? 0) + 1;
+    const to = /^claude/.test(r.service) ? 'Claude' : r.service;
+    sent[to] = (sent[to] ?? 0) + 1;
     usd += r.usd ?? 0;
   }
-  rows($('sent'), top(sent, 12).map(([s, n]) => [s, n]), 'Nothing. Every check ran on this machine.');
+  rows($('sent'), top(sent, 12), 'Nothing');
   if (usd) {
     const li = el('li', 'label-row');
-    li.append(el('span', 'n', 'Spent on cloud checks'), el('span', 'v', `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`));
+    li.append(el('span', 'n', 'Spent on Claude'), el('span', 'v', `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`));
     $('sent').append(li);
   }
 }

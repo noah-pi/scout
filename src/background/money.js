@@ -54,13 +54,13 @@ export async function refreshWalletLists(force = false) {
     const mm = parseMetaMask(await get(METAMASK_URL, 20_000_000));
     next.metamask = mm.block;
     next.allow = mm.allow;
-    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'No data. Downloaded MetaMask’s phishing list.', reason: 'Weekly crypto-phishing list refresh' });
+    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'nothing (fetched MetaMask’s phishing list)', reason: 'Weekly update of the crypto-scam list' });
   } catch (error) {
     next.error = `MetaMask list: ${error.message ?? error}`;
   }
   try {
     next.phantom = parsePhantom(await get(PHANTOM_URL, 5_000_000));
-    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'nothing (fetched Phantom blocklist)', reason: 'Weekly crypto-phishing list refresh' });
+    await addReceipt({ service: 'raw.githubusercontent.com', sent: 'nothing (fetched Phantom’s phishing list)', reason: 'Weekly update of the crypto-scam list' });
   } catch (error) {
     next.error = `${next.error ? `${next.error}; ` : ''}Phantom list: ${error.message ?? error}`;
   }
@@ -76,7 +76,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 async function listedBy(host) {
   const l = await loadLists();
   if (!walletListed(host, l)) return null;
-  return walletListed(host, { block: l.phantom, allow: l.allow }) ? "Phantom's blocklist" : "MetaMask's phishing list";
+  return walletListed(host, { block: l.phantom, allow: l.allow }) ? "Phantom’s blocklist" : "MetaMask’s phishing list";
 }
 
 // ---- Sibling index ----------------------------------------------------------
@@ -117,7 +117,7 @@ export const markFlagged = (domain, why) =>
 // cached for a week, and only for shops that already show a warning sign.
 async function verificationRecords(domain) {
   return cached(`txt:${domain}`, 7 * DAY, async () => {
-    await addReceipt({ service: 'dns.google', sent: domain, reason: 'Verification tokens shared with other shops (shop already showed a warning sign)' });
+    await addReceipt({ service: 'dns.google', sent: domain, reason: 'Whether this shop shares an owner with others' });
     try {
       const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=TXT`, { credentials: 'omit' });
       if (!res.ok) return [];

@@ -25,7 +25,7 @@
       ]
     },
     "aiOverviews": {
-      "label": "Hide Google's AI Overviews",
+      "label": "Hide Google’s AI Overviews",
       "sites": [
         "www.google.*"
       ],
@@ -54,7 +54,7 @@
       "note_on_textBlocks": "From the AI Overview heading, Scout folds the largest block that holds no organic result (a link with an h3) and none of the page structure in protect. It folds nothing until a result is on screen outside the block, so results always win over hiding. Class names are a fallback; Google renames them often."
     },
     "googleAds": {
-      "label": "Fold Google's sponsored results",
+      "label": "Fold Google’s sponsored results",
       "sites": [
         "www.google.*"
       ],

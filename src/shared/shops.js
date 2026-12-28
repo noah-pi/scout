@@ -18,7 +18,7 @@ export function shopFlags(facts, ageDays = null, extra = []) {
   const signals = [];
   if (!facts.legalLinks && !facts.contact) signals.push({ kind: 'shop:no-contact', text: 'No contact details, legal notice or returns policy found.' });
   const fakeSeal = (facts.seals ?? []).find((s) => !s.linked);
-  if (fakeSeal) signals.push({ kind: 'shop:unlinked-seal', text: `Shows a "${fakeSeal.name}" badge that doesn't link to its issuer.` });
+  if (fakeSeal) signals.push({ kind: 'shop:unlinked-seal', text: `Shows a "${fakeSeal.name}" badge that doesn’t link to its issuer.` });
   const text = facts.text ?? '';
   if (RISKY_PAY.test(text) && !SAFE_PAY.test(text)) signals.push({ kind: 'shop:risky-payment', text: 'Only takes payment methods that are hard to reverse (bank transfer, crypto, gift cards).' });
   const steep = (facts.discounts ?? []).filter((d) => d >= 70 && d < 100);
