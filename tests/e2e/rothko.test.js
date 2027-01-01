@@ -60,7 +60,7 @@ test('a new tab is one centered painting on plaster white, in dark mode too, and
   await page.close();
 });
 
-test('a white sheet photographed behind a work takes the wall’s color', async () => {
+test('a white sheet photographed behind a work is cleared, so the shadow follows the work', async () => {
   // A PNG: the page can't read pixels from a vector.
   const png = await browser.probe.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -86,8 +86,9 @@ test('a white sheet photographed behind a work takes the wall’s color', async 
     c.drawImage(img, 0, 0);
     return [[5, 5], [30, 30]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data]);
   });
-  assert.deepEqual(corner, [242, 238, 230, 255]);
+  assert.equal(corner[3], 0);
   assert.deepEqual(paint, [0x7a, 0x1f, 0x1a, 255]);
+  assert.match(await page.locator('#wall img').evaluate((i) => getComputedStyle(i).filter), /drop-shadow/);
   await until(() => fetched().length === 3, 'two fetched ahead');
   await page.close();
 });

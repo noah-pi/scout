@@ -35,17 +35,18 @@ export function deal(deck, works, last = null, random = Math.random) {
 
 // Many of the Gallery's photographs, works on paper above all, include a strip
 // of the white sheet behind the work, which shows as a pale rim against the
-// wall. This takes the wall's color through that strip, in place, keeping its
-// shadows. `data` is RGBA. Only bright, neutral pixels joined to the edge
-// count, and only near it: paper is creamier, and paint is further in. A
-// picture whose edge is mostly something else is left alone.
+// wall. This makes that strip clear, in place, so the wall shows through and
+// the page's shadow follows the work's own edge; shadows on the sheet stay.
+// `data` is RGBA. Only bright, neutral pixels joined to the edge count, and
+// only near it: paper is creamier, and paint is further in. A picture whose
+// edge is mostly something else is left alone.
 const BRIGHT = 228; // darkest channel
 const NEUTRAL = 9; // widest gap between channels
 const MOSTLY = 0.45; // of the edge
 const DEEP = 0.12; // of the shorter side
-const SHEET = 244; // the sheet in full light, which becomes the wall exactly
+const SHEET = 244; // the sheet in full light, which becomes fully clear
 
-export function blendBackdrop(data, width, height, wall) {
+export function clearBackdrop(data, width, height) {
   const at = (x, y) => y * width + x;
   const backdrop = (i) => {
     const r = data[i * 4];
@@ -85,7 +86,11 @@ export function blendBackdrop(data, width, height, wall) {
   }
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i]) continue;
-    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(wall[c] * Math.min(1, data[i * 4 + c] / SHEET));
+    // Take out as much white as the pixel can hold; what's left is the color
+    // that, laid over white, gives the pixel back.
+    const clear = Math.min(1, Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) / SHEET);
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = clear < 1 ? Math.round((data[i * 4 + c] - clear * SHEET) / (1 - clear)) : 0;
+    data[i * 4 + 3] = Math.round(255 * (1 - clear));
   }
   return true;
 }

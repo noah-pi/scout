@@ -3,7 +3,7 @@
 // once and kept in this browser. The next two are fetched ahead, so a new tab
 // shows its painting at once.
 import { cleanEveryday } from '../shared/everyday.js';
-import { blendBackdrop, caption, deal, pictureUrl, workUrl, worksFor } from '../shared/rothko.js';
+import { caption, clearBackdrop, deal, pictureUrl, workUrl, worksFor } from '../shared/rothko.js';
 
 const AHEAD = 2;
 const wall = document.getElementById('wall');
@@ -69,7 +69,7 @@ async function anyKept(works, cache) {
 
 async function show(work, picture) {
   const img = new Image();
-  img.src = URL.createObjectURL(await onTheWall(picture));
+  img.src = URL.createObjectURL(await offTheSheet(picture));
   img.alt = `${caption(work)}, by Mark Rothko`;
   await img.decode().catch(() => {});
   const link = document.createElement('a');
@@ -80,16 +80,15 @@ async function show(work, picture) {
   document.title = caption(work);
 }
 
-// The same picture, with any white sheet photographed behind it turned to wall.
-async function onTheWall(picture) {
+// The same picture, with any white sheet photographed behind it made clear.
+async function offTheSheet(picture) {
   try {
     const bitmap = await createImageBitmap(picture);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const ink = canvas.getContext('2d', { willReadFrequently: true });
     ink.drawImage(bitmap, 0, 0);
     const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
-    const wallColor = getComputedStyle(document.documentElement).backgroundColor.match(/\d+/g).map(Number);
-    if (!blendBackdrop(pixels.data, canvas.width, canvas.height, wallColor)) return picture;
+    if (!clearBackdrop(pixels.data, canvas.width, canvas.height)) return picture;
     ink.putImageData(pixels, 0, 0);
     return await canvas.convertToBlob();
   } catch {

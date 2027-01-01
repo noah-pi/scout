@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { blendBackdrop, caption, csvRows, deal, pictureUrl, rothkos, workUrl, worksFor } from '../src/shared/rothko.js';
+import { caption, clearBackdrop, csvRows, deal, pictureUrl, rothkos, workUrl, worksFor } from '../src/shared/rothko.js';
 import { cleanEveryday } from '../src/shared/everyday.js';
 
 const works = JSON.parse(readFileSync(new URL('../data/rothko.json', import.meta.url)));
@@ -65,32 +65,34 @@ test('on by default, every period, and both can be changed', () => {
 function picture(width, height, color) {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set([...color(x, y), 255], (y * width + x) * 4);
-  return { data, width, height, at: (x, y) => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)] };
+  return { data, width, height, at: (x, y) => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)] };
 }
-const WALL = [242, 238, 230];
 const inside = (x, y, m, w, h) => x >= m && y >= m && x < w - m && y < h - m;
 
-test('the white sheet behind a work becomes wall; the work and its own whites stay', () => {
+test('the white sheet behind a work becomes clear; the work and its own whites stay', () => {
   const white = (x, y) => Math.abs(x - 50) < 10 && Math.abs(y - 50) < 10;
   const p = picture(100, 100, (x, y) => (!inside(x, y, 4, 100, 100) ? [250, 250, 249] : white(x, y) ? [252, 252, 252] : [120, 30, 25]));
-  assert.equal(blendBackdrop(p.data, 100, 100, WALL), true);
-  assert.deepEqual(p.at(0, 0), WALL);
-  assert.deepEqual(p.at(3, 50), WALL);
-  assert.deepEqual(p.at(20, 20), [120, 30, 25]);
-  assert.deepEqual(p.at(50, 50), [252, 252, 252]);
+  assert.equal(clearBackdrop(p.data, 100, 100), true);
+  assert.equal(p.at(0, 0)[3], 0);
+  assert.equal(p.at(3, 50)[3], 0);
+  // Just inside the edge, the paint laid over white is still itself.
+  const [r, g, b, a] = p.at(5, 50);
+  [r, g, b].forEach((v, i) => assert.ok(Math.abs((v * a + 244 * (255 - a)) / 255 - [120, 30, 25][i]) <= 2));
+  assert.deepEqual(p.at(20, 20), [120, 30, 25, 255]);
+  assert.deepEqual(p.at(50, 50), [252, 252, 252, 255]);
 });
 
 test('cream paper, and a painting with some white at its edge, are left alone', () => {
   const cream = picture(60, 60, () => [240, 230, 212]);
   const before = cream.data.slice();
-  assert.equal(blendBackdrop(cream.data, 60, 60, WALL), false);
+  assert.equal(clearBackdrop(cream.data, 60, 60), false);
   assert.deepEqual(cream.data, before);
   const half = picture(60, 60, (_x, y) => (y > 40 ? [250, 250, 250] : [20, 20, 20]));
-  assert.equal(blendBackdrop(half.data, 60, 60, WALL), false);
+  assert.equal(clearBackdrop(half.data, 60, 60), false);
 });
 
 test('white paint that runs into the sheet is only touched near the edge', () => {
   const p = picture(200, 200, () => [250, 250, 250]);
-  blendBackdrop(p.data, 200, 200, WALL);
-  assert.deepEqual(p.at(100, 100), [250, 250, 250]);
+  clearBackdrop(p.data, 200, 200);
+  assert.deepEqual(p.at(100, 100), [250, 250, 250, 255]);
 });
