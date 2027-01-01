@@ -23,6 +23,9 @@ export const EVERYDAY_DEFAULTS = {
   // "View image" on Google Images; free copies of papers looked up unasked.
   viewImage: true,
   paperAuto: false,
+  // Daily Rothko on new tabs: every period, or the abstract years only.
+  rothko: true,
+  rothkoEra: 'all',
 };
 
 const CITE_STYLES = ['chicago-note', 'chicago-bib', 'apa', 'mla', 'ap', 'bibtex', 'ris', 'markdown'];
@@ -56,6 +59,8 @@ export function cleanEveryday(value = {}) {
     nytHideTimes: Boolean(v.nytHideTimes),
     skipSponsors: v.skipSponsors !== false,
     viewImage: v.viewImage !== false,
+    rothko: v.rothko !== false,
+    rothkoEra: v.rothkoEra === 'abstract' ? 'abstract' : 'all',
     paperAuto: Boolean(v.paperAuto),
   };
 }
