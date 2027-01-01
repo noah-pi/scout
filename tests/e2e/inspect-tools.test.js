@@ -159,8 +159,7 @@ test('the panel: the stack card, and a picked color in every format', async () =
     window.EyeDropper = class { open = async () => ({ sRGBHex: '#1A73E8' }); };
   }, tabId);
   await panel.goto(`chrome-extension://${id}/src/sidepanel/panel.html`);
-  await panel.click('#seats [data-view="understand"]');
-  await panel.click('#tech-scan');
+  await panel.click('#seat-understand');
   await panel.waitForSelector('#tech-card:not([hidden])');
   await panel.waitForTimeout(500);
   assert.match(await panel.textContent('#tech-card'), /WordPress6\.4\.2/);
@@ -171,6 +170,48 @@ test('the panel: the stack card, and a picked color in every format', async () =
   assert.deepEqual((await panel.evaluate(() => chrome.storage.local.get('colors'))).colors, ['#1a73e8']);
   if (process.env.SHOTS) await panel.setViewportSize({ width: 400, height: 1100 }), await panel.screenshot({ path: `${process.env.SHOTS}/panel.png` });
   await panel.close();
+  await page.close();
+});
+
+test('the instruments: the last picture, the last color, the week, and who a tool contacts', async () => {
+  const p = browser.probe;
+  const page = await visit(browser.context, url('type.example', '/fonts'), 800);
+  await p.evaluate(async () => {
+    const { putClip } = await import('/src/shared/clipstore.js');
+    const c = new OffscreenCanvas(900, 3000);
+    Object.assign(c.getContext('2d'), { fillStyle: '#c00' }).fillRect(0, 0, 900, 3000);
+    await putClip({ blob: await c.convertToBlob(), kind: 'image', url: '', title: '' });
+    await putClip({ blob: new Blob(['x']), kind: 'pdf', url: '', title: '' });
+    const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    await chrome.storage.local.set({ colors: ['#ffee00', '#000000'], history: { [day(0)]: { blocked: { trackers: 3, ads: 1 } }, [day(6)]: { blocked: { trackers: 8 } }, [day(9)]: { blocked: { trackers: 99 } } } });
+  });
+  await p.reload();
+  await p.waitForFunction(() => !document.getElementById('last-shot').hidden);
+  const seen = await p.evaluate(() => {
+    const $ = (id) => document.getElementById(id);
+    return {
+      pixel: [...$('last-shot').getContext('2d').getImageData(5, 5, 1, 1).data],
+      swatch: [$('swatch').style.background, $('swatch').style.color],
+      week: [$('week').dataset.says, ...[...$('week').querySelectorAll('i')].map((i) => i.style.height)],
+      offScreen: $('seats').scrollHeight > $('seats').clientHeight,
+    };
+  });
+  assert.deepEqual(seen.pixel, [204, 0, 0, 255], 'the newest picture, past a newer PDF');
+  assert.deepEqual(seen.swatch, ['rgb(255, 238, 0)', 'rgb(20, 24, 26)'], 'a dark icon on a light color');
+  assert.deepEqual(seen.week, ['12 trackers and ads stopped in seven days', '100%', '7%', '7%', '7%', '7%', '7%', '50%']);
+  assert.equal(seen.offScreen, false, 'every tile is in view');
+  // Pointing, or tabbing, to a tile says what it is and what it sends.
+  const said = () => p.evaluate(() => (document.getElementById('point').hidden ? '' : document.getElementById('point').innerText.replace(/\s+/g, ' ')));
+  await p.hover('#seat-keep');
+  assert.match(await said(), /^Save evidence .*Sends: A hash to DigiCert$/);
+  await p.hover('#seat-understand');
+  assert.match(await said(), /^What it’s built with/);
+  assert.doesNotMatch(await said(), /Sends/);
+  await p.mouse.move(2, 2);
+  assert.equal(await said(), '');
+  await p.focus('#dial');
+  await p.keyboard.press('Tab');
+  assert.notEqual(await said(), '');
   await page.close();
 });
 
@@ -189,6 +230,11 @@ test('the font finder names the face that was drawn', async () => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/font.png` });
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('scout-font').count(), 0);
+  // The panel's type tile shows it, as letters the page itself drew.
+  const { lastFont } = await browser.probe.evaluate(() => chrome.storage.local.get('lastFont'));
+  assert.match(card, new RegExp(`^${lastFont.name}`));
+  assert.match(lastFont.glyphs, /^data:image\/png;base64,/);
+  await browser.probe.waitForFunction((name) => document.querySelector('#specimen .drawn') && document.querySelector('#specimen small').textContent === name, lastFont.name);
   await page.close();
 });
 

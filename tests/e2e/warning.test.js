@@ -9,7 +9,6 @@ const LOGIN = `<!doctype html><title>Sign in to PayPal</title><h1>PayPal</h1>
 const QUIET = '<!doctype html><title>A story</title><h1>A story</h1><p>Text.</p>';
 
 let server, browser;
-let stopCaptureTop; // where Capture sits on a stop, from the bottom
 before(async () => {
   server = await startServer({ '/login': LOGIN, '/story': QUIET });
   browser = await launch();
@@ -34,9 +33,9 @@ const read = (p) =>
       reasonsInCard: $('notes').closest('#hero') !== null,
       tone: document.body.dataset.tone,
       marked: [...$('address').querySelectorAll('mark')].map((m) => m.textContent),
-      seats: [...$('seats').querySelectorAll('.seat, .drawer')].filter((b) => !b.hidden).map((b) => (b.getAttribute('aria-label') ?? b.textContent).trim()),
+      tiles: [...$('seats').querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => (b.getAttribute('aria-label') ?? b.textContent).trim().split('.')[0]),
+      reasonsFit: $('notes').getBoundingClientRect().bottom <= $('leave').getBoundingClientRect().top,
       leaveAboveCapture: $('leave').getBoundingClientRect().bottom <= $('capture-run').getBoundingClientRect().top,
-      captureTop: Math.round(innerHeight - $('capture-run').getBoundingClientRect().top),
       checksShown: !$('checks').hidden,
       checks: $('checks').textContent,
       trust: $('trust').textContent,
@@ -55,9 +54,9 @@ test('a login that names a brand and posts elsewhere stops, reasons first, Leave
   assert.ok(v.reasonsInCard, 'the reasons sit inside the verdict card');
   assert.equal(v.reasons.length, 2);
   assert.match(v.reasons.join(' | '), /paypal/i, 'the lookalike is named');
-  assert.deepEqual(v.seats, ['Leave this page', 'Capture an area', 'Every way to capture', 'Understand', 'Keep', 'Fix', 'Design', 'Today', 'Settings', 'Find']);
-  assert.ok(v.leaveAboveCapture, 'Leave comes first and doesn’t take Capture’s seat');
-  stopCaptureTop = v.captureTop;
+  assert.deepEqual(v.tiles, ['Leave this page', 'Capture an area', 'Every way to capture', 'Capture the full page', 'Record this tab', 'Ask Claude', 'Cite it', 'What it’s built with', 'Save evidence'], 'the instruments make room for the reasons');
+  assert.ok(v.leaveAboveCapture, 'Leave comes first');
+  assert.ok(v.reasonsFit, 'the reasons are read without scrolling');
   assert.equal(v.checksShown, false, 'no list of passed checks beside a failed one');
   assert.equal(v.trust, 'Trust this site');
   assert.equal(await p.evaluate(() => document.querySelectorAll('#notes .dismiss').length), 0, 'no dismiss on a stop');
@@ -125,8 +124,9 @@ test('a quiet page says what ran and whether anything left, in one line', async 
   const v = await read(p);
   assert.equal(v.verdict, 'Nothing to report.');
   assert.equal(v.tone, '');
-  assert.ok(!v.seats.includes('Leave this page'));
-  assert.equal(v.captureTop, stopCaptureTop, 'Capture is in the same place on a stop and on a quiet page');
+  assert.ok(!v.tiles.includes('Leave this page'));
+  assert.equal(v.tiles[0], 'Capture an area', 'Capture is the first thing to reach');
+  assert.ok(v.tiles.includes('What Scout saw here') && v.tiles.includes('Find a font'), 'the instruments are back');
   assert.match(v.checks, /^Checked the address\. No outside site was contacted\.$/);
   assert.equal(v.trust, 'Trust this site');
 });

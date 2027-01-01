@@ -11,6 +11,7 @@
   <header class="top">
     <p class="where" id="where"><svg class="mark" id="mark" viewBox="0 0 32 32" aria-hidden="true"></svg><span id="host"></span></p>
     <button type="button" class="home" id="home" data-view="desk" hidden><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg>The desk</button>
+    <nav class="ends" id="ends" aria-label="Scout"></nav>
   </header>
 
   <div class="banners">
@@ -18,7 +19,9 @@
     <div class="banner" id="update-banner" hidden><span class="grow" id="update-text"></span></div>
   </div>
 
-  <!-- THE DESK: Scout's line about this page. The controls are in the foot. -->
+  <!-- THE DESK: on a quiet page the tiles are the whole screen, and layout.js
+       moves this section into the one that talks. A warning takes it back up
+       here, where there's room for the reasons. -->
   <main data-panel="desk">
     <section id="hero" data-level="quiet" aria-live="polite">
       <h1 class="says" id="verdict"></h1>
@@ -33,6 +36,7 @@
   <main data-panel="page" hidden>
     <div class="report-head">
       <h1 class="says" id="report-title">What Scout saw here.</h1>
+      <p class="goes-on" id="report-lede" hidden></p>
       <p class="goes-on" id="checks" hidden></p>
     </div>
     <p class="says waiting" id="waiting" role="status" hidden></p>
@@ -430,9 +434,8 @@
   <!-- What just happened, above the controls on every screen. -->
   <div class="status" role="status"><p id="tool-status"></p><p id="capture-status"></p><p id="research-tool-status"></p></div>
 
-  <!-- THE SEATS: eight controls that never move. On the desk they're spread
-       out; when something else needs the room they fold to a row, in order.
-       Built in layout.js. -->
+  <!-- THE TILES: what you press, and what Scout last saw. Away from the desk
+       they fold to the dock, a row of eight. Built in layout.js. -->
   <footer id="seats"></footer>
   <nav id="dock" aria-label="Scout" hidden></nav>
 
