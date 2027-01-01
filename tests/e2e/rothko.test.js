@@ -1,4 +1,4 @@
-// Daily Rothko: a new tab is a white page with one painting, a different one
+// Daily Rothko: a new tab is a plaster-white page with one painting, a different one
 // each time. A local server stands in for the National Gallery.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,11 +6,12 @@ import { readFileSync } from 'node:fs';
 import { launch, startServer } from './harness.js';
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="900"><rect width="700" height="900" fill="#7a1f1a"/><rect x="50" y="60" width="600" height="380" fill="#d9541e"/><rect x="50" y="480" width="600" height="360" fill="#2b1113"/></svg>';
+let drawing = { type: 'image/svg+xml', body: svg };
 let up = true;
 let browser;
 let server;
 before(async () => {
-  server = await startServer({ '/iiif/*': () => (up ? { headers: { 'content-type': 'image/svg+xml' }, body: svg } : { status: 503, body: '' }) });
+  server = await startServer({ '/iiif/*': () => (up ? { headers: { 'content-type': drawing.type }, body: drawing.body } : { status: 503, body: '' }) });
   browser = await launch();
   await browser.probe.evaluate((base) => chrome.storage.local.set({ rothkoBase: base }), `http://api.nga.gov:${server.port}`);
 });
@@ -36,7 +37,7 @@ async function until(check, what) {
   assert.fail(`never happened: ${what}`);
 }
 
-test('a new tab is one centered painting on white, in dark mode too, and links to the Gallery', async () => {
+test('a new tab is one centered painting on plaster white, in dark mode too, and links to the Gallery', async () => {
   const page = await newTab();
   await page.emulateMedia({ colorScheme: 'dark' });
   const img = page.locator('#wall img');
@@ -47,7 +48,7 @@ test('a new tab is one centered painting on white, in dark mode too, and links t
   });
   assert.ok(Math.abs(look.dx) <= 1 && Math.abs(look.dy) <= 1, JSON.stringify(look));
   assert.ok(look.tall <= 0.81 && Math.abs(look.ratio - 7 / 9) < 0.01, JSON.stringify(look));
-  assert.equal(look.bg, 'rgb(255, 255, 255)');
+  assert.equal(look.bg, 'rgb(242, 238, 230)');
   assert.equal(look.text, '', 'nothing on the page but the painting');
   assert.equal(look.scrolls, false);
   assert.match(await page.locator('#wall a').getAttribute('href'), /^https:\/\/www\.nga\.gov\/artworks\/\d+-/);
@@ -56,6 +57,38 @@ test('a new tab is one centered painting on white, in dark mode too, and links t
   // This one and two ahead; nothing about the browser goes along.
   await until(() => fetched().length === 3, 'two fetched ahead');
   assert.ok(fetched().every((r) => !r.headers.referer && !r.headers.cookie));
+  await page.close();
+});
+
+test('a white sheet photographed behind a work takes the wall’s color', async () => {
+  // A PNG: the page can't read pixels from a vector.
+  const png = await browser.probe.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, { width: 700, height: 900 });
+    const ink = canvas.getContext('2d');
+    ink.fillStyle = '#fafafa';
+    ink.fillRect(0, 0, 700, 900);
+    ink.fillStyle = '#7a1f1a';
+    ink.fillRect(20, 20, 660, 860);
+    return canvas.toDataURL().split(',')[1];
+  });
+  drawing = { type: 'image/png', body: Buffer.from(png, 'base64') };
+  await browser.probe.evaluate(async () => {
+    await caches.delete('rothko');
+    await chrome.storage.local.remove(['rothko', 'receipts']);
+  });
+  server.seen.length = 0;
+  const page = await newTab();
+  await page.locator('#wall img').waitFor();
+  const [corner, paint] = await page.evaluate(() => {
+    const img = document.querySelector('#wall img');
+    const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d');
+    c.drawImage(img, 0, 0);
+    return [[5, 5], [30, 30]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data]);
+  });
+  assert.deepEqual(corner, [242, 238, 230, 255]);
+  assert.deepEqual(paint, [0x7a, 0x1f, 0x1a, 255]);
+  await until(() => fetched().length === 3, 'two fetched ahead');
   await page.close();
 });
 

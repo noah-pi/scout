@@ -68,7 +68,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, full-page PDF and image capture, and screenshots, annotation, tab and screen recording, and GIFs. See [Everyday tools](#everyday-tools) below. |
 | **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
 | **Page tools** | New in v0.10: five more. Any table or list as a CSV with its source, what a site is built with, a color picker, a font finder, and bylines back on news front pages. See [Page tools](#page-tools) below. |
-| **Daily Rothko** | New in v0.19: every new tab is a white page with one Mark Rothko painting in the middle, a different one each time. See [Daily Rothko](#daily-rothko) below. |
+| **Daily Rothko** | New in v0.19: every new tab is a plaster-white page with one Mark Rothko painting in the middle, a different one each time. See [Daily Rothko](#daily-rothko) below. |
 | **Memory** | Sites you trust and alerts you dismiss. Trust lapses if a domain's registration date changes (expired and re-bought) or after a year. Hard red flags can't be dismissed; only trusting the site clears them. |
 
 ## Everyday tools
@@ -405,11 +405,12 @@ Platforms read Content Credentials at upload, usually strip them, and put their 
 
 ## Daily Rothko
 
-A new tab is a white page with one Rothko centered on it, and nothing else. It stays white in dark mode. Point at the painting for its title and date; click it for the National Gallery of Art's page about it.
+A new tab is a plaster-white page (`#F2EEE6`) with one Rothko centered on it, and nothing else. It stays that color in dark mode. Point at the painting for its title and date; click it for the National Gallery of Art's page about it.
 
 - **381 works**: all 202 paintings in the Gallery's collection, the largest public holding of Rothko, and 179 works on paper made with paint, from the 1920s to 1970. Pen and pencil drawings and sketchbooks are left out. Settings → New tabs can keep to the 129 from 1947 on, when the figures were gone and the color had started to float.
 - **No repeats.** The works are shuffled like a deck, and all of them are shown before any comes round again. Tabs opened together each get their own.
 - **Where the pictures live.** Rothko's work is under copyright, so this repository holds only titles, dates and the Gallery's picture IDs (`data/rothko.json`, from its CC0 open data). Each picture is fetched from `api.nga.gov` the first time it's needed, without cookies or a referrer, and kept in the browser; two are fetched ahead so the next tab opens at once. The Gallery sees your IP address and which painting. After all of them have been shown, nothing more is fetched. One receipt a day counts them.
+- **No pale rims.** About a third of the Gallery's photographs include a strip of the white sheet behind the work. Scout gives that strip the wall's color, shadows kept, and leaves the work itself alone. A picture whose edge is mostly paint or cream paper isn't touched.
 - **Offline**, a new tab shows a painting already kept.
 
 **Limits:** the Gallery serves works in copyright at up to 900 pixels on the long side, so a very large window shows the painting smaller than it could be, and a sharp screen shows it slightly soft. Chrome allows one extension to replace the new tab page and fixes that in the manifest, so the switch in Settings can't remove it: off, Scout passes the tab to Chrome's own new tab page. In Brave, off gives a blank page, because Brave's own page may not be reachable that way. The first time, Chrome may ask whether to keep the change; changing it back there turns Scout off entirely. Incognito windows keep Chrome's own page.

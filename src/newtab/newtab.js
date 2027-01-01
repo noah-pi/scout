@@ -1,9 +1,9 @@
-// Daily Rothko: a white page with one painting in the middle, a different one
+// Daily Rothko: a plaster-white page with one painting in the middle, a different one
 // on every new tab. Each picture is fetched from the National Gallery of Art
 // once and kept in this browser. The next two are fetched ahead, so a new tab
 // shows its painting at once.
 import { cleanEveryday } from '../shared/everyday.js';
-import { caption, deal, pictureUrl, workUrl, worksFor } from '../shared/rothko.js';
+import { blendBackdrop, caption, deal, pictureUrl, workUrl, worksFor } from '../shared/rothko.js';
 
 const AHEAD = 2;
 const wall = document.getElementById('wall');
@@ -44,8 +44,10 @@ function pictureOf(work, cache) {
     try {
       const kept = await cache.match(url);
       if (kept) return await kept.blob();
-      const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12_000) });
+      if (!navigator.onLine) return null;
+      // Before the request, so a tab closed midway still leaves its receipt.
       chrome.runtime.sendMessage({ type: 'rothkoFetched' }).catch(() => {});
+      const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12_000) });
       if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) return null;
       const blob = await res.blob();
       await cache.put(url, new Response(blob, { headers: { 'content-type': blob.type } }));
@@ -67,7 +69,7 @@ async function anyKept(works, cache) {
 
 async function show(work, picture) {
   const img = new Image();
-  img.src = URL.createObjectURL(picture);
+  img.src = URL.createObjectURL(await onTheWall(picture));
   img.alt = `${caption(work)}, by Mark Rothko`;
   await img.decode().catch(() => {});
   const link = document.createElement('a');
@@ -76,6 +78,23 @@ async function show(work, picture) {
   link.append(img);
   wall.replaceChildren(link);
   document.title = caption(work);
+}
+
+// The same picture, with any white sheet photographed behind it turned to wall.
+async function onTheWall(picture) {
+  try {
+    const bitmap = await createImageBitmap(picture);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ink = canvas.getContext('2d', { willReadFrequently: true });
+    ink.drawImage(bitmap, 0, 0);
+    const pixels = ink.getImageData(0, 0, canvas.width, canvas.height);
+    const wallColor = getComputedStyle(document.documentElement).backgroundColor.match(/\d+/g).map(Number);
+    if (!blendBackdrop(pixels.data, canvas.width, canvas.height, wallColor)) return picture;
+    ink.putImageData(pixels, 0, 0);
+    return await canvas.convertToBlob();
+  } catch {
+    return picture;
+  }
 }
 
 function bare() {

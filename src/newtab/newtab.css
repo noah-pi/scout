@@ -1,7 +1,7 @@
-/* A white wall, in dark mode too. */
+/* A plaster-white wall, in dark mode too. newtab.js reads its color. */
 @font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader.woff2') format('woff2'); font-weight: 200 800; font-display: block; }
 
-html { background: #fff; color-scheme: light; }
+html { background: #f2eee6; color-scheme: light; }
 body { margin: 0; }
 #wall { display: grid; place-items: center; height: 100vh; }
 #wall a { display: block; line-height: 0; outline-offset: 12px; }

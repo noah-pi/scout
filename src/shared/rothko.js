@@ -33,6 +33,63 @@ export function deal(deck, works, last = null, random = Math.random) {
   return { id: left[0], deck: left.slice(1) };
 }
 
+// Many of the Gallery's photographs, works on paper above all, include a strip
+// of the white sheet behind the work, which shows as a pale rim against the
+// wall. This takes the wall's color through that strip, in place, keeping its
+// shadows. `data` is RGBA. Only bright, neutral pixels joined to the edge
+// count, and only near it: paper is creamier, and paint is further in. A
+// picture whose edge is mostly something else is left alone.
+const BRIGHT = 228; // darkest channel
+const NEUTRAL = 9; // widest gap between channels
+const MOSTLY = 0.45; // of the edge
+const DEEP = 0.12; // of the shorter side
+const SHEET = 244; // the sheet in full light, which becomes the wall exactly
+
+export function blendBackdrop(data, width, height, wall) {
+  const at = (x, y) => y * width + x;
+  const backdrop = (i) => {
+    const r = data[i * 4];
+    const g = data[i * 4 + 1];
+    const b = data[i * 4 + 2];
+    const low = Math.min(r, g, b);
+    return low >= BRIGHT && Math.max(r, g, b) - low <= NEUTRAL;
+  };
+  const edge = [];
+  for (let x = 0; x < width; x++) edge.push(at(x, 0), at(x, height - 1));
+  for (let y = 1; y < height - 1; y++) edge.push(at(0, y), at(width - 1, y));
+  const found = edge.filter(backdrop);
+  if (found.length < edge.length * MOSTLY) return false;
+
+  const deep = Math.ceil(Math.min(width, height) * DEEP);
+  const near = (x, y) => x < deep || y < deep || x >= width - deep || y >= height - deep;
+  const mask = new Uint8Array(width * height);
+  for (const i of found) mask[i] = 1;
+  const around = (i, visit) => {
+    const x = i % width;
+    const y = (i - x) / width;
+    if (x > 0) visit(i - 1, x - 1, y);
+    if (x < width - 1) visit(i + 1, x + 1, y);
+    if (y > 0) visit(i - width, x, y - 1);
+    if (y < height - 1) visit(i + width, x, y + 1);
+  };
+  for (const queue = found; queue.length; ) {
+    around(queue.pop(), (i, x, y) => {
+      if (mask[i] || !near(x, y) || !backdrop(i)) return;
+      mask[i] = 1;
+      queue.push(i);
+    });
+  }
+  // Two pixels further, where the photograph blurs the sheet into the work.
+  for (let step = 2; step <= 3; step++) {
+    for (let i = 0; i < mask.length; i++) if (mask[i] === step - 1) around(i, (j) => { mask[j] ||= step; });
+  }
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(wall[c] * Math.min(1, data[i * 4 + c] / SHEET));
+  }
+  return true;
+}
+
 // ---- Reading the Gallery's open data (scripts/update-rothko.mjs) -----------
 
 // CSV with quoted fields that hold commas, quotes and line breaks.
