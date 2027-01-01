@@ -1,5 +1,5 @@
-/* The desk: Scout's sentence on top, its controls below, always in the same
-   place. Serif is Scout talking; sans is something you press. Loaded after
+/* The desk: a wall of tiles, some that show something and some you press,
+   always in the same place. Serif is Scout talking; sans is something you press. Loaded after
    panel.css, which the capture, report and transcript pages share. */
 @font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: block; }
 @font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader-italic.woff2') format('woff2'); font-weight: 200 800; font-style: italic; font-display: block; }
@@ -18,6 +18,7 @@
   --key: #14181a;
   --on-key: #ffffff;
   --on-blue: #ffffff;
+  --edge: transparent;
   --serif: 'Newsreader', ui-serif, Georgia, serif;
   --r-md: 18px;
 }
@@ -35,6 +36,7 @@
     --key: #ecefec;
     --on-key: #14181a;
     --on-blue: #062e6f;
+    --edge: rgb(255 255 255 / .07);
   }
 }
 
@@ -96,8 +98,9 @@ body[data-tone='stop'] {
 
 /* ---- The frame: a line on top, the seats at the foot, the rest scrolls ---- */
 html, body { height: 100%; }
+body:not([data-tone='warn'], [data-tone='stop']) { background: radial-gradient(130% 80% at 20% 0, light-dark(#e6eaf0, #2b2f35), light-dark(#d3d9e0, #17181a) 72%); }
 body { display: flex; flex-direction: column; overflow: hidden; }
-.top { flex: none; display: flex; align-items: center; min-height: 48px; padding: 6px 22px 0; }
+.top { flex: none; display: flex; align-items: center; min-height: 52px; padding: 4px 16px 0 20px; }
 .where { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 14px; color: var(--text-dim); }
 .where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #host { margin: 0; font-size: 14px; color: inherit; }
@@ -127,32 +130,111 @@ main[data-panel='desk'] { padding-bottom: 8px; }
 .solo > :not(#results):not(#waiting), .solo .aside { display: none !important; }
 .report-head { margin-bottom: 18px; }
 
-/* ---- The seats ---- */
-#seats { flex: none; display: grid; gap: 8px; padding: 8px 16px 16px; }
-.seat, .tile { border-radius: 18px; background: var(--surface); color: var(--text); }
-.seat { appearance: none; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 0 14px; border: 0; font: 600 15px/1.2 var(--sans); text-align: left; cursor: pointer; }
-.seat .ic { width: auto; height: auto; }
-.seat.wide { gap: 12px; min-height: 60px; padding: 0 18px; font-size: 18px; }
-.seat.leave { background: var(--blue); color: var(--on-blue); }
-.capture-seat { display: flex; gap: 8px; }
-.capture-seat .seat { background: var(--key); color: var(--on-key); }
-.capture-seat .wide { flex: 1; }
-.capture-seat .more { flex: none; width: 60px; justify-content: center; padding: 0; }
-.capture-seat .wide.recording { background: #a81c19; color: #fff; }
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tile { display: flex; flex-direction: column; height: 104px; padding: 0; border: 0; overflow: hidden; }
-.tile button { appearance: none; width: 100%; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.tile .drawer { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; color: var(--text-dim); font: 400 13px var(--sans); }
-.tile .drawer span { flex: 1; }
-.tile .drawer .ic { width: auto; height: auto; color: inherit; }
-.tile .suggest { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 14px 13px; font: 600 16.5px/1.18 var(--sans); }
-.tile .suggest small { margin-top: 3px; font-size: 12.5px; font-weight: 400; line-height: 1.25; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile.empty .drawer { flex: 1; align-items: flex-start; padding-top: 13px; }
-.ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-:is(.seat, .tile button):hover { background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0); }
-:is(.seat, .suggest)[aria-busy='true'] .label { opacity: .5; }
-:is(.seat, .tile button, #dock button):focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 16px; }
-.capture-seat .seat:focus-visible, .seat.leave:focus-visible { outline-color: var(--bg); outline-offset: -5px; }
+/* ---- The tiles ----
+   Four columns. On a quiet page the tiles fill the panel; on a warning
+   Scout's reasons take the top and the tiles fold to three rows below. */
+#seats { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(60px, 1fr)); grid-template-areas: 'shot shot dial dial' 'shot shot dial dial' 'full rec say say' 'type type color fix' 'type type week week' 'understand keep ask cite'; gap: 10px; max-height: 720px; padding: 2px 14px 16px; overflow: hidden auto; scrollbar-width: thin; }
+body:not([data-tone='warn'], [data-tone='stop']) main[data-panel='desk'] { display: none; }
+body:is([data-tone='warn'], [data-tone='stop']) #seats { flex: none; grid-template-rows: 62px 66px 66px; grid-template-areas: 'leave leave leave leave' 'shot shot understand keep' 'full rec ask cite'; padding-top: 8px; }
+body:is([data-tone='warn'], [data-tone='stop']) :is(.dial, .say, .type, .color, .week, [data-area='fix']) { display: none; }
+#seats [data-area] { grid-area: var(--area); }
+[data-area='leave'] { --area: leave; }
+[data-area='shot'] { --area: shot; }
+[data-area='dial'] { --area: dial; }
+[data-area='full'] { --area: full; }
+[data-area='rec'] { --area: rec; }
+[data-area='say'] { --area: say; }
+[data-area='type'] { --area: type; }
+[data-area='color'] { --area: color; }
+[data-area='fix'] { --area: fix; }
+[data-area='week'] { --area: week; }
+[data-area='understand'] { --area: understand; }
+[data-area='keep'] { --area: keep; }
+[data-area='ask'] { --area: ask; }
+[data-area='cite'] { --area: cite; }
+
+.tile { appearance: none; position: relative; display: grid; place-items: center; height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 26px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); color: var(--text); font: 400 13px/1.3 var(--sans); overflow: hidden; cursor: pointer; }
+.tile .ic { width: 31px; height: 31px; color: inherit; stroke-width: 1.25; }
+.tile:disabled { opacity: 1; cursor: default; }
+.tile:disabled > * { opacity: .38; }
+.tile[aria-busy='true'] > * { animation: wait 1s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .3; } }
+.tile.for-here { color: var(--blue); }
+.tile[aria-pressed='true'] { background: var(--blue); color: var(--on-blue); }
+.tile.recording { background: #a81c19; color: #fff; }
+.tile.recording .ic { color: inherit; }
+button.tile:not(:disabled):hover, .tile.shot button:hover .fab { background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0); }
+#seats button:focus-visible { outline: 3px solid var(--blue); outline-offset: -3px; }
+/* This tool sends something off the computer; pointing at it says what. */
+.out { position: absolute; top: 12px; right: 13px; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px currentColor; opacity: .75; }
+
+.leave { display: flex; align-items: center; gap: 14px; padding: 0 22px; border: 0; border-radius: 26px; background: var(--blue); color: var(--on-blue); font: 600 18px/1.2 var(--sans); cursor: pointer; }
+.leave .ic { width: 24px; height: 24px; }
+
+/* Capture: your last picture, and the button that takes the next one. */
+.shot { display: block; }
+.shot button { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; }
+#capture-run { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 26px; }
+#last-shot { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; object-position: left top; }
+.frame { position: absolute; inset: 20% 22% auto 14%; fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#last-shot:not([hidden]) + .frame { display: none; }
+.fab { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--key); color: var(--on-key); box-shadow: 0 0 0 3px var(--surface); }
+.recording .fab { background: #a81c19; color: #fff; }
+#capture-run .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#capture-open { position: absolute; left: 10px; bottom: 10px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--surface2); color: var(--text); box-shadow: 0 0 0 3px var(--surface); }
+#capture-open .ic { width: 20px; height: 20px; }
+body:is([data-tone='warn'], [data-tone='stop']) :is(#last-shot, .frame) { display: none; }
+body:is([data-tone='warn'], [data-tone='stop']) .fab { right: auto; left: 0; bottom: 0; width: 58px; height: 100%; background: none; color: inherit; box-shadow: none; }
+body:is([data-tone='warn'], [data-tone='stop']) #capture-run .label { position: static; display: block; width: auto; height: auto; padding: 0 46px 0 58px; clip-path: none; font: 600 15px/1.2 var(--sans); text-align: left; white-space: normal; }
+body:is([data-tone='warn'], [data-tone='stop']) #capture-open { left: auto; right: 6px; bottom: 13px; box-shadow: none; }
+
+.dial { place-content: center; gap: 2px; }
+.dial svg { position: absolute; inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.dial path { opacity: .2; }
+.dial .lit { opacity: 1; stroke: var(--blue); }
+.dial b { font: 500 60px/.95 var(--serif); letter-spacing: -.03em; }
+.dial b.long { font-size: 42px; }
+.dial small { font-size: 12.5px; color: var(--text-dim); }
+.dial { container-type: size; }
+@container (max-height: 165px) or (max-width: 165px) {
+  .dial b { font-size: 40px; }
+  .dial b.long { font-size: 30px; }
+  .dial small { font-size: 11px; }
+}
+
+.say { place-items: center start; padding: 0 15px; }
+.say:not([data-view]) { cursor: default; }
+.say #hero { width: 100%; }
+.say .says { font-size: 20px; line-height: 1.1; }
+.say .long .says { font-size: 17px; }
+.say :is(.goes-on, .address, .reasons, #open-report-page) { display: none; }
+.say.pointing > :not(#point) { visibility: hidden; }
+#aside { position: absolute; left: 15px; bottom: 8px; margin: 0; font-size: 12px; color: var(--text-dim); }
+.say:has(#aside:not([hidden])) { align-items: start; padding-top: 10px; }
+.say:has(#aside:not([hidden])) .says { font-size: 17px; }
+#point { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 14px; }
+#point[hidden] { display: none; }
+#point b { font-size: 14px; line-height: 1.15; font-weight: 600; }
+#point p { display: -webkit-box; margin: 0; font-size: 12px; line-height: 1.25; color: var(--text-dim); -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#point:has(small:not(:empty)) p { -webkit-line-clamp: 2; }
+#point small { font-size: 12px; line-height: 1.2; font-weight: 600; }
+#point small:empty { display: none; }
+
+.type { background: var(--key); color: var(--on-key); }
+.type .ag { position: absolute; inset: 0 14px 34px; display: grid; place-items: center; font: 400 112px/1 var(--serif); letter-spacing: -.05em; }
+.type .ag.drawn { inset: 18px 20px 42px; background: currentColor; color: inherit; font-size: 0; mask: center / contain no-repeat; }
+.type small { position: absolute; left: 18px; right: 18px; bottom: 14px; font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.week span { position: absolute; inset: 16px 20px; display: flex; align-items: flex-end; gap: 8px; }
+.week i { flex: 1; min-width: 0; border-radius: 5px; background: currentColor; opacity: .3; }
+.week i:last-child { background: var(--blue); opacity: 1; }
+
+.ends { display: flex; gap: 8px; margin-left: auto; padding-left: 10px; }
+.ends[hidden] { display: none; }
+.ends button { appearance: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); color: var(--text); cursor: pointer; }
+.ends button:hover { background: var(--fill); }
+.ends .ic { width: 18px; height: 18px; }
+.ends button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 #dock { flex: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 8px 16px 16px; padding: 4px; border-radius: 18px; background: var(--surface); }
 #dock button { appearance: none; display: grid; place-items: center; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text); cursor: pointer; }
@@ -161,20 +243,20 @@ main[data-panel='desk'] { padding-bottom: 8px; }
 #dock button[aria-current='true'] { background: var(--blue); color: var(--on-blue); }
 #dock .recording { background: #a81c19; color: #fff; }
 
-/* A short window: keep every seat, give Scout's line the room that's left. */
-@media (max-height: 640px) {
-  .tile { height: 84px; }
-  .tile .drawer { min-height: 34px; }
-  .tile .suggest { padding-bottom: 10px; }
-  .seat.wide { min-height: 50px; }
-  .ends .seat { min-height: 44px; }
-  #hero .says { font-size: 28px; }
+/* A narrow or short panel: smaller icons and type, same places. */
+@media (max-width: 350px) {
+  .tile .ic { width: 26px; height: 26px; }
+  .say .says { font-size: 17px; }
+  .say .long .says { font-size: 15px; }
+  .type .ag { font-size: 88px; }
 }
-@media (max-width: 340px) {
-  .ends .ic { display: none; }
-  .ends .seat { justify-content: center; }
-  .tile .suggest { font-size: 15px; }
+@media (max-height: 560px) {
+  .type .ag { font-size: 84px; }
+  .fab { width: 54px; height: 54px; }
+  #hero > .says { font-size: 26px; }
+  .say #hero .says { font-size: 17px; }
 }
+@media (prefers-reduced-motion: reduce) { .tile[aria-busy='true'] > * { animation: none; opacity: .5; } }
 
 /* ---- What just happened ---- */
 .status { position: static; flex: none; margin: 0; padding: 0 22px; border: 0; background: none; box-shadow: none; }

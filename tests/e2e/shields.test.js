@@ -73,7 +73,7 @@ test('the panel opens on tabs and the audit runs', async () => {
   assert.ok(Array.isArray(panel.extensions));
   const visible = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
   assert.deepEqual(visible, ['desk']);
-  await browser.probe.click('#seats [data-view="settings"]');
+  await browser.probe.click('#ends [data-view="settings"]');
   const now = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
   assert.deepEqual(now, ['settings']);
 });
@@ -107,9 +107,9 @@ test('every tool is built from the registry and says what it sends', async () =>
     if (t.sends.kind === 'local') assert.equal(marks[t.id], '', `${t.id} stays on device and says nothing`);
     else assert.equal(marks[t.id], t.sends.to, `${t.id} names where its data goes`);
   }
-  // The seats press the real buttons.
+  // The tiles press the real buttons: a tool's, or the weekly report's.
   const proxies = await p.evaluate(() => [...document.querySelectorAll('[data-proxy]')].map((n) => n.dataset.proxy));
-  for (const id of proxies) assert.ok(built.includes(id), `${id} proxies a real button`);
+  for (const id of proxies) assert.ok(built.includes(id) || id === 'open-report', `${id} proxies a real button`);
   assert.ok(proxies.includes('cap-area'), 'Capture takes an area');
 });
 
@@ -133,7 +133,7 @@ test('Capture repeats the last capture you chose, on the desk and in the dock', 
   await p.click('#cap-pdf');
   assert.deepEqual(await run(), ['cap-pdf', 'cap-pdf']);
   await p.click('#home');
-  assert.equal(await p.evaluate(() => document.getElementById('capture-run').textContent), 'Save as PDF');
+  assert.equal(await p.evaluate(() => document.getElementById('capture-run').textContent.trim()), 'Save as PDF');
   await p.click('#capture-run');
   assert.deepEqual(await p.evaluate(() => window.__pressed), ['cap-pdf', 'cap-pdf']);
   await p.reload();
@@ -145,7 +145,8 @@ test('Capture repeats the last capture you chose, on the desk and in the dock', 
 test('a drawer shows its own tools, and Find looks through every tool and setting', async () => {
   const p = browser.probe;
   const shown = () => p.evaluate(() => [...document.querySelectorAll('#tool-groups .tool')].filter((n) => n.checkVisibility()).map((n) => n.id));
-  await p.click('#seats .tile [data-view="design"]');
+  await p.click('#ends [data-view="find"]');
+  await p.click('#dock [data-view="design"]');
   assert.deepEqual(await shown(), ['color-pick', 'font-find']);
   await p.keyboard.press('Escape');
   assert.equal(await p.evaluate(() => document.getElementById('seats').hidden), false, 'Esc goes back to the desk');

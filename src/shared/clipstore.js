@@ -39,6 +39,16 @@ export async function putClip(item) {
 }
 
 export const getClip = (id) => run('readonly', (s) => s.get(id));
+// The newest picture, for the panel's capture tile. IDs begin with the time in
+// base 36, so their order is the order the captures were taken in.
+export async function newestPicture() {
+  const ids = (await run('readonly', (s) => s.getAllKeys())) ?? [];
+  for (const id of ids.reverse().slice(0, 12)) {
+    const clip = await getClip(id);
+    if (clip?.kind === 'image' && Date.now() - clip.at < MAX_AGE) return clip;
+  }
+  return null;
+}
 export const deleteClip = (id) => run('readwrite', (s) => s.delete(id));
 
 async function prune() {

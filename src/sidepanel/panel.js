@@ -2,9 +2,10 @@ import { MODELS, modelName } from '../shared/assessment.js';
 import { MODES, effectiveGuards } from '../shared/modes.js';
 import { TOOLS } from '../shared/tools.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
-import { MODE_SAYS, deskFor, todayFor } from '../shared/desk.js';
+import { MODE_SAYS, deskFor, stoppedOn, todayFor } from '../shared/desk.js';
+import { newestPicture } from '../shared/clipstore.js';
 import { impostorRuns, swapLine } from '../shared/impostor.js';
-import { currentView, openSub, placeTools, setCapture, setLabel, setResult, setSeats, showAnswer, showView } from './layout.js';
+import { currentView, openSub, placeTools, setCapture, setDial, setLabel, setLastShot, setResult, setAside, setSeats, setSpecimen, setSwatch, setTone, setWeek, showAnswer, showView } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
 
@@ -100,6 +101,7 @@ async function render() {
     .filter((f) => !(/^lookalike:/.test(f.kind) && f.target && swapLine(tab.host, f.target)))
     .filter((f, _, all) => !(tab.investigation && /^Claude:/.test(f.kind) && all.length > 1));
   $('notes').hidden = !flags.length;
+  setAside(flags.length);
   $('notes').replaceChildren(
     ...flags.map((flag) => {
       const row = li(`reason ${flag.severity}`, el('span', 'dot'), withHosts(flag.text));
@@ -170,8 +172,10 @@ function renderDesk(state, tab, url, site) {
     lastDesk = url;
   }
   const recipes = shields.everyday.recipes && !shields.everyday.recipeOff.some((h) => tab.host === h || tab.host?.endsWith(`.${h}`));
-  const desk = deskFor({ tab, url, facts: facts?.url === url ? facts : null, paused: Boolean(site && shields.paused.includes(site)), peeking: Boolean(peek && peek.domain === site), hasKey: settings.hasKey, recipes });
-  document.body.dataset.tone = desk.tone;
+  const paused = Boolean(site && shields.paused.includes(site));
+  const peeking = Boolean(peek && peek.domain === site);
+  const desk = deskFor({ tab, url, facts: facts?.url === url ? facts : null, paused, peeking, hasKey: settings.hasKey, recipes });
+  setTone(desk.tone);
   $('hero').dataset.level = desk.tone || 'quiet';
   // Set only on a change, so a screen reader hears it once.
   const set = (id, text) => $(id).textContent !== text && ($(id).textContent = text);
@@ -181,15 +185,34 @@ function renderDesk(state, tab, url, site) {
   if (fake) $('address').replaceChildren(...impostorRuns(tab.host, fake.target).map((r) => (r.off ? el('mark', '', r.text) : r.text)));
   set('lede', (fake && swapLine(tab.host, fake.target)) || desk.body);
   $('lede').hidden = !$('lede').textContent;
+  // On a quiet page the tile has room for the line and no more; what stands
+  // behind it opens the full account.
+  $('hero').classList.toggle('long', desk.head.length > 34);
+  $('report-lede').hidden = Boolean(desk.tone) || !desk.body;
+  $('report-lede').textContent = desk.body;
+  setDial({ stopped: stoppedOn(tab), off: peeking ? 'Scout is out' : paused ? 'paused here' : '', says: desk.body });
+  $('dial').disabled = !tab.host;
+  $('seats').querySelector('.say').toggleAttribute('data-view', Boolean(tab.host));
+  if (tab.host) $('seats').querySelector('.say').dataset.view = 'page';
   set('host', isWeb(url) ? tab.host || new URL(url).hostname : /^file:/.test(url) ? 'A file on this computer' : 'One of Chrome’s own pages');
   $('open-report-page').hidden = !tab.host;
   $('leave').hidden = !desk.tone;
   setSeats(desk.seats, { doi: Boolean(facts?.doi) });
   setCapture(desk.capture, Boolean(recording));
+  renderInstruments();
   // Asked with a right-click on the page: the answer is why the panel opened.
   const newest = Math.max(0, ...[...(tab.asked ?? []), ...(tab.images ?? [])].map((a) => a.at ?? 0));
   if (newest > answered && Date.now() - newest < 20_000) showAnswer('');
   answered = Math.max(answered, newest);
+}
+
+// What you last made or picked, all of it kept on this computer.
+async function renderInstruments() {
+  const { history, colors, lastFont } = await chrome.storage.local.get(['history', 'colors', 'lastFont']);
+  setWeek(history);
+  setSwatch(colors?.[0]);
+  setSpecimen(lastFont);
+  setLastShot(await newestPicture().catch(() => null));
 }
 
 function byDay(rows) {
