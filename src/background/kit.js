@@ -11,6 +11,8 @@ import { getSettings } from './settings.js';
 import { offscreen } from './escalate.js';
 import { logActivity } from './activity.js';
 import { downloadOwn } from './guards.js';
+import { saveNotarized } from './notarize.js';
+import { onScreen } from '../shared/area.js';
 import { clipName, putClip } from '../shared/clipstore.js';
 import { omdbUrl, parseIndiewireGrade, parseOmdb, pickIndiewireReview, pickWikidata, wikidataRatings } from '../shared/ratings.js';
 import { pdfPlan, tilePlan } from '../shared/capture.js';
@@ -384,6 +386,36 @@ async function pickArea(tabId) {
   });
 }
 
+// A picture of the area. Inside the window: Chrome's ordinary screenshot, no
+// debugger banner. Taller than the window (a long element): the full-page route.
+async function pictureOf(tab, rect) {
+  const options = (await everyday()).capture;
+  const fits = rect.vy >= 0 && rect.vx >= 0 && rect.vy + rect.height <= rect.viewportHeight + 1 && rect.vx + rect.width <= rect.viewportWidth + 1;
+  const blob = fits ? await cropVisible(tab, rect, rect.dpr) : (await pageImage(tab.id, options, { x: rect.x, y: rect.y, width: rect.width, height: rect.height })).parts[0];
+  if (rect.action === 'copy') {
+    const copied = await copyInTab(tab.id, blob);
+    if (copied === true) {
+      notify('Copied to the clipboard');
+      return { copied: true };
+    }
+    // A page that can't copy (an http:// page has no clipboard) hands the
+    // picture to the editor, which copies it as it opens.
+    const id = await putClip({ blob, kind: 'image', url: tab.url, title: tab.title ?? '', autoCopy: true });
+    await openEditor(tab, id);
+    return { id, copyFailed: copied };
+  }
+  if (rect.action === 'edit') {
+    const id = await putClip({ blob, kind: 'image', url: tab.url, title: tab.title ?? '' });
+    await openEditor(tab, id);
+    return { id };
+  }
+  const jpeg = options.image === 'jpeg';
+  const name = clipName(tab.url, tab.title, jpeg ? 'jpg' : 'png');
+  const downloadId = await download(jpeg ? await reencode(blob, 'image/jpeg') : blob, name);
+  await justSaved('Picture', { downloadId });
+  return { saved: name };
+}
+
 async function capture({ tabId, mode }) {
   const tab = await chrome.tabs.get(tabId);
   capturable(tab);
@@ -392,47 +424,19 @@ async function capture({ tabId, mode }) {
   if (mode === 'pdf') {
     const { blob, pages } = await pagePdf(tabId, options);
     const name = clipName(tab.url, tab.title, 'pdf');
-    await download(blob, name);
-    logActivity({ kind: 'capture', host: new URL(tab.url).hostname, text: `Saved ${tab.title?.slice(0, 60) || tab.url} as a full-page PDF${pages > 1 ? ` (${pages} pages)` : ''}.` });
-    return { saved: name, pages };
+    const href = await blobToDataUrl(blob);
+    const out = options.notarizePdf
+      ? await saveNotarized({ href, name, what: 'PDF', hash: new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())) })
+      : { saved: name, downloadId: await downloadOwn(href, name) };
+    logActivity({ kind: 'capture', host: new URL(tab.url).hostname, text: `Saved ${tab.title?.slice(0, 60) || tab.url} as a PDF${pages > 1 ? ` (${pages} pages)` : ''}${out.notarized ? `, notarized by ${out.service}` : ''}.` });
+    await justSaved('PDF', out);
+    return { ...out, pages };
   }
   if (mode === 'visible') {
     const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
     const id = await putClip({ blob: await (await fetch(shot)).blob(), kind: 'image', ...meta });
     await openEditor(tab, id);
     return { id };
-  }
-  if (mode === 'area') {
-    const rect = await pickArea(tabId);
-    if (!rect) return { cancelled: true };
-    // Inside the window: Chrome's ordinary screenshot, no debugger banner.
-    // Taller than the window (a long element): the full-page route.
-    const fits = rect.vy >= 0 && rect.vx >= 0 && rect.vy + rect.height <= rect.viewportHeight + 1 && rect.vx + rect.width <= rect.viewportWidth + 1;
-    let blob;
-    if (fits) blob = await cropVisible(tab, rect, rect.dpr);
-    else blob = (await pageImage(tabId, options, { x: rect.x, y: rect.y, width: rect.width, height: rect.height })).parts[0];
-    // The picker's own buttons: straight to Downloads, straight to the
-    // clipboard, or into the editor.
-    if (rect.action === 'save') {
-      const jpeg = options.image === 'jpeg';
-      const name = clipName(tab.url, tab.title, jpeg ? 'jpg' : 'png');
-      await download(jpeg ? await reencode(blob, 'image/jpeg') : blob, name);
-      return { saved: name };
-    }
-    let copyFailed;
-    if (rect.action === 'copy') {
-      const copied = await copyInTab(tabId, blob);
-      if (copied === true) {
-        notify('Copied to the clipboard');
-        return { copied: true };
-      }
-      copyFailed = copied;
-    }
-    // A page that can't copy (an http:// page has no clipboard) hands the
-    // picture to the editor, which copies it as it opens.
-    const id = await putClip({ blob, kind: 'image', ...meta, ...(copyFailed ? { autoCopy: true } : {}) });
-    await openEditor(tab, id);
-    return copyFailed ? { id, copyFailed } : { id };
   }
   if (mode === 'full') {
     const { parts } = await pageImage(tabId, options);
@@ -501,19 +505,49 @@ function waitLoaded(tabId, timeout = 30000) {
 
 // --- Recording ---------------------------------------------------------------
 
-async function recordTab({ tabId, streamId }) {
+// What was just saved, for the panel to say when it's next open.
+async function justSaved(what, { notarized, unnotarized, downloadId }) {
+  const at = notarized && new Date(notarized).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const text = `${what} saved${at ? `, notarized at ${at}` : unnotarized ? ', not notarized: no answer' : ''}`;
+  await chrome.storage.session.set({ lastSaved: { text, downloadId, at: Date.now() } });
+  return text;
+}
+
+// Record area: draw a box on the page, then record it or take its picture.
+// Pressed again while recording, it stops.
+async function recordArea({ tabId, streamId }) {
   const tab = await chrome.tabs.get(tabId);
   capturable(tab);
-  const status = await offscreen('recStatus');
-  if (status) return stopRecording();
+  if (await offscreen('recStatus')) return stopRecording();
+  await offscreen('recReady', { streamId: streamId ?? (await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId })) });
+  let area = null;
+  try {
+    const rect = await pickArea(tabId);
+    if (!rect) return { cancelled: true };
+    if (rect.action !== 'record') return await pictureOf(tab, rect);
+    area = onScreen(rect);
+    if (!area) throw new Error('That area is off the screen. Scroll to it and draw the box again.');
+  } finally {
+    if (!area) await offscreen('recCancel').catch(() => {});
+  }
   const options = (await everyday()).capture;
-  const id = streamId ?? (await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }));
-  const started = await offscreen('recStart', { streamId: id, mp4: options.mp4, meta: { tabId, url: tab.url, title: tab.title ?? '' } });
-  await chrome.storage.session.set({ recording: { tabId, started: started.started, mime: started.mime } });
+  const { started, mime } = await offscreen('recStart', { area, mp4: options.mp4, notarize: options.notarizeRecording, meta: { tabId, url: tab.url, title: tab.title ?? '' } });
+  const recording = { tabId, started, mime, area, pausedAt: 0, pausedFor: 0 };
+  await chrome.storage.session.set({ recording });
   chrome.action.setBadgeText({ tabId, text: 'REC' }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ tabId, color: '#b3261e' }).catch(() => {});
-  showRecBar(tabId, started.started ?? Date.now());
-  return { recording: true, ...started };
+  showRecBar(recording);
+  return { recording: true, started, mime };
+}
+
+async function pauseRecording() {
+  const status = await offscreen('recPause');
+  const { recording } = await chrome.storage.session.get('recording');
+  if (!status || !recording) return null;
+  Object.assign(recording, status);
+  await chrome.storage.session.set({ recording });
+  showRecBar(recording);
+  return status;
 }
 
 async function stopRecording() {
@@ -521,21 +555,24 @@ async function stopRecording() {
   return { recording: false, id };
 }
 
-async function recordingSaved({ id, tabId }) {
+async function recordingSaved({ id, tabId, url, title, file }) {
   await chrome.storage.session.remove('recording');
   if (tabId) chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
   if (tabId) hideRecBar(tabId);
   const tab = tabId ? await chrome.tabs.get(tabId).catch(() => null) : null;
   if (id) await openEditor(tab, id);
-  logActivity({ kind: 'capture', text: 'Recorded a tab.' });
+  // Notarized as recorded, before any trim: an edit would break the proof.
+  const out = file ? await saveNotarized({ href: file.href, hash: new Uint8Array(file.hash), name: clipName(url, title, file.ext), what: 'recording' }) : null;
+  if (out) notify(`${await justSaved('Recording', out)}. It’s in Downloads/${out.saved}`);
+  logActivity({ kind: 'capture', text: `Recorded part of a tab${out?.notarized ? `, notarized by ${out.service}` : ''}.` });
 }
 
 // While a tab records, a small bar on the page shows the time and a Stop
-// button, so the panel can stay closed. It sits in a closed shadow root and
-// is drawn into the recording; its × hides it (Alt+Shift+R still stops).
-function showRecBar(tabId, started) {
+// button, so the panel can stay closed, and a line frames the area. The bar keeps
+// out of the area when there's room; Hide puts it away (Alt+Shift+R still stops).
+function showRecBar({ tabId, ...recording }) {
   chrome.scripting.executeScript({ target: { tabId }, files: ['dist/recbar.js'] })
-    .then(() => chrome.tabs.sendMessage(tabId, { type: 'recBar', show: true, started }, { frameId: 0 }))
+    .then(() => chrome.tabs.sendMessage(tabId, { type: 'recBar', show: true, ...recording }, { frameId: 0 }))
     .catch(() => {});
 }
 
@@ -550,9 +587,10 @@ const HANDOFF = {
   pdf: (tabId) => capture({ tabId, mode: 'pdf' }),
   full: (tabId) => capture({ tabId, mode: 'full' }),
   visible: (tabId) => capture({ tabId, mode: 'visible' }),
-  area: (tabId) => capture({ tabId, mode: 'area' }),
-  record: (tabId, { streamId }) => recordTab({ tabId, ...(streamId ? { streamId } : {}) }),
+  record: (tabId, { streamId }) => recordArea({ tabId, ...(streamId ? { streamId } : {}) }),
 };
+
+const sayHow = (r) => r?.saved && notify(`Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}${r.notarized ? `. Notarized by ${r.service}` : r.unnotarized ? '. Not notarized: no timestamp service answered' : ''}`);
 
 async function handoff({ tool, tabId, windowId, streamId }, handlers) {
   if (windowId != null) await chrome.sidePanel.close?.({ windowId }).catch(() => {});
@@ -563,7 +601,7 @@ async function handoff({ tool, tabId, windowId, streamId }, handlers) {
   if (!run) throw new Error(`Unknown tool ${tool}.`);
   try {
     const r = await run(tabId, { streamId });
-    if (r?.saved) notify(`Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}`);
+    sayHow(r);
     return r ?? true;
   } catch (error) {
     if (tool === 'record') chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
@@ -575,11 +613,8 @@ async function handoff({ tool, tabId, windowId, streamId }, handlers) {
 // The toolbar icon's own right-click menu: the capture tools without
 // opening anything. Chrome allows six items here.
 const ACTION_MENU = [
-  ['scout-act-pdf', 'Save page as PDF', 'pdf'],
-  ['scout-act-full', 'Capture full page', 'full'],
-  ['scout-act-area', 'Capture an area', 'area'],
-  ['scout-act-visible', 'Capture what\'s on screen', 'visible'],
-  ['scout-act-record', 'Record this tab (again to stop)', 'record'],
+  ['scout-act-pdf', 'Tab to PDF', 'pdf'],
+  ['scout-act-record', 'Record area (again to stop)', 'record'],
   ['scout-act-zap', 'Zap an element', 'zap'],
 ];
 
@@ -618,28 +653,25 @@ export function installKit({ handlers }) {
       resolve?.(rect ?? null);
       return true;
     },
-    recordTab: (message) => recordTab(message),
+    pauseRecording: () => pauseRecording(),
     stopRecording: () => stopRecording(),
     recordingSaved: (message) => recordingSaved(message),
     recordingState: async () => (await chrome.storage.session.get('recording')).recording ?? null,
   });
 
-  // Right-click on a page: the capture tools, the way FireShot offers them.
+  // Right-click on a page: the same two captures as the panel.
   // A menu click also lets Chrome hand Scout the tab for recording.
   chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({ id: 'scout-capture', title: 'Capture with Scout', contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'scout-capture-pdf', parentId: 'scout-capture', title: 'Full page as PDF', contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'scout-capture-full', parentId: 'scout-capture', title: 'Full page as image', contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'scout-capture-area', parentId: 'scout-capture', title: 'Area or element', contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'scout-capture-visible', parentId: 'scout-capture', title: 'Visible part', contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'scout-record-tab', parentId: 'scout-capture', title: 'Record this tab (again to stop)', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'scout-capture-pdf', parentId: 'scout-capture', title: 'Tab to PDF', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'scout-capture-record', parentId: 'scout-capture', title: 'Record area (again to stop)', contexts: ['page'] });
     for (const [id, title] of ACTION_MENU) chrome.contextMenus.create({ id, title, contexts: ['action'] });
   });
   // A recorded tab that navigates gets its bar back on the new page.
   chrome.tabs.onUpdated.addListener(async (tabId, change) => {
     if (change.status !== 'complete') return;
     const { recording } = await chrome.storage.session.get('recording');
-    if (recording?.tabId === tabId) showRecBar(tabId, recording.started ?? Date.now());
+    if (recording?.tabId === tabId) showRecBar(recording);
   });
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     const item = ACTION_MENU.find(([id]) => id === info.menuItemId);
@@ -647,23 +679,17 @@ export function installKit({ handlers }) {
     handoff({ tool: item[2], tabId: tab.id }, handlers).catch(() => {});
   });
   chrome.contextMenus.onClicked.addListener((info, tab) => {
-    if (!tab?.id || !String(info.menuItemId).startsWith('scout-capture-') && info.menuItemId !== 'scout-record-tab') return;
-    const mode = String(info.menuItemId).replace('scout-capture-', '');
-    (info.menuItemId === 'scout-record-tab' ? recordTab({ tabId: tab.id }) : capture({ tabId: tab.id, mode })).then(
-      (r) => r?.saved && notify(`Saved to Downloads/${r.saved}`),
-      (error) => notify(error.message),
-    );
+    const run = { 'scout-capture-pdf': () => capture({ tabId: tab.id, mode: 'pdf' }), 'scout-capture-record': () => recordArea({ tabId: tab.id }) }[info.menuItemId];
+    if (tab?.id) run?.().then(sayHow, (error) => notify(error.message));
   });
 
   chrome.commands.onCommand.addListener(async (command, tab) => {
     if (!tab?.id) return;
     const run = {
-      'capture-area': () => capture({ tabId: tab.id, mode: 'area' }),
       'capture-full': () => capture({ tabId: tab.id, mode: 'pdf' }),
-      'capture-visible': () => capture({ tabId: tab.id, mode: 'visible' }),
-      'record-tab': () => recordTab({ tabId: tab.id }),
+      'record-tab': () => recordArea({ tabId: tab.id }),
     }[command];
-    run?.().then((r) => r?.saved && notify(`Saved to Downloads/${r.saved}`), (error) => notify(error.message));
+    run?.().then(sayHow, (error) => notify(error.message));
   });
 }
 

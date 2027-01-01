@@ -62,28 +62,14 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
     preview();
   };
 
-  async function openCite(button, { archive }) {
-    await busy(button, async () => {
+  $('cite-open').onclick = (e) =>
+    busy(e.currentTarget, async () => {
       const tabId = await activeTabId();
       style = (await ask({ type: 'panelState', tabId })).shields.everyday.citeStyle ?? style;
-      if (archive) {
-        status('Reading the page and asking the Internet Archive for a fresh copy. This can take half a minute.');
-        const r = await ask({ type: 'cite', tabId });
-        item = r.item;
-        fill();
-        await copy(preview());
-        status(`Copied${r.archived ? ', with the archived copy' : ''}.${r.watching ? ' Scout is watching it for edits.' : ''}`);
-      } else {
-        status('');
-        item = await ask({ type: 'citeItem', tabId });
-        fill();
-      }
+      status('');
+      item = await ask({ type: 'citeItem', tabId });
+      fill();
     }, 'research-tool-status');
-  }
-  // The Tools row's one-click "Cite + archive" keeps its one click: cite,
-  // archive, copy, watch. "Cite…" opens the card without archiving.
-  $('cite').onclick = (e) => openCite(e.currentTarget, { archive: true });
-  $('cite-open').onclick = (e) => openCite(e.currentTarget, { archive: false });
   $('cite-copy').onclick = async () => {
     const out = preview();
     if (out) await copy(out);
@@ -96,16 +82,16 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
       const r = await ask({ type: 'archiveUrl', url: item.url });
       if (r.archived) item.archived = r.archived;
       preview();
-      status(r.archived ? (r.fresh ? 'Archived just now; the link is in the citation.' : 'The archive didn’t take a fresh copy; its newest is linked.') : 'The Internet Archive didn’t answer.');
+      status(r.archived ? (r.fresh ? 'Archived. The link is in the citation.' : 'No fresh copy, so the newest is linked.') : 'The Internet Archive didn’t answer.');
     }, 'research-tool-status');
   $('cite-add').onclick = async () => {
     if (!item) return;
     await ask({ type: 'citeAdd', item });
-    status('Added to your citation list, under Keep.');
+    status('Added to your list, under All tools.');
     renderCitations();
   };
 
-  // ---- Citation list (under Keep) -------------------------------------------
+  // ---- Citation list (under All tools) -------------------------------------------
   let list = [];
   async function renderCitations() {
     list = await ask({ type: 'citeList' });
@@ -158,11 +144,15 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
       busy(save, async () => {
         status('Asking the Internet Archive for a fresh copy…');
         const r = await ask({ type: 'archiveUrl', url: info.url });
-        status(r.fresh ? `Saved: ${r.archived}` : r.archived ? `The archive didn’t take a fresh copy; its newest is ${r.archived}` : 'The Internet Archive didn’t answer.');
+        status(r.fresh ? 'Saved.' : r.archived ? 'The archive didn’t take a fresh copy.' : 'The Internet Archive didn’t answer.');
         renderArchive(await ask({ type: 'waybackInfo', url: info.url }));
       }, 'research-tool-status');
     const compare = Object.assign(el('button', 'btn secondary small', 'Changes since first copy'), { type: 'button', hidden: !info.found });
-    compare.onclick = () => $('earliest-check').click();
+    compare.onclick = () =>
+      busy(compare, async () => {
+        await ask({ type: 'compareEarliest', tabId: await activeTabId() });
+        $('earliest').classList.remove('aside');
+      }, 'research-tool-status');
     const today = Object.assign(el('button', 'btn link', 'Save on archive.today'), { type: 'button' });
     today.onclick = () => chrome.tabs.create({ url: l.archiveTodaySave });
     row.append(save, compare, today);
@@ -186,7 +176,7 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
     busy(e.currentTarget, async () => {
       status('Finding the video…');
       const r = await ask({ type: 'videoSave', tabId: await activeTabId() });
-      status(r.setup ? 'This site needs the video helper. Its setup page is open.' : 'Saving. The page shows how far along it is.');
+      status(r.setup ? 'This site needs the video helper, open in a tab.' : 'Saving. The page shows how far along it is.');
     }, 'research-tool-status');
   $('zap-open').onclick = (e) =>
     busy(e.currentTarget, async () => {
@@ -195,9 +185,9 @@ export function installResearchPanel({ ask, $, el, li, linkButton, busy, activeT
   $('clean-copy').onclick = (e) =>
     busy(e.currentTarget, async () => {
       const r = await ask({ type: 'cleanTabUrl', tabId: await activeTabId() });
-      await navigator.clipboard.writeText(r.url);
-      const what = [r.unwrapped && 'unwrapped', r.amp && 'off AMP', r.removed.length && `${r.removed.length} tracking ${r.removed.length === 1 ? 'parameter' : 'parameters'} removed (${r.removed.slice(0, 5).join(', ')}${r.removed.length > 5 ? '…' : ''})`].filter(Boolean);
-      status(`Link copied${what.length ? `: ${what.join(', ')}` : ', already clean'}.`);
+      const what = [r.unwrapped && 'unwrapped', r.amp && 'off AMP', r.removed.length && `${r.removed.length} tracking ${r.removed.length === 1 ? 'code' : 'codes'} removed`].filter(Boolean);
+      if (what.length) await navigator.clipboard.writeText(r.url);
+      status(what.length ? `Link copied: ${what.join(', ')}.` : 'This address is already clean.');
     }, 'research-tool-status');
 
   // ---- Settings and zaps (Shields) ---------------------------------------------

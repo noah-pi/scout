@@ -167,7 +167,7 @@ export async function findWatermark({ tabId, url }) {
       } catch (error) {
         result.lines.push(error.message);
       }
-    } else result.lines.push('To see the original credentials, check the picture at Adobe’s inspect page, or add an Adobe key under Settings → AI and keys.');
+    } else result.lines.push('To see the original credentials, check the picture at Adobe’s inspect page, or add an Adobe key under Settings → Keys.');
   }
   await updateTab(tabId, (s) => {
     s.images = (s.images ?? []).map((i) => (i.url === url ? { ...i, recovery: result } : i));

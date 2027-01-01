@@ -8,37 +8,77 @@
   <link rel="stylesheet" href="desk.css">
 </head>
 <body>
-  <header class="top">
-    <p class="where" id="where"><svg class="mark" id="mark" viewBox="0 0 32 32" aria-hidden="true"></svg><span id="host"></span></p>
-    <button type="button" class="home" id="home" data-view="desk" hidden><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg>The desk</button>
+  <!-- On the main screen: the site, then the two ways deeper in. Elsewhere:
+       the way back, and where you are. -->
+  <header class="top" id="top-home">
+    <svg class="mark" id="mark" viewBox="0 0 32 32" aria-hidden="true"></svg><span id="host"></span>
+    <button type="button" class="top-btn" data-view="tools" data-icon="tiles">All tools</button>
+    <button type="button" class="top-btn" id="open-settings" data-view="settings" data-icon="sliders">Settings</button>
+  </header>
+  <header class="top" id="top-back" hidden>
+    <button type="button" class="back" id="back" data-icon="back" aria-label="Back"></button><h1 id="title" tabindex="-1"></h1>
   </header>
 
-  <div class="banners">
-    <div class="banner" id="peek-banner" hidden><span class="grow">You’re seeing <b id="peek-site"></b> without Scout.</span><button type="button" class="btn primary small" id="peek-restore">Restore</button></div>
-    <div class="banner" id="update-banner" hidden><span class="grow" id="update-text"></span></div>
-  </div>
+  <!-- What just happened. On the main screen it borrows the sentence's place,
+       so nothing below it ever moves. -->
+  <div class="status" id="status" role="status"><p id="tool-status"></p><p id="capture-status"></p><p id="research-tool-status"></p><button type="button" id="show-saved" hidden>Show</button></div>
 
-  <!-- THE DESK: Scout's line about this page. The controls are in the foot. -->
-  <main data-panel="desk">
-    <section id="hero" data-level="quiet" aria-live="polite">
-      <h1 class="says" id="verdict"></h1>
+  <main data-panel="home">
+    <section id="hero" aria-live="polite">
+      <button type="button" class="say" id="say" data-view="page" title="What Scout did here"><span class="says" id="verdict"></span></button>
       <p class="address" id="address" hidden></p>
-      <p class="goes-on" id="lede"></p>
+      <p class="goes-on" id="lede" hidden></p>
       <ul class="reasons" id="notes" hidden></ul>
-      <button type="button" class="btn link" id="open-report-page" data-view="page">What Scout saw here</button>
     </section>
+    <button type="button" class="numbers" id="numbers" data-view="page" aria-label="What Scout did here"></button>
+    <button type="button" class="act leave" id="leave" hidden>Leave this page</button>
+
+    <div class="captures" id="captures">
+      <div class="capture"><button type="button" class="go" data-proxy="cap-pdf"><b>Tab to PDF</b><small id="pdf-says"></small></button><svg class="art" viewBox="0 0 58 58" aria-hidden="true"><path d="M10 3h26l12 12v40H10z" fill="#fff"/><path d="M36 3v12h12" fill="#bcd0fa"/><path d="M17 24h24M17 31h24M17 38h16" stroke="#2459c9" stroke-width="2.6" stroke-linecap="round"/></svg><button type="button" class="seal" id="seal-pdf" data-icon="seal" aria-label="Notarize time" aria-describedby="seal-pdf-tip"></button><div class="tip" id="seal-pdf-tip" role="tooltip"></div></div>
+      <div class="capture rec"><button type="button" class="go" data-proxy="rec-area"><b>Record area</b><small id="rec-says"></small></button><svg class="art" viewBox="0 0 58 58" aria-hidden="true"><path d="M4 16V6h10M44 6h10v10M54 42v10H44M14 52H4V42" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 6h14M22 52h14M4 24v10M54 24v10" stroke="#fff" stroke-width="3" stroke-dasharray="4 5" opacity=".6"/><circle cx="29" cy="29" r="9.5" fill="#fff"/></svg><button type="button" class="seal" id="seal-rec" data-icon="seal" aria-label="Notarize time" aria-describedby="seal-rec-tip"></button><div class="tip" id="seal-rec-tip" role="tooltip"></div></div>
+    </div>
+    <div class="live" id="live" hidden>
+      <p><span class="pulse"></span><time id="live-time"></time><small id="live-says"></small></p>
+      <div><button type="button" class="stop" data-proxy="rec-area">Stop and save</button><button type="button" id="live-pause">Pause</button></div>
+    </div>
+
+    <section class="check" id="check">
+      <h2>Check this page <span>before you believe it or sign it</span></h2>
+      <button type="button" class="check-row" data-proxy="outlet-lookup" data-icon="who"><span><b>Who runs this?</b><small>The owner, the country, the leaning</small></span></button>
+      <button type="button" class="check-row" data-proxy="page-check" data-icon="scan"><span><b>Where are the images from?</b><small>Camera, AI or edited, if the file says</small></span></button>
+      <button type="button" class="check-row" data-proxy="fine-ask" data-icon="doc"><span><b>What am I agreeing to?</b><small>The privacy policy and terms, in plain words</small></span></button>
+    </section>
+
+    <div class="foot" id="foot">
+      <div class="pair"><button type="button" class="c" data-proxy="color-pick" data-icon="dropper" title="Copy any color on your screen">Color</button><button type="button" class="f" data-proxy="font-find" title="Name the type you point at"><q aria-hidden="true">Ag</q>Font</button></div>
+      <button type="button" class="without" data-proxy="peek" data-icon="eye"><span id="without-says">Reload without Scout</span></button>
+    </div>
+    <div class="mini" id="mini" hidden>
+      <button type="button" data-proxy="cap-pdf" data-icon="pdf">Tab to PDF</button>
+      <button type="button" data-proxy="outlet-lookup" data-icon="who">Who runs this?</button>
+      <button type="button" data-proxy="trust" data-icon="shield">I trust it</button>
+    </div>
   </main>
 
-  <!-- WHAT SCOUT SAW: this page in full. A tool's answer opens here alone. -->
+  <!-- WHAT SCOUT DID: this page in full, or a tool's answer by itself. -->
   <main data-panel="page" hidden>
+    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="true">This page</button><button type="button" data-view="week" aria-pressed="false">This week</button></div>
     <div class="report-head">
-      <h1 class="says" id="report-title">What Scout saw here.</h1>
+      <p class="says" id="report-title"></p>
+      <p class="goes-on" id="report-says"></p>
       <p class="goes-on" id="checks" hidden></p>
     </div>
     <p class="says waiting" id="waiting" role="status" hidden></p>
 
     <section id="results" aria-label="Results">
-      <div class="card" id="investigation" hidden></div>
+      <div class="card" id="fine-card">
+        <p class="lead">Scout finds the privacy policy and terms, then quotes the parts that cost you something.</p>
+        <ul class="asks"><li data-icon="who">What they collect, and who gets it</li><li data-icon="lock">Rights you give up</li><li data-icon="clock">Renewals, and how to cancel</li></ul>
+        <p class="sent" data-icon="up" id="fine-sends">Sends the text of both documents to Claude.</p>
+        <button type="button" class="act" id="fine-print">Read them</button>
+        <p class="sent" data-icon="key" id="fine-needs" hidden>Claude does the reading, so this one needs a key.</p>
+        <button type="button" class="act" id="fine-key" data-open-settings="keys" hidden>Add a Claude key</button>
+      </div>
       <div class="card" id="fine-print-result" hidden></div>
       <div class="card" id="outlet" hidden></div>
       <div class="card" id="earliest" hidden></div>
@@ -68,6 +108,11 @@
       <div class="card" id="tech-card" hidden></div>
       <div class="card" id="color-card" hidden></div>
       <div class="card" id="paper-card" hidden></div>
+    </section>
+
+    <section id="trust-card" hidden>
+      <p class="says" id="trust-ask"></p>
+      <div class="stack"><button type="button" class="act" data-view="home">Keep the warning</button><button type="button" class="act quiet" id="trust-yes"></button></div>
     </section>
 
     <section id="recipe-section" hidden>
@@ -138,49 +183,16 @@
       <ul class="group" id="page-receipts"></ul>
     </section>
 
-    <p class="trust-ask" id="trust-ask" role="status" hidden>Turn off all warnings on this site?</p>
     <div class="footer-actions">
-      <button type="button" class="btn link" id="pause-here">Pause blocking here</button>
       <button type="button" class="btn link" id="trust">Trust this site</button>
-      <button type="button" class="btn link" id="trust-cancel" hidden>Cancel</button>
     </div>
   </main>
 
-  <!-- DRAWERS AND FIND: every tool, with what it contacts, built from
-       src/shared/tools.js. A drawer shows one group; Find shows them all. -->
-  <main data-panel="tools" hidden>
-    <h1 class="says" id="drawer-name"></h1>
-    <p class="goes-on" id="drawer-says"></p>
-    <label class="search" id="find-box"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="tool-search" placeholder="Say what you need" aria-label="Find a tool or a setting"></label>
-    <p class="footnote" id="tools-empty" hidden></p>
-    <div id="tool-groups"></div>
-    <section id="found-settings" hidden><h3 class="group-title">Settings</h3><ul class="group nav" id="found-list"></ul></section>
-    <form id="cap-list-form" class="group form" hidden>
-      <textarea name="urls" rows="4" placeholder="One address per line (up to 50)" aria-label="Addresses to capture"></textarea>
-      <button type="submit" class="btn tonal small">Capture each as PDF</button>
-    </form>
-    <!-- research-tools -->
-    <section id="citations-section" hidden>
-      <div class="activity-head">
-        <h3 class="group-title">Your citations</h3>
-        <span class="grow"></span>
-        <select id="cites-style" aria-label="Style for the list"></select>
-      </div>
-      <ul class="group" id="cites-list"></ul>
-      <div class="more-tools" id="cites-tools">
-        <button type="button" class="btn primary small" id="cites-copy">Copy all</button>
-        <button type="button" class="btn outline small" id="cites-bib" title="Download as BibTeX">BibTeX</button>
-        <button type="button" class="btn outline small" id="cites-ris" title="Download as RIS">RIS</button>
-        <button type="button" class="btn outline small" id="cites-csl" title="Download as CSL JSON">CSL JSON</button>
-        <button type="button" class="btn link danger" id="cites-clear">Clear</button>
-      </div>
-    </section>
-    <!-- /research-tools -->
-  </main>
-
-  <!-- TODAY: what Scout did, what it sent, and the stories it watches. -->
-  <main data-panel="today" hidden>
-    <h1 class="says" id="today-line"></h1>
+  <!-- THIS WEEK: the running total, then everything Scout did and sent. -->
+  <main data-panel="week" hidden>
+    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="false">This page</button><button type="button" data-view="week" aria-pressed="true">This week</button></div>
+    <p class="says" id="week-says"></p>
+    <div class="week" id="week"></div>
     <p class="goes-on" id="today-more"></p>
     <div class="chips" role="radiogroup" aria-label="Show" id="log-filter">
       <button type="button" role="radio" aria-checked="true" data-filter="all">All</button>
@@ -211,53 +223,72 @@
     </section>
   </main>
 
-  <!-- SETTINGS: the mode, then one row per area that opens its own page. -->
-  <main data-panel="settings" hidden>
-    <div id="settings-line"><h1 class="says" id="mode-says"></h1><p class="goes-on" id="mode-about"></p></div>
-    <label class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input type="search" id="settings-search" placeholder="Search settings" aria-label="Search settings"></label>
-
-    <div id="settings-home">
-      <section>
-        <div class="modes" role="radiogroup" aria-label="Mode" id="modes"></div>
-        <details class="mode-table">
-          <summary>What each mode changes</summary>
-          <table id="mode-table"></table>
-          <p class="footnote">Guards and desktop notifications stay on in every mode. <button type="button" class="btn link" id="adjust-mode">Adjust this mode</button></p>
-        </details>
-      </section>
-      <ul class="group nav" id="settings-nav"></ul>
-      <ul class="group">
-        <li class="row buttons"><span id="version" class="grow"></span><button type="button" class="btn tonal small" id="check-update">Check for update</button></li>
-      </ul>
-    </div>
-    <p class="footnote" id="settings-empty" hidden></p>
-
-    <!-- Each sub-page: a back row, then its groups. -->
-    <section class="sub-page" data-sub="protection" data-title="Protection" data-icon="shield" hidden>
-      <h3 class="group-title">Guards</h3>
-      <ul class="group" id="guard-protective"></ul>
-      
-      <h3 class="group-title" id="visible-head">Adjust Balanced</h3>
-      <p class="intro" id="visible-note"></p>
-      <ul class="group" id="guard-visible"></ul>
-
-      <h3 class="group-title">In every mode</h3>
-      <ul class="group" id="guard-always"></ul>
+  <!-- ALL TOOLS: built from src/shared/tools.js. -->
+  <main data-panel="tools" hidden>
+    <div id="tool-groups"></div>
+    <p class="hint" id="hint" aria-live="polite"></p>
+    <section id="citations-section" hidden>
+      <div class="activity-head">
+        <h3 class="group-title">Your citations</h3>
+        <span class="grow"></span>
+        <select id="cites-style" aria-label="Style for the list"></select>
+      </div>
+      <ul class="group" id="cites-list"></ul>
+      <div class="more-tools" id="cites-tools">
+        <button type="button" class="btn primary small" id="cites-copy">Copy all</button>
+        <button type="button" class="btn outline small" id="cites-bib" title="Download as BibTeX">BibTeX</button>
+        <button type="button" class="btn outline small" id="cites-ris" title="Download as RIS">RIS</button>
+        <button type="button" class="btn outline small" id="cites-csl" title="Download as CSL JSON">CSL JSON</button>
+        <button type="button" class="btn link danger" id="cites-clear">Clear</button>
+      </div>
     </section>
+  </main>
 
-    <section class="sub-page" data-sub="site" data-title="Sites and trust" data-icon="globe" hidden>
+  <!-- SETTINGS: the mode, this site, then five pages. -->
+  <main data-panel="settings" hidden>
+    <div id="settings-home">
+      <div class="modes" role="radiogroup" aria-label="Mode" id="modes"></div>
+      <p class="footnote" id="mode-about"></p>
+      <ul class="group"><li><label class="row switch" data-icon="globe"><span>Scout on this site<small id="site-says"></small></span><input type="checkbox" role="switch" id="site-on"></label></li></ul>
+      <ul class="group nav" id="settings-nav"></ul>
+      <p class="version"><span id="version"></span> <button type="button" class="btn link" id="check-update">Check for update</button></p>
+      <p class="footnote" id="update-text" hidden></p>
+    </div>
+
+    <section class="sub-page" data-sub="protection" data-title="Protection" data-icon="shield" data-about="Scams, trackers, cookies, links" hidden>
+      <ul class="group" id="group-guards">
+      </ul>
+      <p class="footnote">Trackers and ads are blocked before they load. Warnings about scams and impostors are always on.</p>
+      <details class="fold">
+      <summary><span>Every guard<small>One switch each</small></span></summary>
+      <ul class="group" id="guard-protective">
+      </ul>
+      </details>
+      <details class="fold" id="visible-fold">
+      <summary><span>What Scout shows on pages<small>Notes, marks and tools</small></span></summary>
+      <p class="intro" id="visible-note"></p>
+      <ul class="group" id="guard-visible">
+      </ul>
+      <table id="mode-table"></table>
+      <ul class="group" id="guard-always">
+      </ul>
+      </details>
+      <details class="fold" id="sites-fold">
+      <summary><span>Sites<small>Trusted, zapped and turned off</small></span></summary>
       <ul class="group">
-        <li class="row buttons"><span id="pause-status" class="grow"></span><button type="button" class="btn tonal small" id="pause">Pause</button></li>
         <li><label class="row switch"><span>Fingerprint defense here<small>Makes this browser harder to recognize from its graphics and sound. Can break some sites.</small></span><input type="checkbox" role="switch" id="farble"></label></li>
       </ul>
-      <p class="footnote">Pausing stops blocking and cookie handling here. Scam checks keep running.</p>
+      <h3 class="group-title" id="paused-head">Turned off</h3>
+      <ul class="group" id="paused-list">
+      </ul>
       <h3 class="group-title" id="zap-head">Zapped elements</h3>
-      <ul class="group" id="zap-list"></ul>
+      <ul class="group" id="zap-list">
+      </ul>
       <p class="footnote" id="zap-note">If one comes back, the site was probably redesigned. Zap it again.</p>
-      <h3 class="group-title">Trusted sites</h3>
-      <ul class="group" id="trusted-list"></ul>
+      <h3 class="group-title">Trusted</h3>
+      <ul class="group" id="trusted-list">
+      </ul>
       <p class="footnote">Trusted sites skip warnings. Trust lapses after a year, or if the domain changes hands.</p>
-      <h3 class="group-title">Backup</h3>
       <ul class="group">
         <li class="row buttons">
           <span class="grow">Trust and dismissals</span>
@@ -265,44 +296,64 @@
           <label class="btn tonal small">Import<input id="import" type="file" accept="application/json" hidden></label>
         </li>
       </ul>
+      </details>
     </section>
 
-    <section class="sub-page" data-sub="reading" data-title="Reading" data-icon="book" hidden>
-      <h3 class="group-title">Calm</h3>
-      <ul class="group" id="calm-toggles"></ul>
-      <h3 class="group-title">AI and feeds</h3>
+    <section class="sub-page" data-sub="reading" data-title="Reading" data-icon="book" data-about="Feeds, ratings, recipes, Daily Rothko" hidden>
+      <ul class="group">
+        <li><label class="row switch"><span>Calm feeds<small>Hides autoplay, badges and suggestions</small></span><input type="checkbox" role="switch" id="calm-all"></label></li>
+        <li><label class="row switch"><span>Hide AI posts<small>Only ones the platform labels</small></span><input type="checkbox" role="switch" id="ai-labels"></label></li>
+        <li><label class="row switch"><span>Skip sponsor reads<small>On YouTube. Asks SponsorBlock, never naming the video</small></span><input type="checkbox" role="switch" id="ev-skipSponsors"></label></li>
+        <li><label class="row switch"><span>Critics’ ratings<small>On streaming services</small></span><input type="checkbox" role="switch" id="ev-ratings"></label></li>
+        <li><label class="row switch"><span>Recipes first<small>The card, then the story</small></span><input type="checkbox" role="switch" id="ev-recipes"></label></li>
+        <li><label class="row switch"><span>Daily Rothko<small>A painting on every new tab, from the National Gallery of Art</small></span><input type="checkbox" role="switch" id="ev-rothko"></label></li>
+      </ul>
+      <details class="fold">
+      <summary><span>Feeds<small>What calm hides, AI results, a daily limit</small></span></summary>
+      <ul class="group" id="calm-toggles">
+      </ul>
       <ul class="group" id="feeds-list">
-        <li><label class="row switch"><span><span id="ai-labels-label">Hide AI-labeled posts</span><small id="ai-platforms" class="secondary"></small></span><input type="checkbox" role="switch" id="ai-labels"></label></li>
         <li><label class="row switch"><span>Fold AI-heavy search results</span><input type="checkbox" role="switch" id="slop-enabled"></label></li>
       </ul>
-
-      <h3 class="group-title">New tabs</h3>
+      <p class="footnote" id="ai-platforms"></p>
       <ul class="group">
-        <li><label class="row switch"><span>Daily Rothko<small>A different painting on every new tab. Each picture comes from the National Gallery of Art once, then stays on this computer. The Gallery sees your IP address and which painting.</small></span><input type="checkbox" role="switch" id="ev-rothko"></label></li>
-        <li class="row"><label class="grow" for="ev-rothkoEra">Paintings</label><select id="ev-rothkoEra"><option value="all">Every period</option><option value="abstract">Abstract, 1947 on</option></select></li>
+        <li class="row buttons"><span class="grow">For Calm and AI labels<small id="rules-status"></small></span><button type="button" class="btn tonal small" id="rules-refresh">Check now</button></li>
       </ul>
-
-      <h3 class="group-title">Search results</h3>
+      <p class="footnote warn" id="rule-rot" hidden></p>
+      </details>
+      <details class="fold">
+      <summary><span>Search and papers<small>Wikipedia first, full-size images</small></span></summary>
       <ul class="group">
         <li><label class="row switch"><span>Wikipedia first<small>Lifts the Wikipedia result to the top on Google, Bing, DuckDuckGo, Brave Search and Startpage.</small></span><input type="checkbox" role="switch" id="ev-wikiFirst"></label></li>
         <li class="row"><span class="grow">Wikipedia language<small>A code such as en, de, fr. Blank: whichever comes first.</small></span><input id="ev-wikiLang" class="short" maxlength="8" placeholder="any" aria-label="Preferred Wikipedia language"></li>
         <li class="row field stacked"><span>Other sites to move up<small>In order, separated by commas.</small></span><input id="ev-liftSites" placeholder="britannica.com, merriam-webster.com" aria-label="Other sites to lift"></li>
-        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed under Today.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
+        <li><label class="row switch"><span>Wikipedia card when none is listed<small>Sends your search to Wikipedia. Listed under This week.</small></span><input type="checkbox" role="switch" id="ev-wikiCard"></label></li>
         <li><label class="row switch"><span>“View image” on Google Images<small>A button on the opened picture that goes straight to the full-size file.</small></span><input type="checkbox" role="switch" id="ev-viewImage"></label></li>
+        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex. Listed under This week. Off: only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
       </ul>
-
-      <h3 class="group-title">Papers</h3>
-      <ul class="group">
-        <li><label class="row switch"><span>Look for free copies as papers open<small>Sends each paper’s DOI to OpenAlex. Listed under Today. Off: only when you ask.</small></span><input type="checkbox" role="switch" id="ev-paperAuto"></label></li>
-      </ul>
-
-      <h3 class="group-title">News sites</h3>
+      </details>
+      <details class="fold">
+      <summary><span>News and video<small>Bylines, plainer titles</small></span></summary>
       <ul class="group" id="news-list">
         <li><label class="row switch"><span>Bylines<small>Who wrote each story, where the front page leaves it out: the Times, AP, CNN, BBC, the Guardian, NPR and a dozen more. Read from each story’s own page, without your cookies.</small></span><input type="checkbox" role="switch" id="ev-bylines"></label></li>
         <li><label class="row switch"><span>Hide “min read”<small>The Times’ reading times under headlines.</small></span><input type="checkbox" role="switch" id="ev-nytHideTimes"></label></li>
       </ul>
-
-      <h3 class="group-title">Spoilers</h3>
+      <ul class="group" id="youtube-list">
+      </ul>
+      </details>
+      <details class="fold">
+      <summary><span>Ratings, recipes and paintings<small>Where they show, and how</small></span></summary>
+      <ul class="group">
+        <li><label class="row switch"><span>Ratings on other film pages<small>Letterboxd, JustWatch and other pages about one film or show.</small></span><input type="checkbox" role="switch" id="ev-ratingsEverywhere"></label></li>
+        <li class="row"><span class="grow">Show recipes as</span><select id="ev-recipeView" aria-label="Recipe view"><option value="card">The site’s own card</option><option value="clean">Scout’s clean card</option></select></li>
+        <li class="row"><label class="grow" for="ev-rothkoEra">Paintings</label><select id="ev-rothkoEra"><option value="all">Every period</option><option value="abstract">Abstract, 1947 on</option></select></li>
+      </ul>
+      <p class="footnote" id="ratings-source"></p>
+      <ul class="group" id="recipe-off">
+      </ul>
+      </details>
+      <details class="fold">
+      <summary><span>Spoilers<small>Hide what gives away a show</small></span></summary>
       <ul class="group">
         <li><label class="row switch"><span>Spoiler shield<small id="spoiler-status" class="secondary"></small></span><input type="checkbox" role="switch" id="spoiler-enabled"></label></li>
         <li class="row" id="spoiler-mode-row">
@@ -320,121 +371,91 @@
         <label>Also catch<input name="aliases" placeholder="Names, places"></label>
         <button type="submit" class="btn tonal small">Add</button>
       </form>
-      <h3 class="group-title">Hiding rules</h3>
-      <ul class="group">
-        <li class="row buttons"><span class="grow">For Calm and AI labels<small id="rules-status"></small></span><button type="button" class="btn tonal small" id="rules-refresh">Check now</button></li>
-      </ul>
-      <p class="footnote warn" id="rule-rot" hidden></p>
+      </details>
     </section>
 
-    <section class="sub-page" data-sub="streaming" data-title="Streaming and recipes" data-icon="film" hidden>
-      <h3 class="group-title">YouTube</h3>
-      <ul class="group" id="youtube-list">
-        <li><label class="row switch"><span>Skip sponsor reads<small>Times come from SponsorBlock, a volunteer database. It gets a 4-character code many videos share, never the video, and sees your IP address.</small></span><input type="checkbox" role="switch" id="ev-skipSponsors"></label></li>
-      </ul>
-      <h3 class="group-title">Ratings</h3>
+    <section class="sub-page" data-sub="saving" data-title="Saving" data-icon="save" data-about="PDFs, recordings, citations" hidden>
       <ul class="group">
-        <li><label class="row switch"><span>Ratings on streaming services<small>Rotten Tomatoes, Metacritic and IndieWire on Netflix, Prime Video, Disney+, HBO Max, Hulu, Apple TV, Paramount+ and Peacock.</small></span><input type="checkbox" role="switch" id="ev-ratings"></label></li>
-        <li><label class="row switch"><span>Ratings on other film pages<small>Letterboxd, JustWatch and other pages about one film or show.</small></span><input type="checkbox" role="switch" id="ev-ratingsEverywhere"></label></li>
-        <li class="row field"><span>OMDb key <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">Get one</a></span><input type="password" name="omdbKey" form="settings-form" id="omdb-key" autocomplete="off" spellcheck="false" aria-label="OMDb API key"><button type="button" class="btn link danger" id="omdb-clear" hidden>Clear saved key</button></li>
+        <li><label class="row switch"><span>Notarize PDFs<small>DigiCert signs the date and time. It gets a fingerprint, never the file</small></span><input type="checkbox" role="switch" id="ev-notarizePdf"></label></li>
+        <li><label class="row switch"><span>Notarize recordings<small>The same, for what you film</small></span><input type="checkbox" role="switch" id="ev-notarizeRecording"></label></li>
+        <li><label class="row switch"><span>Page details on PDFs<small>Title, date, address and page numbers in the margins</small></span><input type="checkbox" role="switch" id="ev-pageInfo"></label></li>
+        <li class="row"><span class="grow">Citation style</span><select id="ev-citeStyle" aria-label="Default citation style"></select></li>
       </ul>
-      <p class="footnote" id="ratings-source"></p>
-      <h3 class="group-title">Recipes</h3>
-      <ul class="group">
-        <li><label class="row switch"><span>Recipe filter<small>On a food blog, the recipe card comes first. Close it to read the page.</small></span><input type="checkbox" role="switch" id="ev-recipes"></label></li>
-        <li class="row"><span class="grow">Show recipes as</span><select id="ev-recipeView" aria-label="Recipe view"><option value="card">The site’s own card</option><option value="clean">Scout’s clean card</option></select></li>
-      </ul>
-      <ul class="group" id="recipe-off"></ul>
-    </section>
-
-    <section class="sub-page" data-sub="capture" data-title="Capture" data-icon="camera" hidden>
+      <details class="fold">
+      <summary><span>Fine-tune<small>Page size, file types, archive links</small></span></summary>
       <ul class="group">
         <li class="row"><span class="grow">Page as PDF</span><select id="ev-pdf" aria-label="PDF layout"><option value="single">One long page</option><option value="letter">Letter pages</option><option value="a4">A4 pages</option></select></li>
-        <li><label class="row switch"><span>Add page info to PDFs<small>Title, date, address and page numbers in the margins.</small></span><input type="checkbox" role="switch" id="ev-pageInfo"></label></li>
         <li><label class="row switch"><span>Load the whole page first<small>Scrolls through once so lazy images appear in the capture.</small></span><input type="checkbox" role="switch" id="ev-lazyLoad"></label></li>
         <li class="row"><span class="grow">Full page as</span><select id="ev-image" aria-label="Image format"><option value="png">PNG</option><option value="jpeg">JPEG (smaller)</option></select></li>
         <li><label class="row switch"><span>Record as MP4 when Chrome can<small>Otherwise WebM. Either can be made into a GIF.</small></span><input type="checkbox" role="switch" id="ev-mp4"></label></li>
       </ul>
-      <p class="footnote">Chrome shows a “started debugging this browser” bar during a full-page capture. That’s Scout, and it goes when the capture ends.</p>
       <ul class="group">
-        <li class="row buttons"><span class="grow">Keyboard shortcuts</span><button type="button" class="btn tonal small" id="shortcuts">Open</button></li>
-      </ul>
-    </section>
-
-    <!-- research-tools -->
-    <section class="sub-page" data-sub="research" data-title="Citations and archive" data-icon="quote" hidden>
-      <ul class="group">
-        <li class="row"><span class="grow">Citation style</span><select id="ev-citeStyle" aria-label="Default citation style"></select></li>
         <li><label class="row switch"><span>Archive links in citations and tables<small>Archive and cite, and Grab table, ask the Internet Archive for a fresh copy and add its link. Sends the page’s address there.</small></span><input type="checkbox" role="switch" id="ev-citeArchive"></label></li>
         <li><label class="row switch"><span>Archive history when the panel opens<small>First archived, how many versions, last copy. Sends each page’s address to the Internet Archive as you open the panel on it.</small></span><input type="checkbox" role="switch" id="ev-waybackAuto"></label></li>
       </ul>
-    </section>
-    <!-- /research-tools -->
-
-    <section class="sub-page" data-sub="privacy" data-title="Privacy" data-icon="eye" hidden>
       <ul class="group">
-        <li><label class="row switch"><span>Research mode<small>For reading up on people who may check who visits. Makes you harder to recognize, forgets each site when you close it, and hides which page you came from.</small></span><input type="checkbox" role="switch" id="research"></label></li>
+        <li class="row buttons"><span class="grow">Keyboard shortcuts</span><button type="button" class="btn tonal small" id="shortcuts">Open</button></li>
       </ul>
-      <p class="footnote" id="research-status">Sites still see your IP address. A VPN or Tor hides it.</p>
-      <ul class="group" id="guard-optin"></ul>
+      <p class="footnote">Chrome shows a “started debugging this browser” bar while it makes a PDF. That’s Scout, and it goes when the file is saved.</p>
+      </details>
     </section>
 
-    <section class="sub-page" data-sub="ai" data-title="AI and keys" data-icon="key" hidden>
-      <form id="settings-form">
-        <h3 class="group-title">Claude</h3>
-        <ul class="group">
-          <li class="row field"><span>API key</span><input type="password" name="apiKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Anthropic API key"></li>
-          <li><label class="row switch"><span>Forget the key when Chrome closes</span><input type="checkbox" role="switch" name="keyInSession"></label></li>
-          <li class="row"><span class="grow">Spent</span><span id="spend" class="value"></span></li>
-        </ul>
-        <h3 class="group-title">Page checks</h3>
-        <ul class="group">
-          <li><label class="row switch"><span>Ask Claude about uncertain pages<small class="secondary">Logins and payments Scout can’t settle on this device.</small></span><input type="checkbox" role="switch" name="cloud"></label></li>
-          <li class="row buttons"><span id="nano" class="grow"></span><button type="button" class="btn tonal small" id="nano-download" hidden>Download</button></li>
-        </ul>
-        <h3 class="group-title">Adobe image lookup</h3>
-        <ul class="group">
-          <li class="row field"><span>Adobe key</span><input type="password" name="adobeKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Adobe Content Authenticity key"></li>
-        </ul>
-        <p class="footnote">Optional. When a site strips an image’s Content Credentials, a watermark can bring them back. Adobe gets a small copy of the image.</p>
-        <h3 class="group-title">Models</h3>
-        <ul class="group">
-          <li class="row"><span class="grow">Quick checks<small>Page checks, spoilers, fine print</small></span><select name="quickModel" aria-label="Model for quick checks"></select></li>
-          <li class="row"><span class="grow">Close reading<small>Ask Claude, comment threads</small></span><select name="deepModel" aria-label="Model for close reading"></select></li>
-        </ul>
-        <h3 class="group-title">Daily limits</h3>
-        <ul class="group">
-          <li class="row"><span class="grow">Page checks</span><input type="number" name="dailyCap" min="0" step="1" aria-label="Daily page checks"></li>
-          <li class="row"><span class="grow">Spoiler checks</span><input type="number" name="spoilerCap" min="0" step="1" aria-label="Daily spoiler checks"></li>
-        </ul>
-        <p class="footnote" id="saved" role="status"></p>
-      </form>
-    </section>
-
-
-
-    <section class="sub-page" data-sub="chrome" data-title="Chrome and extensions" data-icon="chrome" hidden>
+    <section class="sub-page" data-sub="privacy" data-title="Privacy" data-icon="lock" data-about="Cookies, research mode, other extensions" hidden>
+      <ul class="group" id="guard-optin">
+      </ul>
       <ul class="group">
-        <li class="row buttons"><span id="chrome" class="grow"></span><button type="button" class="btn tonal small" id="chrome-settings">Open</button></li>
+        <li><label class="row switch"><span>Research mode<small>For reading up on people who may check who visits. Harder to recognize, and forgets each site as you close it</small></span><input type="checkbox" role="switch" id="research"></label></li>
+      </ul>
+      <p class="footnote" id="research-status"></p>
+      <ul class="group">
         <li class="row buttons"><span class="grow">Sites allowed to send you notifications</span><button type="button" class="btn tonal small" id="notify-settings">Review</button></li>
       </ul>
-      <h3 class="group-title">Extensions that can read your pages</h3>
-      <ul class="group" id="extensions"></ul>
-      <h3 class="group-title">Toolbar icon</h3>
+      <details class="fold">
+      <summary><span>Other extensions<small>Which ones can read your pages</small></span></summary>
+      <ul class="group" id="extensions">
+      </ul>
+      <ul class="group">
+        <li class="row buttons"><span id="chrome" class="grow"></span><button type="button" class="btn tonal small" id="chrome-settings">Open</button></li>
+      </ul>
+      </details>
+      <details class="fold">
+      <summary><span>Toolbar icon<small>Its color</small></span></summary>
       <ul class="group">
         <li class="row"><span class="grow">Icon color</span><select id="icon-scheme" aria-label="Toolbar icon color"><option value="dark">For a dark toolbar</option><option value="light">For a light toolbar</option><option value="auto">Follow web pages’ light or dark mode</option></select></li>
       </ul>
+      </details>
+    </section>
+
+    <section class="sub-page" data-sub="keys" data-title="Keys" data-icon="key" data-about="Claude, Adobe, ratings" hidden>
+      <form id="settings-form">
+      <ul class="group">
+        <li class="row field"><span>Claude<small>Fine print, uncertain pages, comment threads</small></span><input type="password" name="apiKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Anthropic API key"></li>
+        <li class="row field"><span>OMDb<small>Critics’ ratings that stay current</small></span><span class="get"><a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">Get one</a></span><input type="password" name="omdbKey" form="settings-form" id="omdb-key" autocomplete="off" spellcheck="false" aria-label="OMDb API key"><button type="button" class="btn link danger" id="omdb-clear" hidden>Clear saved key</button></li>
+        <li class="row field"><span>Adobe<small>Image history, when a site strips it. Adobe gets a small copy of the image</small></span><input type="password" name="adobeKey" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Adobe Content Authenticity key"></li>
+      </ul>
+      <ul class="group">
+        <li><label class="row switch"><span>Ask Claude about uncertain pages<small class="secondary">Logins and payments Scout can’t settle on this device.</small></span><input type="checkbox" role="switch" name="cloud"></label></li>
+        <li class="row"><span class="grow">Spent</span><span id="spend" class="value"></span></li>
+      </ul>
+      <p class="footnote" id="saved" role="status"></p>
+      <details class="fold">
+      <summary><span>Fine-tune<small>Models, daily limits, on-device checks</small></span></summary>
+      <ul class="group">
+        <li><label class="row switch"><span>Forget the key when Chrome closes</span><input type="checkbox" role="switch" name="keyInSession"></label></li>
+        <li class="row buttons"><span id="nano" class="grow"></span><button type="button" class="btn tonal small" id="nano-download" hidden>Download</button></li>
+      </ul>
+      <ul class="group">
+        <li class="row"><span class="grow">Quick checks<small>Page checks, spoilers, fine print</small></span><select name="quickModel" aria-label="Model for quick checks"></select></li>
+        <li class="row"><span class="grow">Close reading<small>Comment threads</small></span><select name="deepModel" aria-label="Model for close reading"></select></li>
+      </ul>
+      <ul class="group">
+        <li class="row"><span class="grow">Page checks</span><input type="number" name="dailyCap" min="0" step="1" aria-label="Daily page checks"></li>
+        <li class="row"><span class="grow">Spoiler checks</span><input type="number" name="spoilerCap" min="0" step="1" aria-label="Daily spoiler checks"></li>
+      </ul>
+      </details>
+      </form>
     </section>
   </main>
-
-  <!-- What just happened, above the controls on every screen. -->
-  <div class="status" role="status"><p id="tool-status"></p><p id="capture-status"></p><p id="research-tool-status"></p></div>
-
-  <!-- THE SEATS: eight controls that never move. On the desk they're spread
-       out; when something else needs the room they fold to a row, in order.
-       Built in layout.js. -->
-  <footer id="seats"></footer>
-  <nav id="dock" aria-label="Scout" hidden></nav>
 
   <script type="module" src="panel.js"></script>
 </body>

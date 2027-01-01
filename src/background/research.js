@@ -581,9 +581,13 @@ export function installResearch({ handlers }) {
     },
     // The chips Scout shows on a page (src/content/chips.js). Each acts on the
     // tab that asked, and only on a click there.
-    async pageChip({ tool }, sender) {
+    async pageChip({ tool, href }, sender) {
       const tabId = sender?.tab?.id;
       if (tabId == null || sender.frameId !== 0) throw new Error('Not from a page.');
+      if (tool === 'clean') {
+        const r = await cleanLink(String(href ?? ''), { short: true });
+        return { url: r.url, tracked: Boolean(r.unwrapped || r.amp || r.removed.length) };
+      }
       const style = (await everyday()).citeStyle ?? 'chicago-note';
       if (tool === 'grab') return handlers.grabStart({ tabId, fromMenu: true });
       if (tool === 'cite') return { item: await citeItem(tabId), style };

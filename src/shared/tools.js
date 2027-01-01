@@ -1,73 +1,58 @@
-// Every tool in the panel, in one place: what it's called, what it does in a
-// line, its shortcut, and exactly what leaves the browser when you use it.
-// The panel builds its drawers and Find from this list, so a new tool is one
-// entry here plus its click handler in panel.js.
+// Every tool, in one place: what it's called, what it does in a line, its
+// shortcut, and exactly what leaves the browser when you use it. The panel's
+// All tools screen is built from this list, so a new tool is one entry here
+// plus its click handler.
 //
 // sends.kind: 'local' never leaves this device; 'out' goes to a named
 // service; 'ai' goes to Claude, which costs money and sends page content.
+// on: the thing you point at on a page for the tool to come to you.
 
-export const CAPTURE_SCOPES = [
-  ['tab', 'Capture this tab'],
-  ['screen', 'Capture your screen'],
-  ['many', 'Capture many pages'],
-];
-
+// key, name, what it's for, color, and how wide it is on a ten-column grid.
 export const TOOL_GROUPS = [
-  ['capture', 'Capture'],
-  ['understand', 'Understand'],
-  ['keep', 'Keep'],
-  ['fix', 'Fix the page'],
-  ['design', 'Design'],
+  ['capture', 'Capture', '', 'solid', 5],
+  ['keep', 'Keep', '', 'teal', 5],
+  ['check', 'Check', 'who made it, and is it real', 'violet', 10],
+  ['fix', 'Fix', 'the page itself', 'sky', 6],
+  ['design', 'Design', '', 'plum', 4],
+  ['page', 'On the page', 'these come to you when you point at', 'sky', 10],
 ];
 
-const local = { kind: 'local', text: 'On device' };
+const local = { kind: 'local' };
+const out = (to) => ({ kind: 'out', to });
 
 export const TOOLS = [
-  // Capture leads. Each says whose pixels it takes: this tab, your screen,
-  // or many pages at once. The Capture seat repeats the last one.
-  { id: 'cap-area', bar: 'Capture an area', group: 'capture', scope: 'tab', icon: 'crop', label: 'Area', about: 'Drag an area or click an element, then edit, copy or save', shortcut: 'Alt+Shift+C', sends: local },
-  { id: 'cap-full', bar: 'Capture the full page', group: 'capture', scope: 'tab', icon: 'fullpage', label: 'Full page', about: 'The whole page, top to bottom, as one image', sends: local },
-  { id: 'cap-visible', bar: 'Capture what’s visible', group: 'capture', scope: 'tab', icon: 'visible', label: 'Visible part', about: 'What fits in the window now', sends: local },
-  { id: 'cap-pdf', bar: 'Save as PDF', group: 'capture', scope: 'tab', icon: 'pdf', label: 'Page as PDF', about: 'The whole page as one PDF', shortcut: 'Alt+Shift+S', sends: local },
-  { id: 'rec-tab', bar: 'Record this tab', group: 'capture', scope: 'tab', icon: 'rec', label: 'Record this tab', about: 'Video of this tab, with its sound', shortcut: 'Alt+Shift+R', sends: local },
-  { id: 'cap-screen', bar: 'Capture a window', group: 'capture', scope: 'screen', icon: 'monitor', label: 'Window or screen', about: 'A still of another app or your whole screen, then crop', sends: local },
-  { id: 'rec-screen', bar: 'Record a window', group: 'capture', scope: 'screen', icon: 'recscreen', label: 'Record window or screen', about: 'Video of another app or your whole screen', sends: local },
-  { id: 'cap-tabs', bar: 'Save tabs as one PDF', group: 'capture', scope: 'many', icon: 'stack', label: 'All tabs as one PDF', about: 'Every tab in this window, joined', sends: local },
-  { id: 'cap-list-open', bar: 'Save links as PDFs', group: 'capture', scope: 'many', icon: 'list', label: 'Links as PDFs', about: 'Paste up to 50 addresses', sends: { kind: 'out', text: 'Opens each address', to: 'Each site' } },
+  { id: 'cap-pdf', group: 'capture', icon: 'pdf', label: 'Tab to PDF', about: 'Saves the whole page as one PDF, with its address and date.', shortcut: 'Alt+Shift+S', sends: local },
+  { id: 'rec-area', group: 'capture', icon: 'crop', label: 'Record area', about: 'Films the part of the page you draw a box around, or takes its picture.', shortcut: 'Alt+Shift+R', sends: local },
 
-  { id: 'investigate', group: 'understand', icon: 'spark', label: 'Ask Claude about this page', about: 'Investigate: a careful read for scams and tricks', sends: { kind: 'ai', text: 'Page text to Claude', to: 'Claude' } },
-  { id: 'page-check', group: 'understand', icon: 'scan', label: 'Check every image', about: 'Content Credentials in all the images and videos here', sends: { kind: 'out', text: 'Fetches the page’s own files again', to: 'This site' } },
-  { id: 'fine-print', group: 'understand', icon: 'doc', label: 'Read the fine print', about: 'Privacy policy and terms, quoted', sends: { kind: 'ai', text: 'Policy text to Claude', to: 'Claude' } },
-  { id: 'outlet-lookup', group: 'understand', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding, leaning', sends: { kind: 'out', text: 'Domain to Wikidata', to: 'Wikidata' } },
-  { id: 'earliest-check', group: 'understand', icon: 'history', label: 'First archived copy', about: 'The earliest saved copy against the page now', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
-  { id: 'archive-open', group: 'understand', icon: 'versions', label: 'All archived copies', about: 'Every saved copy, and a rescue for dead links', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
-  { id: 'transcript-open', group: 'understand', icon: 'film', label: 'Transcript', about: 'Searchable, with timestamps and key moments', sends: { kind: 'ai', text: 'Key moments to Claude, or on device', to: 'Claude, optional' } },
+  { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite', about: 'A citation in your style. You can add an archived link. Looks up a DOI if the page has one.', sends: local },
+  { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'Fetches a story or post once a day for 90 days, and tells you what changed.', sends: out('this site, daily') },
 
-  { id: 'free-copy', group: 'understand', icon: 'unlock', label: 'Find free copy', about: 'A legal, free version of this paper, from a journal, archive or university', sends: { kind: 'out', text: 'The paper’s DOI to OpenAlex', to: 'OpenAlex' } },
-  { id: 'tech-scan', group: 'understand', icon: 'layers', label: 'What it’s built with', about: 'Platform, add-ons, trackers, servers, and shops it shares IDs with', sends: local },
+  { id: 'outlet-lookup', group: 'check', icon: 'who', label: 'Who runs this?', about: 'Owner, country, founding and leaning.', sends: out('Wikidata') },
+  { id: 'page-check', group: 'check', icon: 'scan', label: 'Image origins', about: 'Reads the labels inside the page’s own pictures and videos: camera, AI or edited.', sends: out('this site') },
+  { id: 'fine-ask', group: 'check', icon: 'doc', label: 'Fine print', about: 'The privacy policy and terms, in plain words, with quotes.', sends: { kind: 'ai', to: 'Claude' } },
+  { id: 'archive-open', group: 'check', icon: 'versions', label: 'Earlier versions', about: 'Archived copies, and what changed since the first.', sends: out('the Internet Archive') },
+  { id: 'tech-scan', group: 'check', icon: 'layers', label: 'Built with', about: 'The software, trackers and servers behind the site.', sends: local },
 
-  { id: 'video-save', group: 'keep', icon: 'save', label: 'Save video', about: 'The best version as one file, with its source and date', sends: { kind: 'out', text: 'Fetches the video from the site again', to: 'This site' } },
-  { id: 'grab-open', group: 'keep', icon: 'grid', label: 'Grab table', about: 'Any table or list to a CSV, with its source', sends: { kind: 'out', text: 'Address to Internet Archive, if you keep the link', to: 'Archive, optional' } },
-  { id: 'cite-open', group: 'keep', icon: 'quote', label: 'Cite', about: 'Edit it, pick a style, add it to your list', sends: { kind: 'out', text: 'Only a DOI, if there is one', to: 'DOI lookup' } },
-  { id: 'cite', group: 'keep', icon: 'archive', label: 'Archive and cite', about: 'Copies a citation with an archived link, in one step', sends: { kind: 'out', text: 'Address to Internet Archive', to: 'Archive' } },
-  { id: 'evidence', group: 'keep', icon: 'seal', label: 'Save evidence', about: 'The page, a screenshot and a web archive, signed and timestamped', sends: { kind: 'out', text: 'A hash to DigiCert', to: 'DigiCert' } },
-  { id: 'watch', group: 'keep', icon: 'clock', label: 'Watch for edits', about: 'A story’s words, or a post’s AI label, daily for 90 days', sends: { kind: 'out', text: 'Daily fetch, no cookies', to: 'The site, daily' } },
+  { id: 'zap-open', group: 'fix', icon: 'zap', label: 'Zap', about: 'Click something on the page to hide it for good.', sends: local },
+  { id: 'xray', group: 'fix', icon: 'xray', label: 'What changed', about: 'Outlines everything Scout blocked, hid or marked.', shortcut: 'Alt+Shift+X', sends: local },
+  { id: 'peek', group: 'fix', icon: 'eye', label: 'Without Scout', about: 'Reloads the page as it comes, for five minutes.', sends: local },
 
-  { id: 'xray', group: 'fix', icon: 'xray', label: 'Mark Scout’s changes', about: 'Outline what Scout blocked, hid or marked on the page', shortcut: 'Alt+Shift+X', sends: local },
-  { id: 'zap-open', group: 'fix', icon: 'zap', label: 'Zap an element', about: 'Click anything to hide it on this site for good', sends: local },
-  { id: 'clean-copy', group: 'fix', icon: 'link', label: 'Copy clean link', about: 'Without tracking parameters', sends: local },
-  { id: 'peek', group: 'fix', icon: 'eye', label: 'Reload without Scout', about: 'For five minutes, to see if Scout broke something', sends: local },
+  { id: 'color-pick', group: 'design', icon: 'dropper', label: 'Color', about: 'Copies any color on your screen.', sends: local },
+  { id: 'font-find', group: 'design', icon: 'type', label: 'Font', about: 'Names the type you point at, with its size and source.', sends: local },
 
-  { id: 'color-pick', group: 'design', icon: 'dropper', label: 'Pick a color', about: 'Any pixel on your screen, copied as hex', sends: local },
-  { id: 'font-find', group: 'design', icon: 'type', label: 'Find a font', about: 'Point at text to see its face, size and source', sends: local },
+  { id: 'video-save', group: 'page', on: 'a video', icon: 'save', label: 'Save video', about: 'The best version, as one file.', sends: out('this site') },
+  { id: 'transcript-open', group: 'page', on: 'a video', icon: 'film', label: 'Transcript', about: 'What was said, with times. Key moments go to Claude only if you ask.', sends: local },
+  { id: 'grab-open', group: 'page', on: 'a table', icon: 'grid', label: 'Grab table', about: 'Any table or list, as a spreadsheet file. You can add an archived link.', sends: local },
+  { id: 'free-copy', group: 'page', on: 'a paper', icon: 'unlock', label: 'Free copy', about: 'A legal, free version of this paper.', sends: out('OpenAlex') },
+  { id: 'clean-copy', group: 'page', on: 'tracked link', icon: 'link', label: 'Clean link', about: 'Copies this page’s address without the tracking.', sends: local },
 ];
 
 // Stroke icons on a 16-unit grid, drawn with currentColor.
 export const ICONS = {
   pdf: '<path d="M4 1.8h5.2L12 4.6v9.6H4z"/><path d="M6 11h4"/>',
-  camera: '<path d="M2 5h2.5L6 3h4l1.5 2H14v8H2z"/><circle cx="8" cy="8.8" r="2.3"/>',
+
   crop: '<path d="M4 1.5V12h10.5M1.5 4H12v10.5"/>',
-  rec: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.4" class="fill"/>',
+
   spark: '<path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12"/>',
   doc: '<path d="M4 1.8h5.2L12 4.6v9.6H4z"/><path d="M6 8h4M6 10.5h4"/>',
   who: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/>',
@@ -79,7 +64,6 @@ export const ICONS = {
   clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.4 1.6"/>',
   xray: '<rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 8h12M8 2v12" stroke-dasharray="1.5 1.5"/>',
   eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
-  device: '<rect x="2.5" y="3" width="11" height="7.5" rx="1"/><path d="M1 13h14"/>',
   up: '<path d="M5 11 11 5M6 5h5v5"/>',
   close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   chev: '<path d="M6 3.5 10.5 8 6 12.5"/>',
@@ -90,8 +74,6 @@ export const ICONS = {
   book: '<path d="M2 3.5c2.4-.8 4.3-.5 6 .8 1.7-1.3 3.6-1.6 6-.8v9.4c-2.4-.8-4.3-.5-6 .8-1.7-1.3-3.6-1.6-6-.8zM8 4.3v9.4"/>',
   film: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 3v10M11 3v10M2 6.3h3M11 6.3h3M2 9.7h3M11 9.7h3"/>',
   key: '<circle cx="5" cy="10.5" r="2.8"/><path d="M7 8.5 13.5 2M11 4.5l1.8 1.8"/>',
-  heart: '<path d="M8 13.5S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.5-6 7.5z"/>',
-  puzzle: '<path d="M3 4h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3H9a1.5 1.5 0 1 0-3 0H3z"/>',
   chrome: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.4"/><path d="M8 5.6h5.6M5.9 9.2 3.1 4.4M10.1 9.2l-2.8 4.8"/>',
   quote: '<path d="M3 9.5h3.5V13H3zM3 9.5C3 6.5 4.2 4.6 6.5 3.5M9.5 9.5H13V13H9.5zM9.5 9.5c0-3 1.2-4.9 3.5-6"/>',
   zap: '<path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z"/>',
@@ -101,13 +83,12 @@ export const ICONS = {
   grid: '<rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M2 6.4h12M2 9.7h12M6.4 6.4V13"/>',
   dropper: '<path d="M9.2 4.3l2.5 2.5M8.2 5.3l2.5 2.5-5.4 5.4H2.8v-2.5zM10 3.5l1.2-1.2a1.4 1.4 0 0 1 2.5 1.6L12.5 6"/>',
   type: '<path d="M3 13 7 3h1.4l4 10M4.5 9.6h6.4"/>',
-  fullpage: '<path d="M4 1.5h8v13H4z"/><path d="M8 4.5v6M5.8 8.3 8 10.5l2.2-2.2"/>',
-  visible: '<rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M4.5 6h7v4h-7z" stroke-dasharray="1.6 1.4"/>',
-  monitor: '<rect x="1.5" y="2.5" width="13" height="9" rx="1"/><path d="M5.5 14h5M8 11.5V14"/>',
-  recscreen: '<rect x="1.5" y="2.5" width="13" height="9" rx="1"/><path d="M5.5 14h5M8 11.5V14"/><circle class="fill" cx="8" cy="7" r="2"/>',
-  stack: '<rect x="4.5" y="4.5" width="9.5" height="9.5" rx="1"/><path d="M2 11.5V3a1 1 0 0 1 1-1h8.5"/>',
-  list: '<path d="M6 4h8M6 8h8M6 12h8"/><circle class="fill" cx="2.8" cy="4" r="1"/><circle class="fill" cx="2.8" cy="8" r="1"/><circle class="fill" cx="2.8" cy="12" r="1"/>',
+
   unlock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.6a2.5 2.5 0 0 1 4.8-1"/>',
+  sliders: '<path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="2"/><circle cx="6" cy="11.5" r="2"/>',
+  tiles: '<rect x="2" y="2" width="5" height="5" rx="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.3"/>',
+  check: '<path d="M3 8.5 6.5 12 13 4.5"/>',
+  moon: '<path d="M10.8 2.6a5.8 5.8 0 1 0 2.9 8.3 5 5 0 0 1-2.9-8.3Z"/>',
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
 };
 

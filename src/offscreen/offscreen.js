@@ -265,39 +265,132 @@ function pickMime(preferMp4) {
   return options.find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
 }
 
-async function recStart({ streamId, mp4, audio = true, meta = {} }) {
+// The tab's stream is opened as you press Record area, because Chrome's ID for
+// it lasts a few seconds and drawing a box can take longer. It's let go if you
+// cancel, or after two minutes.
+let ready = null; // { stream, last, emit, timer }
+
+async function recReady({ streamId }) {
   if (recording) throw new Error('Already recording.');
+  await recCancel();
   const source = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: audio ? { mandatory: source } : false,
+    audio: { mandatory: source },
     video: { mandatory: { ...source, maxWidth: 3840, maxHeight: 2160, maxFrameRate: 30 } },
   });
-  let ctx = null;
-  if (stream.getAudioTracks().length) {
-    ctx = new AudioContext();
-    ctx.createMediaStreamSource(stream).connect(ctx.destination);
-  }
+  // Capturing a tab takes its sound away from you; this plays it back.
+  const ctx = stream.getAudioTracks().length ? new AudioContext() : null;
+  ctx?.createMediaStreamSource(stream).connect(ctx.destination);
+  const mine = (ready = { stream, ctx, last: null, emit: null });
+  mine.timer = setTimeout(() => ready === mine && recCancel(), 125_000);
+  // Read from the start, so a still page has a frame to begin with.
+  const reader = new MediaStreamTrackProcessor({ track: stream.getVideoTracks()[0] }).readable.getReader();
+  (async () => {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      mine.last?.close();
+      mine.last = value;
+      mine.emit?.(value);
+    }
+    mine.last?.close();
+    mine.last = null;
+  })().catch(() => {});
+  return true;
+}
+
+function release({ stream, ctx, timer }) {
+  clearTimeout(timer);
+  stream.getTracks().forEach((t) => t.stop());
+  ctx?.close();
+}
+async function recCancel() {
+  if (ready) release(ready);
+  ready = null;
+  return true;
+}
+
+// Only the area you drew, cut from each frame of the tab. The box stays where
+// it was in the window while the page scrolls under it.
+function cutTo(area, from) {
+  const track = new MediaStreamTrackGenerator({ kind: 'video' });
+  const writer = track.writable.getWriter();
+  let canvas = null;
+  let pen = null;
+  let scale = 1;
+  let at = 0; // the newest frame's timestamp, and when it was written
+  let wrote = 0;
+  const send = (timestamp) => {
+    at = Math.max(at + 1, timestamp);
+    wrote = performance.now();
+    writer.write(new VideoFrame(canvas, { timestamp: at })).catch(() => {});
+  };
+  from.emit = (frame) => {
+    if (!canvas) {
+      // Frames are the window's size in real pixels, or less on a huge screen.
+      scale = Math.min(frame.displayWidth / area.viewportWidth, frame.displayHeight / area.viewportHeight);
+      // Chrome can send more detail than the screen shows; the file keeps the screen's.
+      const size = Math.min(scale, Math.max(1, area.dpr || 1));
+      const even = (n) => Math.max(16, Math.round((n * size) / 2) * 2);
+      canvas = new OffscreenCanvas(even(area.width), even(area.height));
+      pen = canvas.getContext('2d', { alpha: false });
+    }
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(frame, area.x * scale, area.y * scale, area.width * scale, area.height * scale, 0, 0, canvas.width, canvas.height);
+    send(frame.timestamp);
+  };
+  if (from.last) from.emit(from.last);
+  // A page that isn't moving sends nothing, and the video would end early.
+  const still = setInterval(() => canvas && performance.now() - wrote > 400 && send(at + (performance.now() - wrote) * 1000), 500);
+  return { track, stop: () => (clearInterval(still), (from.emit = null), writer.close().catch(() => {})) };
+}
+
+async function recStart({ area, mp4, notarize = false, meta = {} }) {
+  if (recording) throw new Error('Already recording.');
+  if (!ready) throw new Error('The tab was let go. Press Record area again.');
+  const from = ready;
+  ready = null;
+  clearTimeout(from.timer);
+  const cut = cutTo(area, from);
   const mimeType = pickMime(mp4);
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const recorder = new MediaRecorder(new MediaStream([cut.track, ...from.stream.getAudioTracks()]), { mimeType, videoBitsPerSecond: 6_000_000 });
   const chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((resolve) => {
     recorder.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      ctx?.close();
+      const { started, pausedAt, pausedFor } = recording;
+      cut.stop();
+      release(from);
       const blob = new Blob(chunks, { type: recorder.mimeType || mimeType });
-      const id = await putClip({ blob, kind: 'video', mime: blob.type, duration: (Date.now() - started) / 1000, ...meta });
+      const id = await putClip({ blob, kind: 'video', mime: blob.type, duration: ((pausedAt || Date.now()) - started - pausedFor) / 1000, ...meta });
       recording = null;
-      chrome.runtime.sendMessage({ type: 'recordingSaved', id, tabId: meta.tabId }).catch(() => {});
+      // The hash and a link to the file, for the worker to have notarized.
+      const file = notarize ? { hash: [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))], href: URL.createObjectURL(blob), ext: blob.type.includes('mp4') ? 'mp4' : 'webm' } : null;
+      if (file) setTimeout(() => URL.revokeObjectURL(file.href), 300_000);
+      chrome.runtime.sendMessage({ type: 'recordingSaved', id, tabId: meta.tabId, url: meta.url, title: meta.title, file }).catch(() => {});
       resolve(id);
     };
   });
   // The tab closed or navigated somewhere capture can't follow.
-  stream.getVideoTracks()[0].addEventListener('ended', () => recorder.state !== 'inactive' && recorder.stop());
+  from.stream.getVideoTracks()[0].addEventListener('ended', () => recorder.state !== 'inactive' && recorder.stop());
   const started = Date.now();
+  recording = { recorder, done, started, pausedAt: 0, pausedFor: 0 };
   recorder.start(1000);
-  recording = { recorder, done, started };
   return { mime: recorder.mimeType || mimeType, started };
+}
+
+async function recPause() {
+  if (!recording) return null;
+  const { recorder } = recording;
+  if (recorder.state === 'recording') {
+    recorder.pause();
+    recording.pausedAt = Date.now();
+  } else if (recorder.state === 'paused') {
+    recorder.resume();
+    recording.pausedFor += Date.now() - recording.pausedAt;
+    recording.pausedAt = 0;
+  }
+  return recStatus();
 }
 
 async function recStop() {
@@ -308,7 +401,7 @@ async function recStop() {
 }
 
 async function recStatus() {
-  return recording ? { started: recording.started } : null;
+  return recording ? { started: recording.started, pausedAt: recording.pausedAt, pausedFor: recording.pausedFor } : null;
 }
 
 // Transcript key points with Chrome's on-device Summarizer (Gemini Nano).
@@ -390,7 +483,7 @@ async function decode(blob, kind) {
 // Saving a video, with Mediabunny, loaded the first time you save one.
 const video = (op) => async (args) => (await import('../../dist/video.js'))[op](args);
 
-const ops = { convertImage, videoStart: video('videoStart'), videoCancel: video('videoCancel'), videoClear: video('videoClear'), readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recStart, recStop, recStatus };
+const ops = { convertImage, videoStart: video('videoStart'), videoCancel: video('videoCancel'), videoClear: video('videoClear'), readMedia, readWatermark, recoverCredentials, claude, nanoAvailability, nanoPrompt, nanoSummarize, readImage, fetchText, storySnapshot, recReady, recCancel, recStart, recPause, recStop, recStatus };
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.target !== 'offscreen' || !ops[message.op]) return false;

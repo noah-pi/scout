@@ -4,7 +4,7 @@
 // leaves out.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, startServer, visit } from './harness.js';
+import { LENDS_TABS, launch, startServer, visit } from './harness.js';
 
 const PIC = '<!doctype html><title>Pic</title><body style="margin:0"><div id="box" style="margin:100px;width:300px;height:200px;background:#3a6"></div><div style="height:3000px;background:linear-gradient(#fff,#36a)"></div>';
 
@@ -31,7 +31,7 @@ const TIPS_BLOG = `<!doctype html><title>Lentil soup</title><body>
 let server, browser;
 before(async () => {
   server = await startServer({ '/p': PIC, '/tips': TIPS_BLOG });
-  browser = await launch();
+  browser = await launch({ args: LENDS_TABS });
   await browser.context.grantPermissions(['clipboard-read', 'clipboard-write']);
 });
 after(async () => {
@@ -41,11 +41,11 @@ after(async () => {
 
 const sizeShown = (editor) => editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn
 
-test('an area stays on the page to adjust, then Enter takes it', async () => {
+test('an area stays on the page to adjust, then E opens it in the editor', async () => {
   const page = await visit(browser.context, `http://pic.example:${server.port}/p`, 800);
   const { tabId } = await browser.ext.tabState();
   const opened = browser.context.waitForEvent('page');
-  const pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
+  const pending = browser.ext.send({ type: 'handoff', tool: 'record', tabId });
   await page.waitForTimeout(500);
   await page.mouse.move(150, 150);
   await page.mouse.down();
@@ -61,7 +61,7 @@ test('an area stays on the page to adjust, then Enter takes it', async () => {
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('e');
   assert.ok((await pending).ok);
   const editor = await opened;
   await sizeShown(editor);
@@ -74,7 +74,7 @@ test('an area can run past the bottom of the screen; Save goes straight to Downl
   const page = await visit(browser.context, `http://pic.example:${server.port}/p`, 800);
   const { tabId } = await browser.ext.tabState();
   const vh = await page.evaluate(() => innerHeight);
-  const pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
+  const pending = browser.ext.send({ type: 'handoff', tool: 'record', tabId });
   await page.waitForTimeout(500);
   await page.mouse.move(100, 100);
   await page.mouse.down();
@@ -99,7 +99,7 @@ test('Copy from the picker: in place on a secure page, by way of the editor on a
   const page = await visit(browser.context, `http://pic.example:${server.port}/p`, 800);
   const { tabId } = await browser.ext.tabState();
   const opened = browser.context.waitForEvent('page');
-  const pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
+  const pending = browser.ext.send({ type: 'handoff', tool: 'record', tabId });
   await page.waitForTimeout(500);
   await page.mouse.click(250, 200); // the green box, whole
   await page.waitForTimeout(200);
@@ -121,7 +121,7 @@ test('Copy from the picker: in place on a secure page, by way of the editor on a
 
   // A secure page (localhost counts) copies in place, with no editor.
   const secure = await visit(browser.context, `http://localhost:${server.port}/p`, 800);
-  const again = browser.ext.send({ type: 'capture', tabId: (await browser.ext.tabState()).tabId, mode: 'area' });
+  const again = browser.ext.send({ type: 'handoff', tool: 'record', tabId: (await browser.ext.tabState()).tabId });
   await secure.waitForTimeout(500);
   await secure.mouse.move(100, 100);
   await secure.mouse.down();

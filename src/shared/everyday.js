@@ -10,7 +10,7 @@ export const EVERYDAY_DEFAULTS = {
   recipeView: 'card',
   ratings: true,
   ratingsEverywhere: false,
-  capture: { pdf: 'single', pageInfo: false, lazyLoad: true, image: 'png', mp4: true },
+  capture: { pdf: 'single', pageInfo: false, lazyLoad: true, image: 'png', mp4: true, notarizePdf: true, notarizeRecording: false },
   // Research tools.
   citeStyle: 'chicago-note',
   citeArchive: true,
@@ -50,6 +50,8 @@ export function cleanEveryday(value = {}) {
       lazyLoad: v.capture.lazyLoad !== false,
       image: v.capture.image === 'jpeg' ? 'jpeg' : 'png',
       mp4: v.capture.mp4 !== false,
+      notarizePdf: v.capture.notarizePdf !== false,
+      notarizeRecording: Boolean(v.capture.notarizeRecording),
     },
     citeStyle: CITE_STYLES.includes(v.citeStyle) ? v.citeStyle : 'chicago-note',
     citeArchive: v.citeArchive !== false,

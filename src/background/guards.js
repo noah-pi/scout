@@ -310,7 +310,7 @@ export function installGuards({ handlers, mergeFlags, reassess, atUrl, getShield
       record.publicKey = publicJwk;
       record.signature = await sign(canonical(record));
       const recordBytes = new TextEncoder().encode(JSON.stringify(record, null, 2));
-      const stamp = await timestamp(recordBytes);
+      const stamp = await timestamp(new Uint8Array(await crypto.subtle.digest('SHA-256', recordBytes)), { sent: 'a SHA-256 hash of the evidence record', reason: 'Timestamp for saved evidence' });
 
       const folder = `Scout evidence/${new URL(tab.url).hostname} ${capturedAt.replace(/[:.]/g, '-')}`;
       const save = (name, url) => {
@@ -691,8 +691,7 @@ const TSAS = [
   ['DigiCert', 'http://timestamp.digicert.com'],
   ['FreeTSA', 'https://freetsa.org/tsr'],
 ];
-async function timestamp(bytes) {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+export async function timestamp(hash, receipt) {
   const nonce = crypto.getRandomValues(new Uint8Array(8));
   const { tsaUrl } = await chrome.storage.local.get('tsaUrl');
   const errors = [];
@@ -702,7 +701,7 @@ async function timestamp(bytes) {
       const timer = setTimeout(() => ctrl.abort(), 15_000);
       const res = await fetch(url, { method: 'POST', body: timestampRequest(hash, nonce), headers: { 'content-type': 'application/timestamp-query' }, credentials: 'omit', signal: ctrl.signal });
       clearTimeout(timer);
-      await addReceipt({ service: new URL(url).hostname, sent: 'a SHA-256 hash of the evidence record', reason: 'Timestamp for saved evidence' });
+      await addReceipt({ service: new URL(url).hostname, ...receipt });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const token = new Uint8Array(await res.arrayBuffer());
       const read = readTimestampResponse(token, hash, nonce);
@@ -758,7 +757,7 @@ function safeHost(url) {
 async function sha256(bytes) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-function base64(bytes) {
+export function base64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);

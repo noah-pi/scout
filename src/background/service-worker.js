@@ -91,7 +91,7 @@ const ICONS = {
   dark: { 16: 'icons/dark/icon-16.png', 32: 'icons/dark/icon-32.png' },
 };
 // Light glyphs for a dark toolbar by default, since Scout's user is nearly
-// always in dark mode. Settings → Chrome can pick the light-toolbar set, or
+// always in dark mode. Settings → Privacy can pick the light-toolbar set, or
 // Automatic, which follows what pages report.
 let toolbarDark = null;
 let reportedDark = false;
@@ -900,7 +900,7 @@ const handlers = {
     return true;
   },
 
-  // What the page's own scripts did there, for the desk to say.
+  // What the page's own scripts did there, for the panel to say.
   async sponsorSkipped({ seconds }, sender) {
     if (!sender.tab) return;
     return updateTab(sender.tab.id, (s) => {

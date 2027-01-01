@@ -38,14 +38,22 @@ export function startServer(routes) {
   return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => server.close() })));
 }
 
+// Chrome only lends an extension a tab to record after a real click on it, which
+// a test can't make. This is Chrome's own switch for that; the ID follows from
+// the key in the manifest.
+const KEY = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url))).key;
+const ID = createHash('sha256').update(Buffer.from(KEY, 'base64')).digest('hex').slice(0, 32).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+export const LENDS_TABS = [`--allowlisted-extension-id=${ID}`];
+
 // extension and profile: a changed copy of Scout, or a profile set up beforehand.
-export async function launch({ extension = EXTENSION, profile = '' } = {}) {
+// args: more of Chrome's own switches.
+export async function launch({ extension = EXTENSION, profile = '', args = [] } = {}) {
   const context = await chromium.launchPersistentContext(profile, {
     headless: true,
     // Full Chromium in new headless mode; the default headless shell can't load extensions.
     channel: 'chromium',
     executablePath: process.env.SCOUT_CHROMIUM || undefined,
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1'],
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1', ...args],
   });
   // Playwright can miss a worker that starts before it's listening, so the ID
   // comes from the manifest's key, as Chrome itself works it out.

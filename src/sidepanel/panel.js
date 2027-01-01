@@ -1,10 +1,11 @@
 import { MODELS, modelName } from '../shared/assessment.js';
 import { MODES, effectiveGuards } from '../shared/modes.js';
-import { TOOLS } from '../shared/tools.js';
+import { TOOLS, icon } from '../shared/tools.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
-import { MODE_SAYS, deskFor, todayFor } from '../shared/desk.js';
+import { deskFor, numbersFor, todayFor, weekFor } from '../shared/desk.js';
 import { impostorRuns, swapLine } from '../shared/impostor.js';
-import { currentView, openSub, placeTools, setCapture, setLabel, setResult, setSeats, showAnswer, showView } from './layout.js';
+import { clock } from '../shared/area.js';
+import { currentView, matchProxies, placeTools, setLabel, showAnswer, showView } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
 
@@ -41,8 +42,6 @@ const empty = (text) => li('row empty', text);
 // Tones from the worker, mapped onto the panel's three colors.
 const TONE = { bad: 'bad', tampered: 'bad', mixed: 'mixed', ai: 'mixed', ok: 'good', captured: 'good', credentials: 'good' };
 
-const VERDICTS = { likely_scam: 'Likely a scam', unclear: "Can’t tell", likely_safe: 'Nothing wrong found' };
-const VERDICT_TONE = { likely_scam: 'bad', unclear: 'mixed', likely_safe: 'good' };
 const COORDINATION = { none: 'No sign of coordination', weak: 'Weak signs of coordination', moderate: 'Moderate signs of coordination', strong: 'Strong signs of coordination' };
 const COORDINATION_TONE = { none: 'good', weak: '', moderate: 'mixed', strong: 'bad' };
 const NANO = {
@@ -76,7 +75,7 @@ async function render() {
   const state = await ask({ type: 'panelState', tabId });
   const { tab, blocked, receipts, chrome: protection, settings, spend, nano, shields, site, trusted, extensions, pageRules } = state;
   const url = active.url || tab.url || '';
-  renderBanners(state, site);
+  renderUpdate(state);
   renderTools(state, tab, url);
   renderEveryday(state, tab);
   researchPanel?.render(state, tab);
@@ -87,18 +86,19 @@ async function render() {
   renderActivity(receipts);
   renderOutlet(tab.outlet);
   renderDesk(state, tab, url, site);
+  renderNotary(state.shields.everyday.capture);
+  renderLive(state.recording);
+  matchProxies();
 
   const level = !tab.host ? 'idle' : tab.trusted ? 'trusted' : tab.level;
   const warning = level === 'note' || level === 'stop';
   renderChecks(tab, receipts, site, warning);
-  renderTrust(tab, level);
+  renderTrust(tab, warning);
 
   // Fingerprinting is reported in the label below, with what was read.
   const flags = (tab.trusted ? tab.flags.filter((f) => f.pierceTrust) : tab.flags).filter((f) => f.kind !== 'fingerprinting' && f.severity !== 'info')
-    // Claude's reading has its own card, right below.
     // The swapped letter, pointed out above, already says how it imitates.
-    .filter((f) => !(/^lookalike:/.test(f.kind) && f.target && swapLine(tab.host, f.target)))
-    .filter((f, _, all) => !(tab.investigation && /^Claude:/.test(f.kind) && all.length > 1));
+    .filter((f) => !(/^lookalike:/.test(f.kind) && f.target && swapLine(tab.host, f.target)));
   $('notes').hidden = !flags.length;
   $('notes').replaceChildren(
     ...flags.map((flag) => {
@@ -116,8 +116,7 @@ async function render() {
   );
 
   renderBlocked(tab, blocked);
-  renderInvestigation(tab.investigation);
-  renderFinePrint(tab.finePrint);
+  renderFinePrint(tab.finePrint, settings);
   renderCensus(tab.census);
   renderOrigin(tab);
   renderImages(tab.images ?? []);
@@ -154,43 +153,88 @@ async function render() {
   };
   $('receipts').replaceChildren(...(sent.length ? byDay(sent).flatMap(([day, rows]) => [el('p', 'act-day', day), group(...rows.map(receiptRow))]) : [group(empty('No outside site yet.'))]));
   renderSummaries(state);
+  renderSaved();
 }
 
-// ---- The desk ----------------------------------------------------------------
-let lastDesk = ''; // the page the desk last spoke about
+// ---- The main screen -----------------------------------------------------------
+let lastDesk = ''; // the page the sentence last spoke about
 let answered = 0; // when the newest right-click answer came in
+// Set only on a change, so a screen reader hears it once.
+const set = (id, text) => $(id).textContent !== text && ($(id).textContent = text);
+const ICON_OF = { trackers: 'shield', ads: 'close', cookies: 'check', sent: 'up' };
 function renderDesk(state, tab, url, site) {
-  const { shields, settings, peek, recording } = state;
+  const { shields, peek, blocked, receipts } = state;
   // A new page: what the last one's tools said is no longer about this one.
   if (url !== lastDesk) {
     if (lastDesk) {
       clearStatus();
-      if (currentView() === 'page') showView('desk');
+      if (currentView() === 'page') showView('home');
     }
     lastDesk = url;
   }
   const recipes = shields.everyday.recipes && !shields.everyday.recipeOff.some((h) => tab.host === h || tab.host?.endsWith(`.${h}`));
-  const desk = deskFor({ tab, url, facts: facts?.url === url ? facts : null, paused: Boolean(site && shields.paused.includes(site)), peeking: Boolean(peek && peek.domain === site), hasKey: settings.hasKey, recipes });
+  const peeking = Boolean(peek && peek.domain === site);
+  const desk = deskFor({ tab, url, blocked, facts: facts?.url === url ? facts : null, paused: Boolean(site && shields.paused.includes(site)), peeking, recipes });
+  const warning = Boolean(desk.tone);
   document.body.dataset.tone = desk.tone;
-  $('hero').dataset.level = desk.tone || 'quiet';
-  // Set only on a change, so a screen reader hears it once.
-  const set = (id, text) => $(id).textContent !== text && ($(id).textContent = text);
   set('verdict', desk.head);
-  const fake = desk.tone && tab.flags.find((f) => /^lookalike:/.test(f.kind) && f.severity === 'hard' && f.target);
+  $('verdict').classList.toggle('long', desk.head.length > 31);
+  set('report-title', desk.head);
+  set('report-says', desk.body);
+  const fake = warning && tab.flags.find((f) => /^lookalike:/.test(f.kind) && f.severity === 'hard' && f.target);
   $('address').hidden = !fake;
   if (fake) $('address').replaceChildren(...impostorRuns(tab.host, fake.target).map((r) => (r.off ? el('mark', '', r.text) : r.text)));
-  set('lede', (fake && swapLine(tab.host, fake.target)) || desk.body);
-  $('lede').hidden = !$('lede').textContent;
+  const lede = warning ? (fake && swapLine(tab.host, fake.target)) || desk.body : '';
+  set('lede', lede);
+  $('lede').hidden = !lede;
   set('host', isWeb(url) ? tab.host || new URL(url).hostname : /^file:/.test(url) ? 'A file on this computer' : 'One of Chrome’s own pages');
-  $('open-report-page').hidden = !tab.host;
-  $('leave').hidden = !desk.tone;
-  setSeats(desk.seats, { doi: Boolean(facts?.doi) });
-  setCapture(desk.capture, Boolean(recording));
+  for (const id of ['numbers', 'captures', 'check', 'foot']) $(id).hidden = warning;
+  for (const id of ['leave', 'mini']) $(id).hidden = !warning;
+  $('say').disabled = $('numbers').disabled = !tab.host;
+  const n = numbersFor({ tab, blocked, sent: pageReceipts(tab, receipts, site).length });
+  const numbers = Object.entries(n).map(([key, [value, what]]) => {
+    const b = el('b');
+    b.innerHTML = icon(ICON_OF[key], 16);
+    b.append(tab.host ? value : '–');
+    const box = el('span', key);
+    box.append(b, el('small', '', what));
+    return box;
+  });
+  $('numbers').replaceChildren(...numbers);
+  set('without-says', peeking ? 'Put Scout back' : 'Reload without Scout');
   // Asked with a right-click on the page: the answer is why the panel opened.
   const newest = Math.max(0, ...[...(tab.asked ?? []), ...(tab.images ?? [])].map((a) => a.at ?? 0));
   if (newest > answered && Date.now() - newest < 20_000) showAnswer('');
   answered = Math.max(answered, newest);
 }
+
+// ---- Notarize time --------------------------------------------------------------
+const SEALS = [['seal-pdf', 'notarizePdf', 'page', 'pdf-says', 'The whole page'], ['seal-rec', 'notarizeRecording', 'video', 'rec-says', 'Draw a box']];
+function renderNotary(capture) {
+  for (const [id, key, what, says, plain] of SEALS) {
+    const on = capture[key];
+    $(id).setAttribute('aria-pressed', String(on));
+    $(`${id}-tip`).replaceChildren(el('b', '', `Notarize time: ${on ? 'on' : 'off'}`), `DigiCert signs the date and time, so you can prove when you saved this ${what}. It gets a fingerprint of the file, never the file.`);
+    set(says, `${plain}${on ? ', notarized' : key === 'notarizeRecording' ? ', with sound' : ''}`);
+  }
+}
+for (const [id, key] of SEALS) $(id).onclick = () => saveEveryday({ capture: { ...lastEveryday.capture, [key]: !lastEveryday.capture[key] } });
+
+// ---- While it records --------------------------------------------------------------
+let ticking;
+function renderLive(recording) {
+  $('live').hidden = !recording;
+  if (recording) $('captures').hidden = true;
+  clearInterval(ticking);
+  if (!recording) return;
+  const tick = () => ($('live-time').textContent = clock(recording));
+  tick();
+  if (!recording.pausedAt) ticking = setInterval(tick, 1000);
+  $('live').classList.toggle('paused', Boolean(recording.pausedAt));
+  $('live-says').textContent = recording.pausedAt ? 'Paused' : 'Recording';
+  $('live-pause').textContent = recording.pausedAt ? 'Resume' : 'Pause';
+}
+$('live-pause').onclick = () => ask({ type: 'pauseRecording' }).then(render);
 
 function byDay(rows) {
   const days = new Map();
@@ -239,48 +283,29 @@ function renderChecks(tab, receipts, site, warning) {
   $('page-receipts').replaceChildren(...sent.map(receiptRow));
 }
 
-// Trust turns warnings off for a site. On a page that's warning you, it takes
-// a second press that names what it does.
-let trustArmed = null;
-let trustArmedAt = 0;
-function renderTrust(tab, level) {
+// Trust turns warnings off for a site. On a page that's warning you, it opens a
+// screen whose second press names the site.
+function renderTrust(tab, warning) {
   const b = $('trust');
-  b.hidden = !tab.host;
-  const warning = level === 'note' || level === 'stop';
-  const armed = warning && trustArmed === tab.host;
+  b.hidden = b.disabled = !tab.host;
   b.textContent = tab.trusted ? 'Stop trusting this site' : 'Trust this site';
-  b.className = armed ? 'btn small danger' : 'btn link';
-  $('trust-ask').hidden = $('trust-cancel').hidden = !armed;
-  $('trust-ask').replaceChildren('Turn off all warnings on ', el('b', '', tab.host ?? 'this site'), '?');
-  b.dataset.armed = armed ? '1' : '';
+  b.dataset.warning = warning ? '1' : '';
+  $('trust-card').hidden = !warning;
+  set('trust-ask', `Scout will stop warning you about ${tab.host ?? 'this site'}.`);
+  set('trust-yes', `Trust ${tab.host ?? 'this site'}`);
 }
 
-// One line under each Settings row, so you can see the state without opening it.
-function renderSummaries({ guards, shields, settings, spend, trusted, extensions, chrome: protection, site, tab }) {
-  const sum = (key, text, warn = false) => {
+// A Settings row says what's inside, unless something in there wants a look.
+function renderSummaries({ guards, extensions, chrome: protection }) {
+  const sum = (key, warn) => {
     const node = $(`sum-${key}`);
-    if (!node) return;
-    node.textContent = text;
-    node.classList.toggle('warn', warn);
+    node.textContent = warn || node.dataset.about;
+    node.classList.toggle('warn', Boolean(warn));
   };
-  const protective = GUARDS.protective.filter(([k]) => guards[k]).length;
-  sum('protection', `${protective} of ${GUARDS.protective.length} guards on`, protective < GUARDS.protective.length);
-  const paused = Boolean(site && shields.paused.includes(site));
-  const pausedCount = shields.paused.length;
-  sum('site', [paused ? `Paused on ${site}` : pausedCount ? `${plural(pausedCount, 'site')} paused` : 'Nothing paused', plural(trusted.length, 'trusted site')].join(' · '), paused);
-  // Pausing doesn't answer a warning, so it isn't offered beside one.
-  $('pause-here').hidden = !tab.host || ['note', 'stop'].includes(tab.trusted ? 'trusted' : tab.level);
-  $('pause-here').textContent = paused ? 'Resume blocking here' : 'Pause blocking here';
-  const calmOff = Object.values(shields.calm ?? {}).filter((v) => v === false).length;
-  sum('reading', [calmOff ? `Calm: ${calmOff} off` : 'Calm on', shields.everyday?.wikiFirst && 'Wikipedia first', spoilers.enabled && 'spoiler shield'].filter(Boolean).join(' · '));
-  const e = shields.everyday ?? {};
-  sum('streaming', [e.ratings ? 'Ratings on' : 'Ratings off', e.recipes ? 'recipe filter on' : 'recipe filter off'].join(' · '));
-  sum('capture', [{ single: 'One long PDF page', letter: 'Letter PDF', a4: 'A4 PDF' }[e.capture?.pdf] ?? 'PDF', (e.capture?.image ?? 'png').toUpperCase(), e.capture?.mp4 ? 'MP4' : 'WebM'].join(' · '));
-  sum('research', [e.citeArchive ? 'Adds archive links' : 'No archive links', e.waybackAuto && 'history on open'].filter(Boolean).join(' · '));
-  sum('privacy', `Research mode ${shields.research ? 'on' : 'off'} · forget on close ${guards.forgetOnClose ? 'on' : 'off'}`);
-  sum('ai', settings.cloud || (spoilers.enabled && spoilers.mode === 'ai') ? `Claude checks some pages · ${dollars(spend.usd)} today` : settings.hasKey ? 'Claude answers only when asked' : 'No key added', false);
+  const off = GUARDS.protective.filter(([k]) => !guards[k]).length;
+  sum('protection', off && `${plural(off, 'guard')} off`);
   const broad = extensions.filter((e) => e.broad).length;
-  sum('chrome', [protection.safeBrowsing === false ? 'Safe Browsing off' : protection.safeBrowsing ? 'Safe Browsing on' : 'Safe Browsing unknown', broad && `${plural(broad, 'extension')} can read every site`].filter(Boolean).join(' · '), protection.safeBrowsing === false || broad > 0);
+  sum('privacy', protection.safeBrowsing === false ? 'Chrome’s Safe Browsing is off' : broad && `${plural(broad, 'other extension')} can read every site`);
 }
 
 function renderBlocked(tab, blocked) {
@@ -317,7 +342,7 @@ function renderBlocked(tab, blocked) {
   if (tab.consent)
     value(
       $('consent'),
-      `${tab.consent.failed ? 'Couldn’t reject · zap it from Tools' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${/^HEURISTIC/.test(tab.consent.cmp) ? 'general rule' : tab.consent.cmp}`,
+      `${tab.consent.failed ? 'Couldn’t reject · try Zap' : tab.consent.cosmetic ? 'Hidden' : 'Rejected'} · ${/^HEURISTIC/.test(tab.consent.cmp) ? 'general rule' : tab.consent.cmp}`,
       tab.consent.failed ? 'warn' : '',
     );
   $('slop').hidden = !tab.slopHidden;
@@ -338,14 +363,10 @@ function withHosts(text) {
   return span;
 }
 
-function renderInvestigation(inv) {
-  const box = $('investigation');
-  if (!inv) return (box.hidden = true);
-  if (inv.declined) return card(box, { lead: 'Claude couldn’t assess this page', body: [inv.declined], meta: `${modelName(inv.model)} · ${time(inv.at)}` });
-  card(box, { lead: `Claude: ${(VERDICTS[inv.verdict] ?? inv.verdict).replace(/^./, (c) => c.toLowerCase())}`, tone: VERDICT_TONE[inv.verdict], body: [inv.summary], list: inv.reasons ?? [] });
-}
-
-function renderFinePrint(fp) {
+function renderFinePrint(fp, settings) {
+  $('fine-print').hidden = !settings.hasKey;
+  $('fine-key').hidden = $('fine-needs').hidden = settings.hasKey;
+  $('fine-sends').hidden = !settings.hasKey;
   const box = $('fine-print-result');
   if (!fp) return (box.hidden = true);
   if (fp.declined) return card(box, { lead: 'Couldn’t read these terms', body: [fp.declined] });
@@ -427,7 +448,7 @@ function renderOrigin(tab) {
   if (others.length) rows.push(li('row', el('span', 'grow', `${labeled.length || 'None'} of the last ${plural(others.length, 'post')} read here ${labeled.length === 1 ? 'carries' : 'carry'} a label`)));
   if (check) {
     const left = [check.failed && `${check.failed} couldn’t be fetched`, check.streamed && `${plural(check.streamed, 'video')} streamed in pieces, with no file to read`, check.total > check.checked + check.failed && `only the first ${check.checked + check.failed} of ${check.total} were checked`].filter(Boolean);
-    rows.push(li('row result', el('p', 'headline', check.found.length ? `${check.found.length} of ${plural(check.checked, 'file')} had something to say` : `Nothing in ${plural(check.checked, 'file')}`), ...left.map((t) => el('p', '', `${t[0].toUpperCase()}${t.slice(1)}.`))));
+    rows.push(li('row result', el('p', 'headline', !check.total ? 'No pictures or videos here to check' : check.found.length ? `${check.found.length} of ${plural(check.checked, 'file')} had something to say` : `Nothing in ${plural(check.checked, 'file')}`), ...left.map((t) => el('p', '', `${t[0].toUpperCase()}${t.slice(1)}.`))));
     for (const f of check.found) rows.push(result(f, f.url.split('?')[0].split('/').slice(-1)[0].slice(0, 60)));
   }
   $('origin-list').replaceChildren(...rows);
@@ -439,17 +460,33 @@ function renderAsked(asked) {
   $('asked-list').replaceChildren(...asked.map((a) => result(a, a.kind === 'link' ? a.subject : `“${a.subject}”`)));
 }
 
-const clearStatus = () => ['tool-status', 'capture-status', 'research-tool-status'].forEach((id) => ($(id).textContent = ''));
+const clearStatus = () => {
+  for (const id of ['tool-status', 'capture-status', 'research-tool-status']) $(id).textContent = '';
+  $('show-saved').hidden = true;
+};
+// The last file Scout saved, said once when the panel is next open, with a way
+// to it. Gone after half a minute.
+let saidSaved = 0;
+async function renderSaved() {
+  const { lastSaved } = await chrome.storage.session.get('lastSaved');
+  if (!lastSaved || lastSaved.at === saidSaved || Date.now() - lastSaved.at > 300_000) return;
+  saidSaved = lastSaved.at;
+  clearStatus();
+  captureStatus(lastSaved.text);
+  $('show-saved').hidden = lastSaved.downloadId == null;
+  $('show-saved').onclick = () => (chrome.downloads.show(lastSaved.downloadId), clearStatus());
+  setTimeout(() => $('capture-status').textContent === lastSaved.text && clearStatus(), 30_000);
+}
 
 // Runs a button's work with a spinner in place of its label; errors land in
 // the named box so nothing fails silently.
 async function busy(button, work, errorBox) {
-  // A seat that pressed this button shows the wait too.
-  const seats = [...document.querySelectorAll(`[data-proxy="${button.id}"]`)];
+  // A button that stood in for this one shows the wait too.
+  const others = [...document.querySelectorAll(`[data-proxy="${button.id}"]`)];
   button.disabled = true;
   clearStatus();
   let failed = false;
-  for (const b of [button, ...seats]) b.setAttribute('aria-busy', 'true');
+  for (const b of [button, ...others]) b.setAttribute('aria-busy', 'true');
   try {
     await work();
   } catch (error) {
@@ -464,47 +501,40 @@ async function busy(button, work, errorBox) {
     box.hidden = false;
   } finally {
     button.disabled = false;
-    for (const b of [button, ...seats]) b.removeAttribute('aria-busy');
+    for (const b of [button, ...others]) b.removeAttribute('aria-busy');
     if (!failed || $(errorBox).classList.contains('card')) $('waiting').hidden = true;
     render();
   }
 }
 
 $('page-check').onclick = (e) => busy(e.currentTarget, async () => {
-  toolStatus('Reading the images and videos on this page.');
-  const r = await ask({ type: 'checkPage', tabId: await activeTabId() });
-  toolStatus(r.found.length ? `${r.found.length} of ${plural(r.checked, 'file')} had something to say. They’re marked on the page and listed under What Scout saw here.` : `Checked ${plural(r.checked, 'file')}. None carried credentials or AI metadata, which is usual: most sites strip them.`);
+  await ask({ type: 'checkPage', tabId: await activeTabId() });
 }, 'tool-status');
-$('investigate').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'investigate', tabId: await activeTabId() }), 'investigation');
+// The answer, if Scout has it; otherwise what it's for and what it sends.
+$('fine-ask').onclick = async () => {
+  const { tab } = await ask({ type: 'panelState', tabId: await activeTabId() });
+  showAnswer(tab.finePrint ? 'fine-print-result' : 'fine-card', 'What am I agreeing to?');
+};
 $('fine-print').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'finePrint', tabId: await activeTabId() }), 'fine-print-result');
 $('census-profiles').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusProfiles', tabId: await activeTabId() }), 'census-analysis');
 $('census-analyze').onclick = (e) => busy(e.currentTarget, async () => ask({ type: 'censusAnalyze', tabId: await activeTabId() }), 'census-analysis');
 $('rules-refresh').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'refreshPageRules' }), 'rules-status');
 
-$('pause-here').onclick = () => $('pause').click();
+let trustAsked = 0;
 $('trust').onclick = async () => {
-  const at = Date.now();
-  const armedNow = Boolean($('trust').dataset.armed);
+  if ($('trust').dataset.warning) {
+    trustAsked = Date.now();
+    return showAnswer('trust-card', 'Trust this site?');
+  }
   const tabId = await activeTabId();
   const { tab } = await ask({ type: 'panelState', tabId });
-  const warning = tab.level === 'note' || tab.level === 'stop';
-  // A double click is one press: the confirm counts only after a second.
-  if (!tab.trusted && warning && (!armedNow || at - trustArmedAt < 1000)) {
-    if (armedNow || at - trustArmedAt < 1000) return;
-    trustArmed = tab.host;
-    trustArmedAt = at;
-    setTimeout(() => {
-      trustArmed = null;
-      render();
-    }, 8000);
-    return render();
-  }
-  trustArmed = null;
   await ask({ type: tab.trusted ? 'untrust' : 'trust', tabId });
   render();
 };
-$('trust-cancel').onclick = () => {
-  trustArmed = null;
+$('trust-yes').onclick = async () => {
+  if (Date.now() - trustAsked < 1000) return; // a double click is one press
+  await ask({ type: 'trust', tabId: await activeTabId() });
+  showView('home');
   render();
 };
 // The way out of a page that's warning you: back if there's somewhere to go,
@@ -631,11 +661,11 @@ ask({ type: 'getSpoilers' }).then((s) => {
 function renderShields(tab, site, shields, trusted, extensions) {
   $('slop-enabled').checked = shields.slop;
 
-  const paused = Boolean(site && shields.paused.includes(site));
-  $('pause').hidden = !tab.host;
-  $('pause').textContent = paused ? 'Resume' : 'Pause';
-  const others = shields.paused.filter((d) => d !== site);
-  $('pause-status').textContent = `${!tab.host ? 'No site on this tab' : paused ? `Paused on ${site}` : `Blocking on ${site ?? tab.host}`}${others.length ? `. Also paused: ${others.slice(0, 3).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : ''}`;
+  $('site-on').checked = Boolean(tab.host) && !(site && shields.paused.includes(site));
+  $('site-on').disabled = !tab.host;
+  $('site-says').textContent = !tab.host ? 'No site on this tab' : $('site-on').checked ? site ?? tab.host : `Off on ${site ?? tab.host}. Scam checks still run.`;
+  $('paused-head').hidden = $('paused-list').hidden = !shields.paused.length;
+  $('paused-list').replaceChildren(...shields.paused.map((d) => li('row', el('span', 'grow', d), linkButton('Turn on', () => ask({ type: 'saveShields', changes: { paused: shields.paused.filter((x) => x !== d) } }).then(render)))));
 
   $('trusted-list').replaceChildren(
     ...(trusted.length
@@ -671,8 +701,11 @@ function renderCalm(tab, shields, rules) {
       return li('', row);
     }),
   );
+  const calmOn = rules.calm.filter(({ key }) => shields.calm?.[key] !== false).length;
+  $('calm-all').checked = calmOn > 0;
+  $('calm-all').onchange = (e) => ask({ type: 'saveShields', changes: { calm: Object.fromEntries(rules.calm.map(({ key }) => [key, e.target.checked])) } }).then(render);
   $('ai-labels').checked = shields.aiLabels !== false;
-  $('ai-platforms').textContent = `By each platform’s own label: ${rules.platforms.join(', ')}.`;
+  $('ai-platforms').textContent = `AI posts are hidden by each platform’s own label: ${rules.platforms.join(', ')}.`;
   const rulesDay = rules.updated ? new Date(`${String(rules.updated).slice(0, 10)}T12:00`).toLocaleDateString([], { month: 'long', day: 'numeric' }) : 'on an unknown date';
   $('rules-status').textContent = rules.error
     ? `Updated ${rulesDay}. The last check failed: ${rules.error}`
@@ -694,7 +727,7 @@ function renderRot(stale) {
 
 $('ai-labels').onchange = (e) => ask({ type: 'saveShields', changes: { aiLabels: e.target.checked } }).then(render);
 $('slop-enabled').onchange = (e) => ask({ type: 'saveShields', changes: { slop: e.target.checked } }).then(render);
-$('pause').onclick = async () => {
+$('site-on').onchange = async () => {
   await ask({ type: 'togglePause', tabId: await activeTabId() });
   render();
 };
@@ -718,18 +751,15 @@ $('import').onchange = async (event) => {
 // Tools that answer with a card: it opens by itself, with a line to read
 // while it's on its way.
 const ANSWERS = {
-  investigate: ['investigation', 'Claude is reading.'],
-  'fine-print': ['fine-print-result', 'Claude is reading the fine print, so you needn’t.'],
-  'outlet-lookup': ['outlet', 'Asking Wikidata.'],
-  'earliest-check': ['earliest', 'Asking the Internet Archive.'],
-  'archive-open': ['archive-card', 'Asking the Internet Archive.'],
-  cite: ['cite-card', 'Archiving, then citing.'],
-  'cite-open': ['cite-card', 'Reading the byline.'],
-  'free-copy': ['paper-card', 'Asking OpenAlex.'],
-  'tech-scan': ['tech-card', 'Looking under the hood.'],
+  'fine-print': ['fine-print-result', 'What am I agreeing to?', 'Claude is reading the fine print, so you needn’t.'],
+  'outlet-lookup': ['outlet', 'Who runs this?', 'Asking Wikidata.'],
+  'page-check': ['origin', 'Where are the images from?', 'Reading the pictures and videos here.'],
+  'archive-open': ['archive-card', 'Earlier versions', 'Asking the Internet Archive.'],
+  'cite-open': ['cite-card', 'Cite', 'Reading the byline.'],
+  'free-copy': ['paper-card', 'Free copy', 'Asking OpenAlex.'],
+  'tech-scan': ['tech-card', 'Built with', 'Looking under the hood.'],
 };
-for (const [id, [cardId, waiting]] of Object.entries(ANSWERS)) $(id).addEventListener('click', () => showAnswer(cardId, waiting));
-$('cap-list-open').addEventListener('click', () => showView('capture'));
+for (const [id, [cardId, title, waiting]] of Object.entries(ANSWERS)) $(id).addEventListener('click', () => showAnswer(cardId, title, waiting));
 
 // Opening the panel is seeing what waited: the icon's blue dot clears.
 // The panel follows Chrome's mode too, so it can set the toolbar icon's.
@@ -777,15 +807,13 @@ chrome.tabs.onUpdated.addListener((_, change, t) => {
 chrome.storage.onChanged.addListener(() => render());
 render();
 
-// ---- Banners: a temporary state, said once at the top ----------------------
-function renderBanners({ peek, update, version }, site) {
-  $('peek-banner').hidden = !(peek && peek.domain === site);
-  $('peek-site').textContent = peek?.domain ?? '';
-  $('update-banner').hidden = !update?.newer;
-  $('update-text').textContent = update?.newer ? `Scout ${update.latest} is out (you have ${version}). Run git pull in the Scout folder, then reload Scout in chrome://extensions.` : '';
-  $('version').textContent = `Scout ${version}${update?.checkedAt ? (update.newer ? ` · ${update.latest} available` : ' · up to date') : ''}`;
+// ---- Updates: a dot on Settings, and the steps inside --------------------------
+function renderUpdate({ update, version }) {
+  $('open-settings').classList.toggle('has-news', Boolean(update?.newer));
+  $('update-text').hidden = !update?.newer;
+  $('update-text').textContent = update?.newer ? `Scout ${update.latest} is out. In Terminal, run git pull in the Scout folder, then reload Scout at chrome://extensions.` : '';
+  $('version').textContent = `Scout ${version}${update?.checkedAt ? (update.newer ? '' : ', up to date') : ''}`;
 }
-$('peek-restore').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'peek', tabId: await activeTabId(), on: false }), 'tool-status');
 $('check-update').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'checkUpdate' }), 'tool-status');
 
 // ---- Tools -------------------------------------------------------------------
@@ -802,36 +830,28 @@ async function renderFit(url) {
   const found = web ? await chrome.tabs.sendMessage(tabId, { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null) : null;
   if (url !== fitUrl) return;
   facts = found && { ...found, url };
-  const misfits = new Set();
+  const misfits = new Map();
+  const no = (why, ...ids) => ids.forEach((id) => misfits.set(id, why));
   if (found) {
-    if (!found.video) for (const id of ['transcript-open', 'video-save']) misfits.add(id);
-    if (!found.doi) misfits.add('free-copy');
-    if (!found.article) for (const id of ['outlet-lookup', 'watch', 'earliest-check']) misfits.add(id);
+    if (!found.video) no('There’s no video here.', 'transcript-open', 'video-save');
+    if (!found.tables) no('There’s no table here.', 'grab-open');
+    if (!found.doi) no('This page isn’t a paper.', 'free-copy');
+    if (!found.article && !postOfUrl(url)) no('This page isn’t a story or a post.', 'watch');
   }
+  if (web && !(await ask({ type: 'cleanTabUrl', tabId, url }).then((r) => r.unwrapped || r.amp || r.removed.length, () => true))) no('This address is already clean.', 'clean-copy');
+  if (url !== fitUrl) return;
   placeTools(misfits);
-  setResult('tech-scan', '');
-  setResult('transcript-open', '');
-  render(); // the desk's line and suggestions follow what the page holds
-  if (!web) return;
-  ask({ type: 'techScan', tabId, quiet: true })
-    .then((r) => url === fitUrl && setResult('tech-scan', r.total ? `${r.total} found` : 'Nothing recognized'))
-    .catch(() => {});
-  if (/(^|\.)youtube\.com\/watch/.test(url.replace(/^https?:\/\//, '')))
-    ask({ type: 'transcript', tabId, quiet: true })
-      .then((r) => url === fitUrl && setResult('transcript-open', `Ready, ${plural(r.segments.length, 'line')}`))
-      .catch(() => url === fitUrl && setResult('transcript-open', 'None for this video'));
+  render(); // the sentence follows what the page holds
 }
-
 function renderTools({ xray, peek, watching }, tab, url) {
   renderFit(url);
-  // Where Chrome keeps extensions out, only your screen is left to work with.
-  for (const t of TOOLS) $(t.id).disabled = t.group === 'capture' ? t.scope === 'tab' && !/^(https?|file):/.test(url) : t.id !== 'color-pick' && !tab.host;
+  const file = /^(https?|file):/.test(url);
+  for (const t of TOOLS) $(t.id).disabled = t.group === 'capture' ? !file : t.id !== 'color-pick' && !tab.host;
   $('xray').setAttribute('aria-pressed', String(Boolean(xray)));
-  setLabel('xray', xray ? 'Marking Scout’s changes' : 'Mark Scout’s changes');
-  $('peek').disabled = Boolean(peek);
+  $('peek').setAttribute('aria-pressed', String(Boolean(peek)));
+  setLabel('peek', peek ? 'Put Scout back' : 'Without Scout');
   $('watch').setAttribute('aria-pressed', String(Boolean(watching)));
-  $('watch').querySelector('.on')?.remove();
-  if (watching) $('watch').querySelector('.sends').before(el('span', 'on', 'On'));
+  setLabel('watch', watching ? 'Watching' : 'Watch for edits');
   renderEarliest(tab.earliest);
 }
 
@@ -867,8 +887,9 @@ function renderEarliest(e) {
 const toolStatus = (text) => ($('tool-status').textContent = text);
 $('xray').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'xray', tabId: await activeTabId() }), 'tool-status');
 $('peek').onclick = async (e) => busy(e.currentTarget, async () => {
-  await ask({ type: 'peek', tabId: await activeTabId(), on: true });
-  toolStatus('Reloaded without Scout’s blocking or marks. Restore from the banner; it also ends when you leave the site, or after five minutes.');
+  const on = $('peek').getAttribute('aria-pressed') !== 'true';
+  await ask({ type: 'peek', tabId: await activeTabId(), on });
+  toolStatus(on ? 'This is the page as it comes, for five minutes.' : 'Scout is back.');
 }, 'tool-status');
 $('outlet-lookup').onclick = async (e) => busy(e.currentTarget, async () => ask({ type: 'outlet', tabId: await activeTabId() }), 'tool-status');
 $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
@@ -879,22 +900,10 @@ $('watch').onclick = async (e) => busy(e.currentTarget, async () => {
     toolStatus('Stopped watching.');
   } else {
     await ask({ type: 'watchStory', tabId });
-    toolStatus(postOfUrl(tab.originUrl ?? '') ? 'Watching this post for 90 days. Scout notes when its AI or camera label appears, changes or goes.' : 'Watching this story for 90 days. Scout fetches it once a day without cookies and tells you if the words change.');
+    toolStatus(postOfUrl(tab.originUrl ?? '') ? 'Watching this post’s label for 90 days.' : 'Watching this story for 90 days.');
   }
 }, 'tool-status');
-$('earliest-check').onclick = async (e) => busy(e.currentTarget, async () => {
-  toolStatus('Asking the Internet Archive for its earliest copy and comparing it with the page now.');
-  await ask({ type: 'compareEarliest', tabId: await activeTabId() });
-  toolStatus('');
-}, 'tool-status');
 $('watch-check').onclick = (e) => busy(e.currentTarget, () => ask({ type: 'checkWatched', force: true }), 'tool-status');
-
-$('evidence').onclick = async (e) => busy(e.currentTarget, async () => {
-  toolStatus('Saving the page, a screenshot and a web archive, and asking a timestamp authority to witness the record.');
-  const { folder, hashes, timestamp } = await ask({ type: 'saveEvidence', tabId: await activeTabId() });
-  const when = timestamp.at ? `timestamped by ${timestamp.service} at ${new Date(timestamp.at).toLocaleString()}` : 'not timestamped (no timestamp authority answered)';
-  toolStatus(`Saved to Downloads/${folder}: the page, a screenshot, a WACZ archive and a signed record, ${when}. Record ${hashes['page.wacz'].slice(0, 10)}…; HOW-TO-VERIFY.txt says how anyone can check it.`);
-}, 'tool-status');
 
 function renderOutlet(o) {
   const box = $('outlet');
@@ -1042,24 +1051,45 @@ function markMode(mode) {
   for (const tr of $('mode-table').rows) [...tr.cells].forEach((c, i) => c.classList.toggle('here', i === at));
 }
 
+// Guards that do one job together, as one switch.
+const TOGETHER = [
+  ['Refuse every cookie banner', 'Unfamiliar ones too, in 18 languages', ['bannerHeuristic']],
+  ['Tidy links', 'Removes tracking, redirects and AMP', ['unwrap', 'cleanLinks', 'deAmp', 'ipLoggers']],
+  ['Clipboard and downloads', 'Stops pages slipping you something', ['clipboard', 'addresses', 'downloads']],
+  ['Fake logins and wallets', 'Covers the page, or asks before you sign', ['stopCover', 'walletPause']],
+  ['Recorders and prompts', 'No filming your visit, no early pop-ups', ['replayBlock', 'notifications']],
+];
+function togetherRow([label, about, list], guards) {
+  const on = list.filter((k) => guards[k]).length;
+  const text = el('span', 'grow', label);
+  text.append(el('small', '', on && on < list.length ? `${on} of ${list.length} on` : about));
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: on > 0 });
+  box.setAttribute('role', 'switch');
+  box.onchange = () => ask({ type: 'saveShields', changes: { guards: { ...(lastShields.guards ?? {}), ...Object.fromEntries(list.map((k) => [k, box.checked])) } } }).then(render);
+  const row = el('label', 'row switch');
+  row.append(text, box);
+  return li('', row);
+}
+
+const MODE_ICON = { quiet: 'moon', balanced: 'shield', watchful: 'eye' };
 let lastShields = {};
 function renderModeAndGuards(guards, shields, site) {
   lastShields = shields;
   $('modes').replaceChildren(
     ...Object.entries(MODES).map(([key, m]) => {
       const b = Object.assign(el('button'), { type: 'button' });
-      b.append(el('span', 'name', m.label), el('span', 'when', MODE_SAYS[key][1]));
+      b.innerHTML = icon(MODE_ICON[key], 20);
+      b.append(el('span', '', m.label));
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(guards.mode === key));
       b.onclick = () => ask({ type: 'saveShields', changes: { mode: key } }).then(render);
       return b;
     }),
   );
-  $('mode-says').textContent = MODE_SAYS[guards.mode][0];
   $('mode-about').textContent = MODES[guards.mode].about;
-  $('visible-head').textContent = `Adjust ${MODES[guards.mode].label}`;
-  $('visible-note').textContent = 'Your mode sets these. A change here lasts until you switch modes.';
+  $('visible-note').textContent = `${MODES[guards.mode].label} sets these. A change here lasts until you switch modes.`;
   renderModeTable(guards.mode);
+  if (!$('group-guards').contains(document.activeElement)) $('group-guards').replaceChildren(...TOGETHER.map((g) => togetherRow(g, guards)));
   for (const [group, id] of [['protective', 'guard-protective'], ['visible', 'guard-visible'], ['always', 'guard-always'], ['optin', 'guard-optin']]) {
     if ($(id).contains(document.activeElement)) continue; // don't redraw under your cursor
     $(id).replaceChildren(...GUARDS[group].map((g) => guardRow(g, guards[g[0]])));
@@ -1093,10 +1123,6 @@ $('farble').onchange = async (e) => {
   await ask({ type: 'saveShields', changes: { farble } });
   toolStatus(e.target.checked ? `Fingerprint defense is on for ${site}. Reload the page for it to take effect.` : `Fingerprint defense is off for ${site}.`);
   render();
-};
-$('adjust-mode').onclick = () => {
-  document.querySelector('#settings-nav [data-open="protection"]').click();
-  $('visible-head').scrollIntoView();
 };
 $('shortcuts').onclick = () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 $('notify-settings').onclick = () => chrome.tabs.create({ url: 'chrome://settings/content/notifications' });
@@ -1142,14 +1168,28 @@ function savedPostRow(p) {
   return li(`row${changes.length ? ' finding soft' : ''}`, text, linkButton('Stop watching', () => ask({ type: 'unwatchStory', url: p.url }).then(renderWatched), 'danger'));
 }
 
+async function renderWeek() {
+  const { history = {} } = await chrome.storage.local.get('history');
+  const { days, head } = weekFor(history);
+  $('week-says').textContent = head;
+  const most = Math.max(1, ...days.map((d) => d.n));
+  $('week').replaceChildren(...days.map(({ day, n }) => {
+    const bar = el('i');
+    bar.style.height = `${Math.max(3, Math.round((n / most) * 84))}px`;
+    const col = el('div');
+    col.append(el('b', '', n ? n.toLocaleString() : ''), bar, el('span', '', day));
+    return col;
+  }));
+}
+
 let lastReceipts = [];
 async function renderActivity(receipts = lastReceipts) {
   lastReceipts = receipts;
   renderWatched();
   const items = await ask({ type: 'getActivity' });
   const today = todayFor({ activity: items, receipts });
-  $('today-line').textContent = today.head;
-  $('today-more').textContent = today.body;
+  $('today-more').textContent = `${today.head} ${today.body}`;
+  await renderWeek();
   const list = $('activity-list');
   if (!items.length) return list.replaceChildren(el('p', 'footnote', 'Nothing yet. When Scout steps in, it says so here.'));
   const out = [];
@@ -1180,12 +1220,10 @@ function renderEveryday(state, tab) {
   $('recipe-section').hidden = !tab.recipe;
   if (tab.recipe) $('recipe-name').textContent = tab.recipe.name;
   $('wiki-row').hidden = !tab.wikiLifted;
-  const recording = state.recording;
-  setLabel('rec-tab', recording ? 'Stop recording' : 'Record this tab');
-  $('rec-tab').classList.toggle('recording', Boolean(recording));
+  setLabel('rec-area', state.recording ? 'Stop recording' : 'Record area');
 
   for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere', 'rothko']) $(`ev-${key}`).checked = e[key];
-  for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).checked = e.capture[key];
+  for (const key of ['pageInfo', 'lazyLoad', 'mp4', 'notarizePdf', 'notarizeRecording']) $(`ev-${key}`).checked = e.capture[key];
   $('ev-pdf').value = e.capture.pdf;
   $('ev-image').value = e.capture.image;
   $('ev-recipeView').value = e.recipeView;
@@ -1202,7 +1240,7 @@ function renderEveryday(state, tab) {
 }
 
 for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere', 'rothko']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
-for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, [key]: e.target.checked } });
+for (const key of ['pageInfo', 'lazyLoad', 'mp4', 'notarizePdf', 'notarizeRecording']) $(`ev-${key}`).onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, [key]: e.target.checked } });
 $('ev-pdf').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, pdf: e.target.value } });
 $('ev-image').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, image: e.target.value } });
 $('ev-rothkoEra').onchange = (e) => saveEveryday({ rothkoEra: e.target.value });
@@ -1228,56 +1266,28 @@ export async function pageTool(tool, extra = {}) {
   return done;
 }
 globalThis.scoutPageTool = pageTool;
-const capture = (mode, after) => async (e) =>
+// A saved file says so itself: see renderSaved.
+$('cap-pdf').onclick = (e) =>
   busy(e.currentTarget, async () => {
-    const result = await pageTool(mode);
-    if (result) captureStatus(result.cancelled ? '' : after?.(result) ?? '');
+    captureStatus('Saving the page…');
+    await pageTool('pdf');
   }, 'capture-status');
-$('cap-pdf').onclick = capture('pdf', (r) => `Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}.`);
-$('cap-full').onclick = capture('full', () => 'Opened in a new tab to edit and save.');
-$('cap-visible').onclick = capture('visible', () => 'Opened in a new tab to edit and save.');
-$('cap-area').onclick = capture('area', () => 'Opened in a new tab to edit and save.');
-$('cap-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#shot') });
-$('rec-screen').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
-$('rec-tab').onclick = async (e) =>
+$('rec-area').onclick = (e) =>
   busy(e.currentTarget, async () => {
     const tabId = await activeTabId();
     const { recording } = await ask({ type: 'panelState', tabId });
     if (recording) {
       await ask({ type: 'stopRecording' });
-      return captureStatus('Stopped. The recording opens in a new tab.');
+      return captureStatus('Stopped. It opens in a new tab.');
     }
     // The stream ID is asked for here, from your click, which Chrome
     // accepts; the worker tries on its own if this is refused. The panel then
-    // closes so the tab records at full width; a bar on the page has Stop.
+    // closes so the page has its full width; a bar on the page has Stop.
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
+    captureStatus('Draw a box on the page, then press Record.');
     const r = await pageTool('record', streamId ? { streamId } : {});
-    if (r) captureStatus('Recording this tab, with its sound. Press Stop on the page, or Alt+Shift+R, to finish.');
+    if (r && !r.saved) captureStatus(r.copied ? 'Picture copied.' : '');
   }, 'capture-status');
-$('cap-tabs').onclick = async (e) =>
-  busy(e.currentTarget, async () => {
-    captureStatus('Saving each tab in this window as a PDF…');
-    const { windowId } = await chrome.tabs.get(await activeTabId());
-    const r = await ask({ type: 'captureTabs', windowId });
-    captureStatus(`Captured ${plural(r.captured, 'tab')}${r.failed.length ? `; couldn’t capture ${r.failed.length}` : ''}. The joined PDF opens in a new tab.`);
-  }, 'capture-status');
-$('cap-list-open').onclick = (e) => {
-  const open = $('cap-list-form').hidden;
-  $('cap-list-form').hidden = !open;
-  e.currentTarget.setAttribute('aria-expanded', String(open));
-};
-$('cap-list-form').onsubmit = async (event) => {
-  event.preventDefault();
-  const urls = event.currentTarget.urls.value.split(/\s+/).filter((u) => /^https?:\/\//.test(u));
-  if (!urls.length) return captureStatus('Paste addresses that start with http:// or https://.');
-  const button = event.currentTarget.querySelector('button');
-  busy(button, async () => {
-    captureStatus(`Opening and capturing ${plural(urls.length, 'page')}, one at a time…`);
-    const { windowId } = await chrome.tabs.get(await activeTabId());
-    const r = await ask({ type: 'captureTabs', windowId, urls });
-    captureStatus(`Captured ${plural(r.captured, 'page')}${r.failed.length ? `; couldn’t capture ${r.failed.join(', ')}` : ''}. The joined PDF opens in a new tab.`);
-  }, 'capture-status');
-};
 
 $('omdb-clear').onclick = async () => {
   await ask({ type: 'saveSettings', changes: { omdbKey: '' } });

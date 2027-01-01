@@ -42,7 +42,6 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       status('');
       const r = await ask({ type: 'techScan', tabId: await activeTabId() });
       renderTech(r);
-      showAnswer('tech-card');
     }, 'tool-status');
 
   // ---- A free copy of this paper ---------------------------------------------
@@ -70,7 +69,6 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
       status('');
       const facts = await chrome.tabs.sendMessage(await activeTabId(), { type: 'scoutPageFacts' }, { frameId: 0 }).catch(() => null);
       renderPaper(await ask({ type: 'freeCopy', doi: facts?.doi, page: lastHost }));
-      showAnswer('paper-card');
     }, 'tool-status');
 
   // ---- Grabber and font finder: both work on the page, so the panel steps aside.
@@ -140,7 +138,7 @@ export function installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryda
     const { colors = [] } = await chrome.storage.local.get('colors');
     await chrome.storage.local.set({ colors: [hex, ...colors.filter((c) => c !== hex)].slice(0, KEEP_COLORS) });
     await renderColor(hex);
-    showAnswer('color-card');
+    showAnswer('color-card', 'Color');
     copy(hex);
   };
 

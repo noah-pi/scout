@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scout",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "description": "Quiet until it matters: trackers, scams, bots and provenance, explained. Plus the everyday tools: recipes first, Wikipedia first, ratings, page capture and recording.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7r1GAzX/6MKB5MaepzMQ1QMD+IHEkFkCjyFUo86r2LkXvYQg4ypDiQzMKDvA1Ui8PT4/FCfkPY2HGR3S5S9kgJSDOICskvLQahA/nWPa7aBqDDhkPhlz16EymPgXpGrdCzKDpq2gjH93IQaOcQ+8CyWygA2fGrDyHj8eEUAVAyuFgPiYcz7HXfQSAUO/IvZcSU4r6yHYcZAJU1b8lTLgG/Znuy6UlEuik+n2mPak9CIOevnnZKSSwxMTYzvq2WbcMMRDokcZl6xfduStv8uic6tHRChTHBevpioVk47kH0yxZE3tYbAMZmw+UqRdEbx6zeKnvfeQjOc/0JOP0oPeJQIDAQAB",
   "minimum_chrome_version": "138",
@@ -384,22 +384,13 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Save the whole page as a PDF"
-    },
-    "capture-area": {
-      "suggested_key": {
-        "default": "Alt+Shift+C"
-      },
-      "description": "Screenshot an area or an element"
+      "description": "Tab to PDF: save the whole page as one PDF"
     },
     "record-tab": {
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Start or stop recording this tab"
-    },
-    "capture-visible": {
-      "description": "Screenshot what's on screen"
+      "description": "Record an area of this tab, or stop recording"
     },
     "zap": {
       "description": "Zap an element: hide what you point at, on this visit and every visit after"
