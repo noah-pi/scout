@@ -1184,11 +1184,12 @@ function renderEveryday(state, tab) {
   setLabel('rec-tab', recording ? 'Stop recording' : 'Record this tab');
   $('rec-tab').classList.toggle('recording', Boolean(recording));
 
-  for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).checked = e[key];
+  for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere', 'rothko']) $(`ev-${key}`).checked = e[key];
   for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).checked = e.capture[key];
   $('ev-pdf').value = e.capture.pdf;
   $('ev-image').value = e.capture.image;
   $('ev-recipeView').value = e.recipeView;
+  $('ev-rothkoEra').value = e.rothkoEra;
   if (document.activeElement !== $('ev-wikiLang')) $('ev-wikiLang').value = e.wikiLang;
   if (document.activeElement !== $('ev-liftSites')) $('ev-liftSites').value = e.liftSites.join(', ');
   $('recipe-off').hidden = !e.recipeOff.length;
@@ -1200,10 +1201,11 @@ function renderEveryday(state, tab) {
     : 'Without a key, Rotten Tomatoes and Metacritic scores come from Wikidata and can lag. A free key keeps them current.';
 }
 
-for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
+for (const key of ['wikiFirst', 'wikiCard', 'recipes', 'ratings', 'ratingsEverywhere', 'rothko']) $(`ev-${key}`).onchange = (e) => saveEveryday({ [key]: e.target.checked });
 for (const key of ['pageInfo', 'lazyLoad', 'mp4']) $(`ev-${key}`).onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, [key]: e.target.checked } });
 $('ev-pdf').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, pdf: e.target.value } });
 $('ev-image').onchange = (e) => saveEveryday({ capture: { ...lastEveryday.capture, image: e.target.value } });
+$('ev-rothkoEra').onchange = (e) => saveEveryday({ rothkoEra: e.target.value });
 $('ev-recipeView').onchange = (e) => saveEveryday({ recipeView: e.target.value });
 $('ev-wikiLang').onchange = (e) => saveEveryday({ wikiLang: e.target.value.trim() });
 $('ev-liftSites').onchange = (e) => saveEveryday({ liftSites: e.target.value.split(/[\s,]+/).filter(Boolean) });

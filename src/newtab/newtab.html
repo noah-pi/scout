@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <svg id="defs" width="0" height="0" aria-hidden="true">
+    <filter id="soft" color-interpolation-filters="sRGB">
+      <feMorphology in="SourceAlpha" operator="erode" radius="0.6"/>
+      <feGaussianBlur stdDeviation="0.7" result="edge"/>
+      <feComposite in="SourceGraphic" in2="edge" operator="in"/>
+    </filter>
+  </svg>
+  <main id="wall"></main>
+  <script type="module" src="newtab.js"></script>
+</body>
+</html>

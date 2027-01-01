@@ -1,0 +1,14 @@
+/* A plaster-white wall, in dark mode too. */
+@font-face { font-family: 'Newsreader'; src: url('../../fonts/newsreader.woff2') format('woff2'); font-weight: 200 800; font-display: block; }
+
+html { background: #f2eee6; color-scheme: light; }
+body { margin: 0; }
+#wall { display: grid; place-items: center; height: 100vh; }
+#wall a { display: block; line-height: 0; outline-offset: 12px; }
+/* Hung: the edge a touch soft, and a faint warm shadow as if lit from above. */
+#wall img { display: block; max-width: 80vw; max-height: 80vh; filter: url(#soft) drop-shadow(0 1px 1px rgb(60 45 25 / .22)) drop-shadow(0 5px 9px rgb(60 45 25 / .16)); }
+#defs { position: absolute; }
+#wall p { margin: 0; padding: 0 24px; color: #5f6368; font: 18px/1.5 Newsreader, Georgia, serif; text-align: center; }
+
+/* Switched off, in a browser whose own new tab page can't be reached. */
+html.off { background: light-dark(#fff, #202124); color-scheme: light dark; }

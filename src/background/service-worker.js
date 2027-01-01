@@ -34,6 +34,7 @@ import { installGrab } from './grab.js';
 import { installVideo } from './video.js';
 import { installPapers } from './papers.js';
 import { installSaveImage } from './save-image.js';
+import { installRothko } from './rothko.js';
 
 // Reject everything a banner offers; cosmetic rules hide banners that can't be
 // answered. Heuristic detection stays off: it guesses at buttons.
@@ -939,6 +940,7 @@ installKit({ handlers });
 installResearch({ handlers });
 installTech({ handlers });
 installGrab({ handlers });
+installRothko({ handlers });
 installVideo({ handlers });
 installPapers({ handlers });
 installSaveImage({ handlers });
