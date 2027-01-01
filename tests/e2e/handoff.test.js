@@ -2,7 +2,10 @@
 // the worker, and while a tab records, a bar on the page offers Stop.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { launch, startServer, visit } from './harness.js';
+import { TSA, fakeTsa } from './tsa.js';
 
 const PAGE = '<!doctype html><title>Plain page</title><body style="margin:0;height:3000px"><h1>Hello</h1></body>';
 
@@ -12,7 +15,7 @@ let page;
 let tabId;
 
 before(async () => {
-  server = await startServer({ '/': PAGE });
+  server = await startServer({ '/': PAGE, '/tsr': fakeTsa, '/down': () => ({ status: 503, body: '' }) });
   browser = await launch();
   page = await visit(browser.context, `http://example.com:${server.port}/`, 1500);
   [{ id: tabId }] = await browser.probe.evaluate(() => chrome.tabs.query({ url: 'http://example.com/*' }));
@@ -23,27 +26,37 @@ after(async () => {
   server?.close();
 });
 
-const editors = () => browser.context.pages().filter((p) => p.url().includes('/src/capture/capture.html#'));
-
-test('a capture tool clicked in the panel runs on the page and opens the editor', async () => {
-  const before = editors().length;
+test('Tab to PDF pressed in the panel saves the page, and the panel says so with a way to the file', async () => {
+  await browser.ext.send({ type: 'saveShields', changes: { everyday: { capture: { notarizePdf: false } } } });
   await page.bringToFront();
   // Opened as a tab, the panel stays open and waits for the result.
-  await browser.probe.evaluate(() => document.getElementById('cap-visible').click());
-  await browser.probe.waitForFunction(() => /Opened in a new tab/.test(document.getElementById('capture-status').textContent), null, { timeout: 15000 });
-  // Playwright learns of the new tab, and its address, a beat after Chrome opens it.
-  for (let i = 0; i < 50 && editors().length < before + 1; i++) await browser.probe.waitForTimeout(100);
-  assert.equal(editors().length, before + 1);
+  await browser.probe.evaluate(() => document.querySelector('.captures [data-proxy="cap-pdf"]').click());
+  await browser.probe.waitForFunction(() => document.getElementById('capture-status').textContent === 'PDF saved', null, { timeout: 15000 });
+  assert.equal(await browser.probe.evaluate(() => document.getElementById('show-saved').hidden), false);
   assert.ok(!browser.probe.isClosed(), 'a panel opened as a tab does not close itself');
 });
 
-test('the worker runs a handed-off tool and cancels cleanly', async () => {
-  const pending = browser.ext.send({ type: 'handoff', tool: 'area', tabId });
-  await page.waitForTimeout(800);
-  await page.keyboard.press('Escape');
-  const res = await pending;
-  assert.equal(res.ok, true);
-  assert.deepEqual(res.value, { cancelled: true });
+test('a notarized PDF lands beside its timestamp, and openssl agrees', async () => {
+  await browser.ext.send({ type: 'saveShields', changes: { everyday: { capture: { notarizePdf: true } } } });
+  await browser.probe.evaluate((u) => chrome.storage.local.set({ tsaUrl: u }), `http://tsa.example:${server.port}/tsr`);
+  const res = await browser.ext.send({ type: 'handoff', tool: 'pdf', tabId });
+  assert.ok(res.ok, res.error);
+  assert.ok(res.value.notarized, JSON.stringify(res.value));
+  const list = () => browser.probe.evaluate(() => chrome.downloads.search({ orderBy: ['-startTime'], limit: 3 }).then((l) => l.map((d) => [d.filename, d.state])));
+  let files = await list();
+  for (let i = 0; i < 50 && files.some(([, s]) => s !== 'complete'); i++) await browser.probe.waitForTimeout(100), (files = await list());
+  const at = (end) => files.find(([f]) => f.endsWith(end))[0];
+  const out = execFileSync('openssl', ['ts', '-verify', '-data', at('.pdf'), '-in', at('timestamp.tsr'), '-CAfile', `${TSA}ca.crt`, '-untrusted', `${TSA}tsa.crt`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.match(out, /Verification: OK/);
+  assert.match(readFileSync(at('HOW-TO-VERIFY.txt'), 'utf8'), /openssl ts -verify -data '.*\.pdf'/);
+});
+
+test('with no timestamp service answering, the PDF is saved all the same and says it isn’t notarized', async () => {
+  await browser.probe.evaluate((u) => chrome.storage.local.set({ tsaUrl: u }), `http://tsa.example:${server.port}/down`);
+  const res = await browser.ext.send({ type: 'handoff', tool: 'pdf', tabId });
+  assert.match(res.value.saved, /^Scout captures\/[^/]+\.pdf$/);
+  assert.ok(res.value.unnotarized);
+  assert.match((await browser.probe.evaluate(() => chrome.storage.session.get('lastSaved'))).lastSaved.text, /not notarized/);
 });
 
 test('a recording the browser refuses falls back to the screen recorder', async () => {
@@ -71,7 +84,7 @@ test('the recording bar shows the time, stops the recording and hides', async ()
 
 test('the toolbar icon has its own capture menu', async () => {
   // contextMenus has no getter; creating an existing id fails, which proves it is there.
-  const ids = ['scout-act-pdf', 'scout-act-full', 'scout-act-area', 'scout-act-visible', 'scout-act-record', 'scout-act-zap'];
+  const ids = ['scout-act-pdf', 'scout-act-record', 'scout-act-zap'];
   const errors = await browser.probe.evaluate((list) => Promise.all(list.map((id) => new Promise((r) => chrome.contextMenus.create({ id, title: 'x', contexts: ['action'] }, () => r(chrome.runtime.lastError?.message ?? '')))),), ids);
   for (const e of errors) assert.match(e, /duplicate|exists/i);
 });

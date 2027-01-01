@@ -711,7 +711,7 @@ async function openVideo(clip) {
   };
   // Once there's a trim, saving it is what you came for.
   const offer = () => {
-    const [start, end] = range();
+    const { start, end } = range();
     const trimmed = start > 0.05 || end < video.duration - 0.05;
     $('save-trimmed').hidden = !trimmed;
     $('save-trimmed').className = trimmed ? 'primary' : '';

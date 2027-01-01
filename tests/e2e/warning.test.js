@@ -33,9 +33,7 @@ const read = (p) =>
       reasonsInCard: $('notes').closest('#hero') !== null,
       tone: document.body.dataset.tone,
       marked: [...$('address').querySelectorAll('mark')].map((m) => m.textContent),
-      tiles: [...$('seats').querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => (b.getAttribute('aria-label') ?? b.textContent).trim().split('.')[0]),
-      reasonsFit: $('notes').getBoundingClientRect().bottom <= $('leave').getBoundingClientRect().top,
-      leaveAboveCapture: $('leave').getBoundingClientRect().bottom <= $('capture-run').getBoundingClientRect().top,
+      buttons: [...document.querySelectorAll('main[data-panel=home] button')].filter((b) => b.checkVisibility() && b.id !== 'say').map((b) => b.textContent.trim()),
       checksShown: !$('checks').hidden,
       checks: $('checks').textContent,
       trust: $('trust').textContent,
@@ -54,13 +52,10 @@ test('a login that names a brand and posts elsewhere stops, reasons first, Leave
   assert.ok(v.reasonsInCard, 'the reasons sit inside the verdict card');
   assert.equal(v.reasons.length, 2);
   assert.match(v.reasons.join(' | '), /paypal/i, 'the lookalike is named');
-  assert.deepEqual(v.tiles, ['Leave this page', 'Capture an area', 'Every way to capture', 'Capture the full page', 'Record this tab', 'Ask Claude', 'Cite it', 'What it’s built with', 'Save evidence'], 'the instruments make room for the reasons');
-  assert.ok(v.leaveAboveCapture, 'Leave comes first');
-  assert.ok(v.reasonsFit, 'the reasons are read without scrolling');
+  assert.deepEqual(v.buttons, ['Leave this page', 'Tab to PDF', 'Who runs this?', 'I trust it']);
   assert.equal(v.checksShown, false, 'no list of passed checks beside a failed one');
   assert.equal(v.trust, 'Trust this site');
   assert.equal(await p.evaluate(() => document.querySelectorAll('#notes .dismiss').length), 0, 'no dismiss on a stop');
-  assert.equal(await p.evaluate(() => document.getElementById('pause-here').hidden), true, 'no pause beside a warning');
 });
 
 test('the fake login is covered: nothing typed reaches it, and the page can’t uncover itself', async () => {
@@ -87,13 +82,12 @@ test('the fake login is covered: nothing typed reaches it, and the page can’t 
 
 test('trusting a site that warns takes a second press that names what it does', async () => {
   const p = browser.probe;
-  await p.click('#open-report-page');
-  await p.dblclick('#trust');
+  await p.dblclick('#mini [data-proxy="trust"]');
   await p.waitForTimeout(400);
   assert.equal((await browser.ext.tabState()).trusted ?? false, false, 'a double click is one press');
-  assert.match(await p.evaluate(() => document.getElementById('trust-ask').innerText), /^Turn off all warnings on \S+\?/);
+  assert.match(await p.evaluate(() => document.getElementById('trust-ask').innerText), /^Scout will stop warning you about paypa1-secure\.example\./);
   await p.waitForTimeout(1000);
-  await p.click('#trust');
+  await p.click('#trust-yes');
   await p.waitForTimeout(500);
   assert.equal((await browser.ext.tabState()).trusted, true);
   const page = browser.context.pages().find((x) => x.url().includes('/login'));
@@ -110,7 +104,7 @@ test('Leave goes back', async () => {
   await page.bringToFront();
   await page.waitForTimeout(3000);
   await panel();
-  const level = await p.evaluate(() => document.getElementById('hero').dataset.level);
+  const level = await p.evaluate(() => document.body.dataset.tone);
   assert.equal(level, 'stop', 'the login page warns again after trust is undone');
   await p.click('#leave');
   await p.waitForTimeout(1200);
@@ -122,11 +116,9 @@ test('a quiet page says what ran and whether anything left, in one line', async 
   await visit(browser.context, `http://quiet.example:${server.port}/story`);
   const p = await panel();
   const v = await read(p);
-  assert.equal(v.verdict, 'Nothing to report.');
+  assert.equal(v.verdict, 'Nobody followed you in.');
   assert.equal(v.tone, '');
-  assert.ok(!v.tiles.includes('Leave this page'));
-  assert.equal(v.tiles[0], 'Capture an area', 'Capture is the first thing to reach');
-  assert.ok(v.tiles.includes('What Scout saw here') && v.tiles.includes('Find a font'), 'the instruments are back');
+  assert.ok(!v.buttons.includes('Leave this page'));
   assert.match(v.checks, /^Checked the address\. No outside site was contacted\.$/);
   assert.equal(v.trust, 'Trust this site');
 });

@@ -1,5 +1,5 @@
-// The area picker for screenshots. Injected on demand (dist/snip.js), never
-// loaded with pages.
+// The area picker for recordings and pictures. Injected on demand
+// (dist/snip.js), never loaded with pages.
 //
 // Drag to draw a rectangle, or click to take the element under the pointer.
 // Either way the selection stays on the page to adjust: pull its edges and
@@ -35,7 +35,7 @@ ${TOOL_CSS}
     .size { position: fixed; padding: 3px 8px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.3; display: none; pointer-events: none; white-space: nowrap; }
     .bar { cursor: default; }
     .actions { left: auto; bottom: auto; transform: none; display: none; padding: 6px 8px; }
-    kbd { font: inherit; color: var(--quiet); margin-left: 6px; }`;
+`;
   const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
   const shade = el('shade');
   const box = el('box');
@@ -50,16 +50,16 @@ ${TOOL_CSS}
   const size = el('size');
   const help = el('bar help');
   const bar = el('bar actions');
-  // Edit and Cancel carry no key on the button; Enter and Esc are what you'd try.
-  const button = (label, action, key, primary) => {
+  // No keys on the buttons; Enter and Esc are what you'd try.
+  const button = (label, action, primary) => {
     const b = el(primary ? 'primary' : '', 'button');
     b.type = 'button';
     b.dataset.action = action;
     b.append(label);
-    if (key) b.append(Object.assign(document.createElement('kbd'), { textContent: key }));
     return b;
   };
-  bar.append(button('Edit', 'edit', '', true), button('Copy', 'copy', ' '), button('Save', 'save', 'S'), button('Cancel', 'cancel'));
+  bar.append(button('Record', 'record', true), button('Picture', 'save'), button('Cancel', 'cancel'));
+  bar.querySelector('[data-action="save"]').title = `Saves a picture of this area. ${/Mac/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'} copies it, and E opens it to edit.`;
   root.append(style, shade, hover, box, size, help, bar);
   document.documentElement.append(host);
 
@@ -67,9 +67,7 @@ ${TOOL_CSS}
   quit.type = 'button';
   quit.textContent = 'Cancel';
   quit.addEventListener('click', () => finish(null));
-  help.append(Object.assign(document.createElement('b'), { textContent: 'Capture area' }), Object.assign(el('hint', 'span'), { textContent: 'Drag, or click an element' }), quit);
-  if (/Mac/.test(navigator.platform)) bar.querySelector('[data-action="copy"] kbd').textContent = '⌘C';
-  else bar.querySelector('[data-action="copy"] kbd').textContent = 'Ctrl+C';
+  help.append(Object.assign(document.createElement('b'), { textContent: 'Record area' }), Object.assign(el('hint', 'span'), { textContent: 'Drag a box on the page' }), quit);
 
   const scroller = () => document.scrollingElement ?? document.documentElement;
   const pageW = () => Math.max(scroller().scrollWidth, innerWidth);
@@ -173,9 +171,10 @@ ${TOOL_CSS}
       return finish(null);
     }
     if (!sel || drag) return;
-    if (k === 'Enter') return handled(), finish('edit');
+    if (k === 'Enter') return handled(), finish('record');
     if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'c') return handled(), finish('copy');
     if (!e.metaKey && !e.ctrlKey && k.toLowerCase() === 's') return handled(), finish('save');
+    if (!e.metaKey && !e.ctrlKey && k.toLowerCase() === 'e') return handled(), finish('edit');
     const step = e.shiftKey ? 10 : 1;
     const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (arrows[k]) {
@@ -289,7 +288,7 @@ ${TOOL_CSS}
   });
 
   root.addEventListener('dblclick', (e) => {
-    if (sel && !e.composedPath().includes(bar)) finish('edit');
+    if (sel && !e.composedPath().includes(bar)) finish('record');
   });
 
   bar.addEventListener('click', (e) => {

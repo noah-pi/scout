@@ -31,8 +31,8 @@ if (!globalThis.__scoutFont) {
   // ---- Reading a font ---------------------------------------------------------
   const canvas = document.createElement('canvas').getContext('2d');
   const faces = new Map(); // "stack|weight|style|text" -> face
-  function face(el, cs, sample = '') {
-    const text = sample || ((el.textContent || el.value || el.placeholder || '').replace(/\s+/g, ' ').trim() || 'Hamburgefonstiv 0123').slice(0, 60);
+  function face(el, cs) {
+    const text = ((el.textContent || el.value || el.placeholder || '').replace(/\s+/g, ' ').trim() || 'Hamburgefonstiv 0123').slice(0, 60);
     const key = `${cs.fontFamily}|${cs.fontWeight}|${cs.fontStyle}|${text}`;
     if (!faces.has(key)) {
       const measure = (family) => {
@@ -129,7 +129,6 @@ if (!globalThis.__scoutFont) {
 
   function pin(el, x, y) {
     const d = describe(el);
-    remember(el, d);
     const css = [`font-family: ${d.cs.fontFamily};`, `font-size: ${d.cs.fontSize};`, `font-weight: ${d.cs.fontWeight};`, d.cs.fontStyle !== 'normal' && `font-style: ${d.cs.fontStyle};`, `line-height: ${d.cs.lineHeight};`, d.cs.letterSpacing !== 'normal' && `letter-spacing: ${d.cs.letterSpacing};`, `color: ${d.color};`].filter(Boolean).join('\n');
     const copy = h('button', { type: 'button', onclick: () => copyText(css, copy) }, 'Copy CSS');
     const row = (k, ...v) => [h('dt', {}, k), h('dd', {}, ...v)];
@@ -155,25 +154,6 @@ if (!globalThis.__scoutFont) {
     rings.set(ring, el);
     placeRings();
     tip.hidden = true;
-  }
-  // The panel's type tile shows the last face you kept. Only this page can draw
-  // it, so the letters are saved as a small picture, on this computer.
-  function remember(el, d) {
-    const word = (el.textContent || '').trim();
-    // A font cut down to the letters a page uses may not have these two.
-    const text = face(el, d.cs, 'Ag').name === d.f.name ? 'Ag' : [...word].slice(0, 2).join('');
-    if (!text) return;
-    const c = document.createElement('canvas');
-    Object.assign(c, { width: 480, height: 360 });
-    const pen = c.getContext('2d');
-    const family = d.f.generic ? d.f.name : `"${d.f.name.replace(/["\\]/g, '\\$&')}"`;
-    const set = (size) => ((pen.font = `${d.cs.fontStyle} ${d.cs.fontWeight} ${size}px ${family}`), pen.measureText(text));
-    const m = set(200);
-    const [w, tall] = [m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent];
-    if (!w || !tall) return;
-    const fit = set(200 * Math.min(470 / w, 350 / tall));
-    pen.fillText(text, 5 + fit.actualBoundingBoxLeft, 5 + fit.actualBoundingBoxAscent);
-    chrome.storage.local.set({ lastFont: { name: d.name, weight: d.weight, size: d.size, glyphs: c.toDataURL('image/png') } }).catch(() => {});
   }
   const rings = new Map();
   function placeRings() {

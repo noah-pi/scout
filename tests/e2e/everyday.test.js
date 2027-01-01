@@ -2,7 +2,7 @@
 // capture and the capture page, against local fixtures and mock APIs.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, startServer, visit } from './harness.js';
+import { LENDS_TABS, launch, startServer, visit } from './harness.js';
 
 const RESULTS = `<!doctype html><title>lighthouse - Google Search</title><div id="tads"><a href="https://ads.example/x"><h3>Ad</h3></a></div><div id="rso">
 <div class="g" id="r1"><a href="https://www.nps.gov/lighthouses"><h3>Lighthouses (NPS)</h3></a><span>Visit.</span></div>
@@ -71,7 +71,7 @@ setTimeout(() => { document.title = 'Watch Paterson Streaming Online | Hulu (Fre
 let server, browser;
 before(async () => {
   server = await startServer({ '/wp-json/wp/v2/posts': indiewire, '/movie/paterson-6f1a': HULU, '/hub/home': '<!doctype html><title>Home | Hulu</title>', '/w/api.php': wikidata, '/film': PATERSON, '/w/rest.php/v1/search/page': wikiApi, '/api/rest_v1/page/summary/*': wikiApi, '/p': '<!doctype html><title>Pic</title><body style="margin:0"><div id="box" style="margin:100px;width:300px;height:200px;background:#3a6"></div>', '/search': (req) => ({ headers: { 'content-type': 'text/html' }, body: req.url.includes('poet') ? NO_WIKI : RESULTS }), '/soup': BLOG, '/data-soup': DATA_ONLY, '/browse': NETFLIX, '/omdb/': omdb, '/long': LONG, '/short': '<!doctype html><title>Short</title><h1>Short page</h1>' });
-  browser = await launch();
+  browser = await launch({ args: LENDS_TABS });
   await browser.ext.send({ type: 'saveSettings', changes: { indiewireBase: `http://iw.mock:${server.port}` } });
 });
 after(async () => {
@@ -236,13 +236,13 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   const page = await visit(browser.context, `http://pic.example:${server.port}/p`, 800);
   const { tabId } = await browser.ext.tabState();
   let opened = browser.context.waitForEvent('page');
-  let pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
+  let pending = browser.ext.send({ type: 'handoff', tool: 'record', tabId });
   await page.waitForTimeout(500);
   await page.mouse.move(150, 150);
   await page.mouse.down();
   await page.mouse.move(350, 250, { steps: 5 });
   await page.mouse.up();
-  await page.keyboard.press('Enter'); // the selection waits to be adjusted
+  await page.keyboard.press('e'); // the selection waits to be adjusted
   assert.ok((await pending).ok);
   let editor = await opened;
   await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150
@@ -250,10 +250,11 @@ test('an area you drag, or an element you click, opens cropped in the editor', a
   await editor.close();
 
   opened = browser.context.waitForEvent('page');
-  pending = browser.ext.send({ type: 'capture', tabId, mode: 'area' });
+  pending = browser.ext.send({ type: 'handoff', tool: 'record', tabId });
   await page.waitForTimeout(500);
   await page.mouse.click(250, 200);
-  await page.mouse.dblclick(250, 200); // a double-click takes it
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
   assert.ok((await pending).ok);
   editor = await opened;
   await editor.waitForFunction(() => /^\d+ × \d+$/.test(document.getElementById('status').textContent)); // set once the image is drawn; an empty canvas is 300 × 150

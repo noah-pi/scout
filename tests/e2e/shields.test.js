@@ -72,96 +72,68 @@ test('the panel opens on tabs and the audit runs', async () => {
   const panel = await browser.ext.panel(tabId);
   assert.ok(Array.isArray(panel.extensions));
   const visible = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
-  assert.deepEqual(visible, ['desk']);
-  await browser.probe.click('#ends [data-view="settings"]');
+  assert.deepEqual(visible, ['home']);
+  await browser.probe.click('#open-settings');
   const now = await browser.probe.evaluate(() => [...document.querySelectorAll('main[data-panel]')].filter((m) => !m.hidden).map((m) => m.dataset.panel));
   assert.deepEqual(now, ['settings']);
 });
 
-test('settings rows open their page, and search finds a switch on any page', async () => {
+test('settings rows open their page, Back returns, and one switch moves its whole group', async () => {
   const p = browser.probe;
-  await p.click('#dock [data-view="settings"]');
   await p.click('[data-open="privacy"]');
   const open = await p.evaluate(() => [...document.querySelectorAll('.sub-page')].filter((s) => !s.hidden).map((s) => s.dataset.sub));
   assert.deepEqual(open, ['privacy']);
-  assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), true);
-  await p.click('.sub-page[data-sub="privacy"] [data-back]');
+  assert.equal(await p.textContent('#title'), 'Privacy');
+  await p.click('#back');
   assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), false);
-  await p.fill('#settings-search', 'research mode');
-  const hits = await p.evaluate(() => [...document.querySelectorAll('.sub-page')].filter((s) => !s.hidden).map((s) => s.dataset.sub));
-  assert.ok(hits.includes('privacy'));
-  assert.equal(await p.evaluate(() => document.getElementById('research').closest('li').hidden), false);
-  assert.equal(await p.evaluate(() => document.getElementById('farble').closest('li').hidden), true);
-  await p.fill('#settings-search', '');
-  assert.equal(await p.evaluate(() => document.getElementById('settings-home').hidden), false);
+  await p.click('[data-open="protection"]');
+  const links = p.locator('#group-guards .row', { hasText: 'Tidy links' });
+  const guards = () => browser.probe.evaluate(() => chrome.storage.local.get('shields')).then((r) => r.shields.guards);
+  await links.click();
+  await p.waitForTimeout(400);
+  assert.deepEqual((({ unwrap, cleanLinks, deAmp, ipLoggers }) => [unwrap, cleanLinks, deAmp, ipLoggers])(await guards()), [false, false, false, false]);
+  await links.click();
+  await p.waitForTimeout(400);
+  assert.equal((await guards()).unwrap, true);
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(() => document.body.dataset.screen), 'home', 'Esc steps back, then home');
 });
 
-test('every tool is built from the registry and says what it sends', async () => {
+test('every tool is built from the registry, and pointing at it says who it asks', async () => {
   const { TOOLS } = await import('../../src/shared/tools.js');
   const p = browser.probe;
-  const built = await p.evaluate(() => [...document.querySelectorAll('#tool-groups [id]')].map((n) => n.id));
-  for (const t of TOOLS) assert.ok(built.includes(t.id), `${t.id} is in a drawer`);
-  // Only a tool that sends something carries a mark, and the mark names where.
-  const marks = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tool-groups .tool')].map((b) => [b.id, b.querySelector('.sends')?.textContent ?? ''])));
-  for (const t of TOOLS) {
-    if (t.sends.kind === 'local') assert.equal(marks[t.id], '', `${t.id} stays on device and says nothing`);
-    else assert.equal(marks[t.id], t.sends.to, `${t.id} names where its data goes`);
-  }
-  // The tiles press the real buttons: a tool's, or the weekly report's.
-  const proxies = await p.evaluate(() => [...document.querySelectorAll('[data-proxy]')].map((n) => n.dataset.proxy));
-  for (const id of proxies) assert.ok(built.includes(id) || id === 'open-report', `${id} proxies a real button`);
-  assert.ok(proxies.includes('cap-area'), 'Capture takes an area');
+  await p.click('[data-view="tools"]');
+  const says = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tool-groups .tool')].map((b) => (b.classList.remove('misfit'), b.dispatchEvent(new MouseEvent('mouseenter')), [b.id, document.getElementById('hint').textContent]))));
+  assert.deepEqual(Object.keys(says).sort(), TOOLS.map((t) => t.id).sort());
+  for (const t of TOOLS) assert.ok(says[t.id].includes(t.about), t.id);
+  assert.match(says['outlet-lookup'], /Asks Wikidata/);
+  assert.match(says['cap-pdf'], /Stays on this computer/);
+  // The main screen's buttons press real ones.
+  const missing = await p.evaluate(() => [...document.querySelectorAll('[data-proxy]')].map((n) => n.dataset.proxy).filter((id) => !document.getElementById(id)));
+  assert.deepEqual(missing, []);
+  await p.click('#back');
 });
 
-test('Capture repeats the last capture you chose, on the desk and in the dock', async () => {
-  const p = browser.probe;
-  const run = () => p.evaluate(() => [document.getElementById('capture-run').dataset.proxy, document.getElementById('dock-capture').dataset.proxy]);
-  await p.evaluate(() => localStorage.removeItem('scout-capture-last'));
+test('the seal turns notarizing on and off', async () => {
   await visit(browser.context, `http://quiet.example:${server.port}/`, 300);
-  await p.reload();
-  await p.waitForSelector('#capture-run[data-proxy]');
-  await p.waitForTimeout(500);
-  assert.deepEqual(await run(), ['cap-area', 'cap-area'], 'Area is the default');
-  // Stub the real button so the test doesn't start a capture.
-  await p.evaluate(() => {
-    window.__pressed = [];
-    for (const id of ['cap-pdf', 'cap-area']) document.getElementById(id).onclick = () => window.__pressed.push(id);
-  });
-  await p.click('#capture-open');
-  const heads = await p.evaluate(() => [...document.querySelectorAll('#tool-groups .group-title')].filter((n) => n.checkVisibility()).map((n) => n.textContent));
-  assert.deepEqual(heads, ['Capture this tab', 'Capture your screen', 'Capture many pages']);
-  await p.click('#cap-pdf');
-  assert.deepEqual(await run(), ['cap-pdf', 'cap-pdf']);
-  await p.click('#home');
-  assert.equal(await p.evaluate(() => document.getElementById('capture-run').textContent.trim()), 'Save as PDF');
-  await p.click('#capture-run');
-  assert.deepEqual(await p.evaluate(() => window.__pressed), ['cap-pdf', 'cap-pdf']);
-  await p.reload();
-  await p.waitForTimeout(500);
-  assert.deepEqual(await run(), ['cap-pdf', 'cap-pdf'], 'remembered across panel opens');
-  await p.evaluate(() => localStorage.removeItem('scout-capture-last'));
-});
-
-test('a drawer shows its own tools, and Find looks through every tool and setting', async () => {
   const p = browser.probe;
-  const shown = () => p.evaluate(() => [...document.querySelectorAll('#tool-groups .tool')].filter((n) => n.checkVisibility()).map((n) => n.id));
-  await p.click('#ends [data-view="find"]');
-  await p.click('#dock [data-view="design"]');
-  assert.deepEqual(await shown(), ['color-pick', 'font-find']);
-  await p.keyboard.press('Escape');
-  assert.equal(await p.evaluate(() => document.getElementById('seats').hidden), false, 'Esc goes back to the desk');
-  await p.keyboard.press('/');
-  assert.ok((await shown()).length >= 30, 'Find starts with everything');
-  await p.keyboard.type('wikipedia');
-  assert.match(await p.evaluate(() => document.getElementById('found-list').textContent), /Wikipedia first/);
-  await p.click('#found-list button');
-  assert.equal(await p.evaluate(() => document.getElementById('ev-wikiFirst').checkVisibility()), true, 'a setting opens where it lives');
+  await p.reload();
+  await p.waitForTimeout(600);
+  const on = () => p.evaluate(() => ['seal-pdf', 'seal-rec'].map((id) => document.getElementById(id).getAttribute('aria-pressed')));
+  assert.deepEqual(await on(), ['true', 'false']);
+  await p.click('#seal-pdf');
+  await p.waitForTimeout(400);
+  assert.deepEqual(await on(), ['false', 'false']);
+  assert.equal(await p.textContent('#pdf-says'), 'The whole page');
+  await p.click('#seal-pdf');
+  await p.waitForTimeout(400);
 });
 
 test('the mode table matches the modes', async () => {
   const { MODES } = await import('../../src/shared/modes.js');
   const p = browser.probe;
-  await p.click('#dock [data-view="settings"]');
+  await p.click('#open-settings');
   const cells = await p.evaluate(() => [...document.querySelectorAll('#mode-table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((td) => td.getAttribute('aria-label') ?? td.textContent)));
   assert.ok(cells.length >= 6);
   const badge = cells.find((r) => r.length && r[2] === 'On' && r[1] === 'Off' && r[0] === 'Off');

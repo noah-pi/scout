@@ -2,8 +2,9 @@
 // a tool can use, and leaves when you move on. Nothing shows when a page
 // loads. Hover a table for a second: Grab table. Select a sentence on an
 // article: Cite, with the quote. Pause a YouTube video: Transcript, and Save
-// video. Hover any other video: Save video. Point at a paper's title: Find free
-// copy; with Settings → Reading → Papers on, a free copy shows by itself, the
+// video. Hover any other video: Save video. Point at a link that carries
+// tracking: Copy clean link; a clean link gets nothing. Point at a paper's
+// title: Find free copy; with Settings → Reading → Search and papers, a free copy shows by itself, the
 // one chip that arrives unasked. Anything that sends data out says where on the
 // chip and waits for the click.
 //
@@ -55,7 +56,7 @@ function savable(v) {
 const youtube = () => /(^|\.)youtube\.com$/.test(location.hostname);
 const youtubeWatch = () => /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname === '/watch';
 
-// What the panel's drawers mark as not on this page.
+// What the panel marks as not on this page.
 export function pageFacts(doc = document) {
   return {
     tables: [...doc.querySelectorAll('table')].filter(grabbable).length,
@@ -88,7 +89,7 @@ export function installChips({ enabled, send, papers = false }) {
     bar,
   );
   let attached = false;
-  let kind = null; // 'grab' | 'cite' | 'transcript' | 'video' | 'saving' | 'paper' | 'free'
+  let kind = null; // 'grab' | 'cite' | 'transcript' | 'video' | 'clean' | 'saving' | 'paper' | 'free'
   let resting = null; // redraws the free-copy chip once another one leaves
   let target = null; // what the chip is about
 
@@ -292,6 +293,31 @@ export function installChips({ enabled, send, papers = false }) {
       ended(v, text, button('Use my sign-in', null, (e) => e.isTrusted && (saying(v, 'Trying with your sign-in…'), send({ type: 'videoSignedIn', url }))));
     } else ended(v, text);
     return true;
+  }
+
+  // ---- Links --------------------------------------------------------------------------
+  // Only a link that carries tracking, a redirect or AMP. The check is Scout's
+  // own rules, on this computer.
+  let link = null;
+  let linkTimer = null;
+  addEventListener('mouseover', (e) => {
+    if (ours(e)) return;
+    const a = e.target.closest?.('a[href]');
+    if (a === link) return;
+    link = a;
+    clearTimeout(linkTimer);
+    // Time to reach the chip, which sits just under the link.
+    if (kind === 'clean' && a !== target) setTimeout(() => kind === 'clean' && !bar.matches(':hover') && link !== target && hide(), 900);
+    if (!on() || !a || !/^https?:/.test(a.href) || (kind && kind !== 'clean')) return;
+    linkTimer = setTimeout(async () => {
+      const r = await send({ type: 'pageChip', tool: 'clean', href: a.href });
+      if (!r?.ok || !r.value.tracked || link !== a || !on() || (kind && kind !== 'clean')) return;
+      const at = [...a.getClientRects()].find((b) => e.clientY >= b.top && e.clientY <= b.bottom) ?? a.getBoundingClientRect();
+      show('clean', a, { top: at.top, bottom: at.bottom - 2, right: Math.min(at.right, Math.max(at.left + 150, e.clientX + 80)), below: true }, button('Copy clean link', null, () => copyClean(r.value.url), true));
+    }, HOVER_MS);
+  }, { passive: true });
+  async function copyClean(url) {
+    say((await copyRich(url, url.replace(/&/g, '&amp;')).catch(() => false)) ? 'Copied, without the tracking' : 'Chrome wouldn’t let Scout copy on this page.');
   }
 
   // ---- Papers ------------------------------------------------------------------------

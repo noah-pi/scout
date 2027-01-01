@@ -91,15 +91,36 @@ test('the switch turns every chip off', async () => {
   await browser.ext.send({ type: 'saveShields', changes: { guards: {} } });
 });
 
-test('the drawers say what doesn’t fit the page, and show what Scout already found', async () => {
+test('a link that carries tracking offers Copy clean link; a clean one offers nothing', async () => {
+  await page.bringToFront();
+  await page.evaluate(() => document.getElementById('p').insertAdjacentHTML('afterend', '<p><a id="clean" href="https://shop.example/item?id=7">A clean link</a></p><p><a id="tracked" href="https://shop.example/item?id=7&utm_source=mail&fbclid=abc">A tracked link</a></p>'));
+  await page.hover('#clean');
+  await page.waitForTimeout(1500);
+  assert.equal(await chip(page), null, 'a clean link is left alone');
+  await page.hover('#tracked');
+  await page.waitForTimeout(1500);
+  assert.equal(await chip(page), 'Copy clean link');
+  await page.locator('scout-chip').locator('button').click();
+  await page.waitForTimeout(200);
+  assert.equal(await chip(page), 'Copied, without the tracking');
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('input'), { id: 'paste' })));
+  await page.focus('#paste');
+  await page.keyboard.press('Control+V');
+  assert.equal(await page.inputValue('#paste'), 'https://shop.example/item?id=7');
+  await page.waitForTimeout(1900);
+});
+
+test('All tools says what doesn’t fit the page, and why', async () => {
   await page.bringToFront();
   const p = browser.probe;
   await p.reload();
   await p.waitForTimeout(2500);
   const misfits = await p.evaluate(() => [...document.querySelectorAll('.tool.misfit')].map((b) => b.id));
-  assert.deepEqual(misfits.sort(), ['free-copy', 'transcript-open', 'video-save'], 'an article with no video that is no paper: those three say so, in their usual places');
-  const built = await p.evaluate(() => document.querySelector('#tech-scan .result')?.textContent ?? '');
-  assert.ok(built.length > 0, 'What it’s built with ran by itself');
-  const log = await browser.ext.send({ type: 'activity' }).catch(() => null);
-  assert.ok(!JSON.stringify(log ?? '').includes('Looked at what'), 'running it by itself adds nothing to the Log');
+  assert.deepEqual(misfits.sort(), ['clean-copy', 'free-copy', 'transcript-open', 'video-save'], 'an article at a clean address, with no video, that is no paper');
+  await p.click('[data-view="tools"]');
+  await p.hover('#clean-copy');
+  assert.match(await p.textContent('#hint'), /already clean/);
+  // Pressed anyway, it copies nothing and says so.
+  await p.click('#clean-copy');
+  await p.waitForFunction(() => /already clean/.test(document.getElementById('research-tool-status').textContent));
 });

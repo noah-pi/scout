@@ -208,6 +208,29 @@ main > .verdict, .banner + .verdict { margin-top: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .footer-actions { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
 
+/* The capture strip under the verdict: four large buttons. */
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 12px/1.2 var(--sans);
+  cursor: pointer;
+  transition: background .15s var(--ease), border-color .15s var(--ease);
+}
+.tile .ic { width: 20px; height: 20px; color: var(--blue); }
+.tile:hover { background: var(--fill); }
+.tile:disabled { opacity: .5; cursor: default; }
+.tile.recording { border-color: var(--danger); color: var(--danger); }
+.tile.recording .ic { color: var(--danger); }
+.tile[aria-busy='true'] { opacity: .6; }
+
 /* Section titles and ruled lists. */
 .group-title { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--text); }
 .group {
