@@ -82,12 +82,6 @@ function kept(tab) {
   return { trackers: companies.reduce((n, [, c]) => n + c, 0), names: companies.map(([name]) => name), ads: tab.ads ?? 0 };
 }
 
-// What the dial counts: the same trackers and ads Scout's line counts.
-export const stoppedOn = (tab) => {
-  const { trackers, ads } = kept(tab);
-  return trackers + ads;
-};
-
 // "Scout blocked four trackers, from Google, Meta and two others."
 function blockedLine({ trackers, names, ads }) {
   if (!trackers && !ads) return '';

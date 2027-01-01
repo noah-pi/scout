@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DRAWERS, SEAT, deskFor, stoppedOn, todayFor } from '../src/shared/desk.js';
+import { DRAWERS, SEAT, deskFor, todayFor } from '../src/shared/desk.js';
 import { impostorRuns, swapLine } from '../src/shared/impostor.js';
 import { TOOLS } from '../src/shared/tools.js';
 
@@ -8,11 +8,6 @@ const now = Date.parse('2026-12-28T12:00:00Z');
 const base = { host: 'a.example', level: 'quiet', flags: [], trackers: {}, stakes: {}, fingerprinting: [] };
 const on = (tab, more = {}) => deskFor({ tab: { ...base, ...tab }, url: 'https://a.example/x', now, ...more });
 const marked = (host, target) => impostorRuns(host, target).filter((r) => r.off).map((r) => r.text);
-
-test('the dial counts what Scout’s line counts', () => {
-  assert.equal(stoppedOn({}), 0);
-  assert.equal(stoppedOn({ trackers: { a: { company: 'A', blocked: 2 }, b: { company: 'B', blocked: 0 }, c: { company: 'A', blocked: 3 } }, ads: 4 }), 9);
-});
 
 test('a quiet page says so, and claims nothing it didn’t check', () => {
   assert.equal(on({}).head, 'Nothing to report.');
