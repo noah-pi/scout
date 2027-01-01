@@ -89,10 +89,12 @@ const order = (page) => page.evaluate(() => [...document.querySelectorAll('#rso 
 test('Wikipedia moves to the top, in the language you prefer, then the sites you add', async () => {
   let page = await visit(browser.context, `http://www.google.com:${server.port}/search?q=lighthouse`, 1500);
   assert.deepEqual((await order(page))[0], 'r3', 'the first Wikipedia result, whatever its language');
-  assert.equal((await browser.ext.tabState()).wikiLifted, 1);
+  // Read before closing: Scout forgets a tab's state once it's gone.
+  const { tabId, wikiLifted } = await browser.ext.tabState();
+  assert.equal(wikiLifted, 1);
   await page.close();
 
-  const shields = (await browser.ext.send({ type: 'panelState', tabId: (await browser.ext.tabState()).tabId })).value.shields;
+  const shields = (await browser.ext.send({ type: 'panelState', tabId })).value.shields;
   await browser.ext.send({ type: 'saveShields', changes: { everyday: { ...shields.everyday, wikiLang: 'en', liftSites: ['britannica.com'] } } });
   page = await visit(browser.context, `http://duckduckgo.com:${server.port}/search?q=lighthouse`, 1500);
   assert.deepEqual((await order(page)).slice(0, 2), ['r4', 'r5']);
