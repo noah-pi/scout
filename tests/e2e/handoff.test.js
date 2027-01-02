@@ -59,13 +59,6 @@ test('with no timestamp service answering, the PDF is saved all the same and say
   assert.match((await browser.probe.evaluate(() => chrome.storage.session.get('lastSaved'))).lastSaved.text, /not notarized/);
 });
 
-test('a recording the browser refuses falls back to the screen recorder', async () => {
-  const res = await browser.ext.send({ type: 'handoff', tool: 'record', tabId });
-  assert.equal(res.ok, false);
-  await browser.probe.waitForTimeout(500);
-  assert.ok(browser.context.pages().some((p) => p.url().endsWith('/src/capture/capture.html#record')));
-});
-
 test('the recording bar shows the time, stops the recording and hides', async () => {
   await browser.probe.evaluate(async (t) => {
     await chrome.scripting.executeScript({ target: { tabId: t }, files: ['dist/recbar.js'] });

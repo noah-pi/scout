@@ -12,7 +12,7 @@ import { offscreen } from './escalate.js';
 import { logActivity } from './activity.js';
 import { downloadOwn } from './guards.js';
 import { saveNotarized } from './notarize.js';
-import { onScreen } from '../shared/area.js';
+import { canCapture, onScreen } from '../shared/area.js';
 import { clipName, putClip } from '../shared/clipstore.js';
 import { omdbUrl, parseIndiewireGrade, parseOmdb, pickIndiewireReview, pickWikidata, wikidataRatings } from '../shared/ratings.js';
 import { pdfPlan, tilePlan } from '../shared/capture.js';
@@ -133,7 +133,7 @@ async function blobToDataUrl(blob) {
 }
 
 function capturable(tab) {
-  if (!/^(https?|file):/.test(tab?.url ?? '') || /^https:\/\/chrome(webstore)?\.google\.com\/(webstore|detail)/.test(tab.url)) {
+  if (!canCapture(tab?.url)) {
     throw new Error('Chrome doesn’t let extensions capture this page. Web pages only.');
   }
 }
@@ -514,22 +514,46 @@ async function justSaved(what, { notarized, unnotarized, downloadId }) {
 }
 
 // Record area: draw a box on the page, then record it or take its picture.
-// Pressed again while recording, it stops.
-async function recordArea({ tabId, streamId }) {
+// Pressed again while recording, it stops. The box needs nobody's leave, so it
+// always comes first.
+async function recordArea({ tabId }) {
   const tab = await chrome.tabs.get(tabId);
   capturable(tab);
   if (await offscreen('recStatus')) return stopRecording();
-  await offscreen('recReady', { streamId: streamId ?? (await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId })) });
-  let area = null;
+  if (waiting.has(tabId)) return film(tab, waiting.get(tabId));
+  return boxDrawn(tab, await pickArea(tabId));
+}
+
+async function boxDrawn(tab, rect) {
+  if (!rect) return { cancelled: true };
+  if (rect.action !== 'record') return pictureOf(tab, rect);
+  const area = onScreen(rect);
+  if (!area) throw new Error('That area is off the screen. Scroll to it and draw the box again.');
+  return film(tab, area);
+}
+
+// Chrome lends Scout a tab to record only after a click on Scout's toolbar
+// icon, its right-click menu or its shortcut, on that tab. A press in the side
+// panel or on the page doesn't count. The icon's click lasts until the tab
+// goes to another site, so it has usually happened already. When it hasn't,
+// the box waits on the page for it.
+const waiting = new Map(); // tabId → the box
+
+async function film(tab, area) {
+  const tabId = tab.id;
+  let streamId;
   try {
-    const rect = await pickArea(tabId);
-    if (!rect) return { cancelled: true };
-    if (rect.action !== 'record') return await pictureOf(tab, rect);
-    area = onScreen(rect);
-    if (!area) throw new Error('That area is off the screen. Scroll to it and draw the box again.');
-  } finally {
-    if (!area) await offscreen('recCancel').catch(() => {});
+    streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+  } catch (error) {
+    if (!/invoked|activeTab/i.test(error.message)) throw error;
+    waiting.set(tabId, area);
+    const keys = (await chrome.commands.getAll()).find((c) => c.name === 'record-tab')?.shortcut || '';
+    showRecBar({ tabId, area, waiting: true, keys });
+    return { waiting: true };
   }
+  waiting.delete(tabId);
+  await hideRecBar(tabId);
+  await offscreen('recReady', { streamId });
   const options = (await everyday()).capture;
   const { started, mime } = await offscreen('recStart', { area, mp4: options.mp4, notarize: options.notarizeRecording, meta: { tabId, url: tab.url, title: tab.title ?? '' } });
   const recording = { tabId, started, mime, area, pausedAt: 0, pausedFor: 0 };
@@ -577,7 +601,18 @@ function showRecBar({ tabId, ...recording }) {
 }
 
 function hideRecBar(tabId) {
-  chrome.tabs.sendMessage(tabId, { type: 'recBar', show: false }, { frameId: 0 }).catch(() => {});
+  return chrome.tabs.sendMessage(tabId, { type: 'recBar', show: false }, { frameId: 0 }).catch(() => {});
+}
+
+// What went wrong, said on the page itself: a computer that keeps the
+// browser's notifications off would otherwise hear nothing.
+async function complain(tabId, error) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['dist/recbar.js'] });
+    await chrome.tabs.sendMessage(tabId, { type: 'recBar', says: error.message }, { frameId: 0 });
+  } catch {
+    notify(error.message);
+  }
 }
 
 // The panel hands page tools over and closes, because a capture, an area
@@ -587,12 +622,12 @@ const HANDOFF = {
   pdf: (tabId) => capture({ tabId, mode: 'pdf' }),
   full: (tabId) => capture({ tabId, mode: 'full' }),
   visible: (tabId) => capture({ tabId, mode: 'visible' }),
-  record: (tabId, { streamId }) => recordArea({ tabId, ...(streamId ? { streamId } : {}) }),
+  record: (tabId) => recordArea({ tabId }),
 };
 
 const sayHow = (r) => r?.saved && notify(`Saved to Downloads/${r.saved}${r.pages > 1 ? ` (${r.pages} pages)` : ''}${r.notarized ? `. Notarized by ${r.service}` : r.unnotarized ? '. Not notarized: no timestamp service answered' : ''}`);
 
-async function handoff({ tool, tabId, windowId, streamId }, handlers) {
+async function handoff({ tool, tabId, windowId }, handlers) {
   if (windowId != null) await chrome.sidePanel.close?.({ windowId }).catch(() => {});
   // Let the page take back the panel's width before measuring it.
   await new Promise((r) => setTimeout(r, 350));
@@ -600,12 +635,11 @@ async function handoff({ tool, tabId, windowId, streamId }, handlers) {
   const run = HANDOFF[tool] ?? (starter ? () => handlers[starter]({ tabId }) : null);
   if (!run) throw new Error(`Unknown tool ${tool}.`);
   try {
-    const r = await run(tabId, { streamId });
+    const r = await run(tabId);
     sayHow(r);
     return r ?? true;
   } catch (error) {
-    if (tool === 'record') chrome.tabs.create({ url: chrome.runtime.getURL('src/capture/capture.html#record') });
-    notify(tool === 'record' ? `Chrome wouldn't let Scout record this tab directly (${error.message}). Pick the tab in the screen recorder instead.` : error.message);
+    complain(tabId, error);
     throw error;
   }
 }
@@ -617,6 +651,14 @@ const ACTION_MENU = [
   ['scout-act-record', 'Record area (again to stop)', 'record'],
   ['scout-act-zap', 'Zap an element', 'zap'],
 ];
+
+// The toolbar icon, pressed: start the recording a box is waiting for, or
+// open the panel. One already up in this window closes itself when it hears.
+export function iconPressed(tab) {
+  if (waiting.has(tab.id)) return void recordArea({ tabId: tab.id }).catch((error) => complain(tab.id, error));
+  chrome.runtime.sendMessage({ type: 'iconPressed', windowId: tab.windowId }).catch(() => {});
+  chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+}
 
 export function installKit({ handlers }) {
   Object.assign(handlers, {
@@ -650,7 +692,16 @@ export function installKit({ handlers }) {
     snipDone: ({ rect }, sender) => {
       const resolve = snips.get(sender.tab?.id);
       snips.delete(sender.tab?.id);
-      resolve?.(rect ?? null);
+      if (resolve) resolve(rect ?? null);
+      // Chrome rests an idle worker after half a minute. If that happened while
+      // the box was being drawn, this takes it from here.
+      else if (rect && sender.tab) boxDrawn(sender.tab, rect).then(sayHow, (error) => complain(sender.tab.id, error));
+      return true;
+    },
+    // The page says every so often that a box still waits, which also keeps the
+    // worker up to answer the icon's click at once.
+    boxWaits: ({ area }, sender) => {
+      if (sender.tab) area ? waiting.set(sender.tab.id, area) : waiting.delete(sender.tab.id);
       return true;
     },
     pauseRecording: () => pauseRecording(),
@@ -669,6 +720,7 @@ export function installKit({ handlers }) {
   });
   // A recorded tab that navigates gets its bar back on the new page.
   chrome.tabs.onUpdated.addListener(async (tabId, change) => {
+    if (change.status === 'loading') waiting.delete(tabId);
     if (change.status !== 'complete') return;
     const { recording } = await chrome.storage.session.get('recording');
     if (recording?.tabId === tabId) showRecBar(recording);
@@ -680,7 +732,7 @@ export function installKit({ handlers }) {
   });
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     const run = { 'scout-capture-pdf': () => capture({ tabId: tab.id, mode: 'pdf' }), 'scout-capture-record': () => recordArea({ tabId: tab.id }) }[info.menuItemId];
-    if (tab?.id) run?.().then(sayHow, (error) => notify(error.message));
+    if (tab?.id) run?.().then(sayHow, (error) => complain(tab.id, error));
   });
 
   chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -689,7 +741,7 @@ export function installKit({ handlers }) {
       'capture-full': () => capture({ tabId: tab.id, mode: 'pdf' }),
       'record-tab': () => recordArea({ tabId: tab.id }),
     }[command];
-    run?.().then(sayHow, (error) => notify(error.message));
+    run?.().then(sayHow, (error) => complain(tab.id, error));
   });
 }
 

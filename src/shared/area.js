@@ -8,6 +8,9 @@ export function onScreen({ vx, vy, width, height, viewportWidth, viewportHeight,
   return w >= 8 && h >= 8 ? { x, y, width: w, height: h, viewportWidth, viewportHeight, dpr } : null;
 }
 
+// The pages a browser lets an extension draw on and capture.
+export const canCapture = (url) => /^(https?|file):/.test(url ?? '') && !/^https:\/\/chrome(webstore)?\.google\.com\/(webstore|detail)/.test(url);
+
 // Where the recording bar goes: the first corner that keeps it out of the area.
 export function barCorner({ x, y, width, height }, { w, h, W, H }, gap = 16) {
   const spots = [[W - w - gap, H - h - gap], [gap, H - h - gap], [W - w - gap, gap], [gap, gap]];

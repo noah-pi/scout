@@ -27,7 +27,7 @@ import { clashFor, installOrigin, isSavedPost } from './origin.js';
 import { count, logActivity, onLog } from './activity.js';
 import { clearUnread, hasUnread, installAlerts, isInView, markUnread, notify, onRepaint, unreadBadge } from './alerts.js';
 import { isTrackerRule, listForRule } from '../shared/rulesets.js';
-import { EVERYDAY_DEFAULTS, cleanEveryday, installKit } from './kit.js';
+import { EVERYDAY_DEFAULTS, cleanEveryday, iconPressed, installKit } from './kit.js';
 import { installResearch } from './research.js';
 import { installTech, stackOf } from './tech.js';
 import { installGrab } from './grab.js';
@@ -81,7 +81,10 @@ const BADGE = {
   stop: { text: '!', color: '#C03527' },
 };
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+// Chrome can open the panel by itself when the icon is pressed, but then the
+// press doesn't count as leave to record the tab. Opened from here, it does.
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+chrome.action.onClicked.addListener(iconPressed);
 
 // The toolbar icon is a bare glyph in Chrome's own toolbar-icon gray, so it
 // sits beside the puzzle piece like one of Chrome's. Pages and the panel

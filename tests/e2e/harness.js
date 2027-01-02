@@ -43,6 +43,17 @@ export function startServer(routes) {
 // the key in the manifest.
 const KEY = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url))).key;
 const ID = createHash('sha256').update(Buffer.from(KEY, 'base64')).digest('hex').slice(0, 32).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+// A real press of the toolbar icon, through the browser's own debugging port.
+// Needs PRESSES_ICON. Unlike LENDS_TABS it skips none of the browser's rules.
+export const PRESSES_ICON = ['--enable-unsafe-extension-debugging'];
+export async function pressIcon(page) {
+  const cdp = await page.context().browser().newBrowserCDPSession();
+  const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+  const tab = targetInfos.find((t) => t.url === page.url());
+  await cdp.send('Extensions.triggerAction', { id: ID, targetId: tab.targetId });
+  await cdp.detach();
+}
+
 export const LENDS_TABS = [`--allowlisted-extension-id=${ID}`];
 
 // extension and profile: a changed copy of Scout, or a profile set up beforehand.
