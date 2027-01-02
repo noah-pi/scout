@@ -14,6 +14,7 @@ import { ipLogger, ipLoggerRegexes } from '../shared/iploggers.js';
 import { readTimestampResponse, timestampRequest } from '../shared/asn1.js';
 import { buildWacz } from '../shared/wacz.js';
 
+const CLEAN_RULESET = 'clean-urls';
 const REPLAY_RULE = 20_000;
 const IP_LOGGER_RULE = 20_100; // through 20_199
 const REFERER_RULE = 20_200;
@@ -45,6 +46,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   guards = effectiveGuards(shields);
   await syncReplayRule().catch(() => {});
   await syncIpLoggerRule().catch(() => {});
+  await syncCleanLinks().catch(() => {});
   await syncResearch(Boolean(shields?.research)).catch(() => {});
   await syncFarble(shields?.farble ?? [], Boolean(shields?.research)).catch(() => {});
 });
@@ -61,6 +63,10 @@ async function syncIpLoggerRule() {
       : [],
   });
 }
+
+// Clean links is two halves: the page's, which asks as you click, and Chrome's
+// own rules, which clean an address on its way out. The switch moves both.
+const syncCleanLinks = () => chrome.declarativeNetRequest.updateEnabledRulesets(guards.cleanLinks ? { enableRulesetIds: [CLEAN_RULESET] } : { disableRulesetIds: [CLEAN_RULESET] });
 
 // Research mode's browser-wide half. Each Chrome setting is handed back
 // (cleared) when the mode goes off, which restores whatever you had.
@@ -130,6 +136,7 @@ export function installGuards({ handlers, mergeFlags, reassess, atUrl, getShield
     guards = effectiveGuards(changes.shields.newValue);
     if (before.replayBlock !== guards.replayBlock) syncReplayRule().catch(() => {});
     if (before.ipLoggers !== guards.ipLoggers) syncIpLoggerRule().catch(() => {});
+    if (before.cleanLinks !== guards.cleanLinks) syncCleanLinks().catch(() => {});
     const research = Boolean(changes.shields.newValue?.research);
     if (Boolean(changes.shields.oldValue?.research) !== research) syncResearch(research).catch(() => {});
     if (JSON.stringify(changes.shields.oldValue?.farble ?? []) !== JSON.stringify(changes.shields.newValue?.farble ?? []) || Boolean(changes.shields.oldValue?.research) !== research)
@@ -617,6 +624,8 @@ async function firstVisitNote(tabId, url, getShields) {
 async function updateCheck(force = false) {
   const { update } = await chrome.storage.local.get('update');
   if (!force && update?.checkedAt && Date.now() - update.checkedAt < 20 * 3_600_000) return;
+  // Before the request, so one that fails leaves its receipt too.
+  await addReceipt({ service: 'raw.githubusercontent.com', sent: 'nothing (fetched Scout’s manifest.json)', reason: force ? 'You checked for a new version of Scout' : 'Daily check for a new version of Scout' });
   try {
     const res = await fetch('https://raw.githubusercontent.com/noah-pi/scout/main/manifest.json', { cache: 'no-store', credentials: 'omit' });
     const latest = (await res.json()).version;

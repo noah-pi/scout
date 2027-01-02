@@ -19,8 +19,8 @@ for (const node of document.querySelectorAll('[data-icon]:not(.sub-page)')) node
 for (const row of document.querySelectorAll('.check-row, .say')) row.insertAdjacentHTML('beforeend', icon('chev', 14).replace('class="ic', 'class="ic chev'));
 
 // ---- Screens ----------------------------------------------------------------
-// The main screen, what Scout did (this page, this week), All tools, Settings.
-const NAMES = { page: 'What Scout did', week: 'What Scout did', tools: 'All tools', settings: 'Settings' };
+// The main screen, what Scout did (this page, this week, by itself), All tools, Settings.
+const NAMES = { page: 'What Scout did', week: 'What Scout did', silent: 'What Scout did', tools: 'All tools', settings: 'Settings' };
 const pages = [...document.querySelectorAll('.sub-page')];
 let view = 'home';
 let sub = null; // the open Settings page

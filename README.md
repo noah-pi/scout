@@ -11,7 +11,7 @@ Built for one user, loaded unpacked, never published to the Chrome Web Store.
 
 The manifest carries a fixed `key`, so the extension ID (and the memory stored under it) survives moving the folder. Export memory from the panel before uninstalling; removing the extension erases it.
 
-## What works now (v0.21)
+## What works now (v0.22)
 
 | Piece | What it does |
 |---|---|
@@ -63,6 +63,7 @@ The manifest carries a fixed `key`, so the extension ID (and the memory stored u
 | **Honest titles (YouTube)** | Opt in: DeArrow's crowd-sourced titles replace clickbait; the original stays in the tooltip. Sends a four-character hash prefix per video, not the video ID. |
 | **Feed limit** | Opt in: minutes a day per feed site (YouTube, X, Instagram, Facebook, TikTok, Reddit, Threads, LinkedIn, Bluesky). Past it, the page dims behind a note: five more minutes, or leave. |
 | **Settings** | Pause ad, tracker and cookie-banner blocking on a site that breaks (scam checks keep running); spoiler watchlist; slop-filter switch; trusted sites with remove; an audit of your other extensions: which can read every site, whose cookies each can reach, which control the browser. The ones Chrome installs itself (Google Docs Offline) are left out. |
+| **By itself** | New in v0.22: the third tab of What Scout did lists everything Scout does without a click, by the kind of place you're in, with who each one asks, what it sends, and its switch. See [Interface](#interface). |
 | **Receipts** | Every request that leaves the browser on Scout's behalf, listed in the panel with what was sent, why and what it cost. |
 | **Everyday tools** | New in v0.7: the work of five single-purpose extensions, folded in. Recipes first on food blogs, Wikipedia first in search results, Rotten Tomatoes, Metacritic and IndieWire on every major streaming service, a tab as one PDF, and any area of it recorded, pictured or made into a GIF. See [Everyday tools](#everyday-tools) below. |
 | **Research tools** | New in v0.8: five more. Citations in Chicago, APA, MLA, AP, BibTeX and RIS with the archived link attached; the Internet Archive's record of a page and copies of dead ones; transcripts of YouTube and other web video with timed quotes; a zapper that hides page clutter for good; and clean links. See [Research tools](#research-tools) below. |
@@ -445,6 +446,7 @@ src/stop/               the stop page for IP-logging links
 src/offscreen/          model calls: Anthropic SDK and Chrome's Prompt API
 src/sidepanel/          the panel (layout.js its screens and All tools, desk.css its look)
 src/shared/desk.js      the sentence and the four numbers for a page, and the week's total
+src/shared/silent.js    everything that runs without a click: where, who it asks, its switch (src/sidepanel/silent.js draws it)
 src/shared/area.js      where a recording's box and bar go
 src/shared/close-on-icon.js  the toolbar icon closes an open panel
 src/background/notarize.js  the timestamp beside a saved PDF or recording
@@ -495,6 +497,7 @@ Two things notice when that happens. In the browser, each page load on a site a 
 Rebuilt in v0.21: two large captures, three checks, and everything else named and grouped one press away. Two typefaces divide the work. The serif (Newsreader) is Scout talking; the system font is something you press. Both load from the extension itself, since a privacy tool shouldn't announce itself to a font CDN. The mark is a rider on horseback, an old-world scout. In the toolbar it is a bare glyph like Chrome's own: no tile, transparent, the full 16 dp, in Chrome's toolbar-icon gray (`#474747` light, `#C7C7C7` dark). Chrome doesn't tell extensions which mode its toolbar is in, so Scout ships the set for a dark toolbar. Settings → Privacy → Toolbar icon switches to the light-toolbar set, or to Automatic, which follows light or dark mode as pages report it. A custom color theme tints Chrome's own icons, which an extension can't follow.
 
 - **The main screen.** A sentence on this page and four numbers (trackers, ads, the cookie banner, what was sent out); press either for **What Scout did**, on this page or this week. **Tab to PDF** and **Record area**, each with its Notarize time seal. **Check this page**: who runs it, where its images are from, what you're agreeing to. **Color** and **Font**, and **Reload without Scout**. What just happened borrows the sentence's place, so nothing below ever moves.
+- **By itself**, beside This page and This week: what Scout does without a click. Eight tiles (every page, news, search, feeds, shops, streaming, logins, new tab), starting on the one you're in. Each line says what it does, and in blue what it sends and to whom; the switches are the same ones as in Settings. **See everything** opens all the groups, with what Scout remembers on this computer. The counts follow your settings. The list is one file, `src/shared/silent.js`, and a unit test fails when a guard, a calm rule or an everyday tool isn't on it. "Always on" means there's no switch: for blocking, turn Scout off on that site.
 - **All tools**: nineteen, named, grouped and on one screen. Point at one to see what it does and who it asks. One with nothing to do on this page is dimmed and says why. Save video, Transcript, Grab table, Free copy and Copy clean link also come to you on the page when you point at something they can use. An answer has the panel to itself until you go back; **Esc** does that too.
 - **Settings**: the mode, a switch for this site, and five pages (Protection, Reading, Saving, Privacy, Keys). Each opens on the few switches worth having, with the rest folded below.
 - **Amber is doubt, red is a stop,** and nothing else in the panel is either. A warning takes the whole screen: the reasons, **Leave this page**, and three small buttons (Tab to PDF, Who runs this?, I trust it). The color follows you into the other screens until you leave. A stop has no dismiss; trusting the site takes a second press that names it.
@@ -514,10 +517,11 @@ Scout runs on its own. What you decide is how much it says.
 - **What changed** (**Alt+Shift+X**, or All tools): outlines on the page everything Scout blocked, emptied, folded or marked. Blocked ad frames, which Chrome collapses, get a placeholder of their original size so you can see what was there. Press again to put the page back.
 - **Reload without Scout**: reloads the site with Scout's blocking and marks off, for comparison. The same button puts Scout back; it also ends when you leave the site or after five minutes.
 - **This week:** seven days of trackers and ads stopped, then every intervention, warning and tool you used, in plain sentences, newest first. Routine work (trackers, ads, banners) is counted on the **Weekly report**, a page of daily totals: companies blocked most, sites with the most to block, guards that stepped in, and everything that left the browser.
-- **Updates:** Scout checks the repo's manifest once a day and puts a dot on Settings when a new version is out (`git pull`, then reload). Page rules update themselves daily.
+- **Updates:** Scout checks the repo's manifest once a day, with a receipt, and puts a dot on Settings when a new version is out (`git pull`, then reload). Page rules update themselves daily.
 
 ## Known limits
 
+- A dead page's address goes to the Internet Archive only if nothing follows its `?` but a page number (tracking codes are taken off first). A secret in the path itself, such as a private share link that has expired, still goes. Switch: **Dead pages**, under By itself.
 - Ad blocking is network-level only; uBO Lite's cosmetic filters (hiding empty ad slots) aren't included.
 - If Chrome has idled the service worker, early tracker events on a page can arrive before Scout is listening. They're still blocked, and the panel counts them as "blocked before Scout could name them."
 - Large data files load on first use. Bundling them into the service worker kept Chrome from delivering navigation and rule-match events to it.

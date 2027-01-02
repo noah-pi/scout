@@ -15,7 +15,7 @@ import { currentGuards } from './guards.js';
 import { costOf } from '../shared/assessment.js';
 import { itemFromMeta, mergeCsl, normalizeDate, normalizeItem } from '../shared/cite.js';
 import { makeCleaner } from '../shared/cleanurl.js';
-import { ARCHIVE, archiveLinks, parseAvailable, parseCdx, parseSparkline, rescuable, tsToIso } from '../shared/wayback.js';
+import { ARCHIVE, archiveLinks, parseAvailable, parseCdx, parseSparkline, askable, rescuable, tsToIso } from '../shared/wayback.js';
 import { findQuote, forModel, parseGetTranscript, parseJson3, parseStamp, parseTimedtextXml, parseVtt } from '../shared/transcript.js';
 
 const DAY = 86_400_000;
@@ -199,9 +199,11 @@ async function waybackInfo(url) {
 // error; as a notification when Chrome shows its own error page, which
 // extensions can't draw on.
 const rescued = new Map(); // tabId -> url already offered
-async function rescue(tabId, url, status) {
-  if (!currentGuards().waybackRescue || !rescuable(url, status) || rescued.get(tabId) === url) return;
-  rescued.set(tabId, url);
+async function rescue(tabId, dead, status) {
+  if (!currentGuards().waybackRescue || !rescuable(dead, status) || rescued.get(tabId) === dead) return;
+  rescued.set(tabId, dead);
+  const url = askable((await cleanLink(dead)).url);
+  if (!url) return;
   const { archive } = await bases();
   const res = await fetch(`${archive}/wayback/available?url=${encodeURIComponent(url)}`, { credentials: 'omit' }).catch(() => null);
   const copy = parseAvailable(await res?.json().catch(() => null));
