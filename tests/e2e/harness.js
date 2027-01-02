@@ -1,8 +1,12 @@
 // Loads Scout unpacked into headless Chromium, maps every hostname to a local
 // test server, and exposes the extension's own APIs through its panel page.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -10,9 +14,23 @@ import { chromium } from 'playwright';
 const EXTENSION = fileURLToPath(new URL('../..', import.meta.url));
 
 // routes: { '/path': html | (req, body, raw) => ({ status, headers, body }) }
+// Chrome only ever opens some real names (YouTube, Reddit, the Times) over
+// https, whatever the address says, so the one port answers both. The
+// certificate is made for the run and thrown away.
+let papers;
+function certificate() {
+  if (papers) return papers;
+  const dir = mkdtempSync(join(tmpdir(), 'scout-cert-'));
+  const [key, cert] = ['key.pem', 'cert.pem'].map((f) => join(dir, f));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=scout.test', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+  papers = { key: readFileSync(key), cert: readFileSync(cert) };
+  rmSync(dir, { recursive: true });
+  return papers;
+}
+
 export function startServer(routes) {
   const seen = [];
-  const server = http.createServer((req, res) => {
+  const answer = (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
@@ -34,8 +52,19 @@ export function startServer(routes) {
       res.writeHead(route ? 200 : 404, { 'content-type': 'text/html' });
       res.end(route ?? '');
     });
+  };
+  const plain = http.createServer(answer);
+  const secure = https.createServer(certificate(), answer);
+  const server = net.createServer((socket) => {
+    socket.on('error', () => {});
+    socket.once('data', (first) => {
+      socket.pause();
+      socket.unshift(first);
+      (first[0] === 22 ? secure : plain).emit('connection', socket); // 22 opens a TLS hello
+      process.nextTick(() => socket.resume());
+    });
   });
-  return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => server.close() })));
+  return new Promise((resolve) => server.listen(0, () => resolve({ port: server.address().port, seen, close: () => (server.close(), plain.closeAllConnections(), secure.closeAllConnections()) })));
 }
 
 // Chrome only lends an extension a tab to record after a real click on it, which
@@ -43,6 +72,17 @@ export function startServer(routes) {
 // the key in the manifest.
 const KEY = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url))).key;
 const ID = createHash('sha256').update(Buffer.from(KEY, 'base64')).digest('hex').slice(0, 32).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+// A real press of the toolbar icon, through the browser's own debugging port.
+// Needs PRESSES_ICON. Unlike LENDS_TABS it skips none of the browser's rules.
+export const PRESSES_ICON = ['--enable-unsafe-extension-debugging'];
+export async function pressIcon(page) {
+  const cdp = await page.context().browser().newBrowserCDPSession();
+  const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+  const tab = targetInfos.find((t) => t.url === page.url());
+  await cdp.send('Extensions.triggerAction', { id: ID, targetId: tab.targetId });
+  await cdp.detach();
+}
+
 export const LENDS_TABS = [`--allowlisted-extension-id=${ID}`];
 
 // extension and profile: a changed copy of Scout, or a profile set up beforehand.
@@ -53,7 +93,7 @@ export async function launch({ extension = EXTENSION, profile = '', args = [] } 
     // Full Chromium in new headless mode; the default headless shell can't load extensions.
     channel: 'chromium',
     executablePath: process.env.SCOUT_CHROMIUM || undefined,
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1', ...args],
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP * 127.0.0.1', '--ignore-certificate-errors', '--no-proxy-server', ...args],
   });
   // Playwright can miss a worker that starts before it's listening, so the ID
   // comes from the manifest's key, as Chrome itself works it out.

@@ -162,7 +162,7 @@ cp local-config.example.json local-config.json   # in Scout's folder
 
 **Not included:** Google Drive upload and share links, drawing while recording, and frame-by-frame editing.
 
-**Limits:** Chrome lets an extension record a tab only after you've invoked it on that tab: the keyboard shortcut and the right-click menu always work; if the panel's button is refused, Scout opens its screen recorder, which records the whole tab you pick. Resizing the window or opening the panel while it records moves the page under the box. Cutting frames out runs on Chrome's `MediaStreamTrackProcessor`. **Save trimmed** replays the stretch in real time to re-record it. Captures wait in the extension's own storage for a day, then are cleared.
+**Limits:** Chrome lends an extension a tab to record only after a click on its toolbar icon, the icon's right-click menu, or its shortcut, on that tab; a press inside the side panel doesn't count. So Scout opens its panel from the icon's click itself, and that click covers the tab until it goes to another site. When it hasn't happened (you switched tabs with the panel open, or opened the panel from the browser's own side panel button), the box waits on the page and asks for it: one click, and the recording starts. Picture never needs it. Resizing the window or opening the panel while it records moves the page under the box. Cutting frames out runs on Chrome's `MediaStreamTrackProcessor`. **Save trimmed** replays the stretch in real time to re-record it. Captures wait in the extension's own storage for a day, then are cleared.
 
 ### Shortcuts
 
@@ -446,6 +446,7 @@ src/offscreen/          model calls: Anthropic SDK and Chrome's Prompt API
 src/sidepanel/          the panel (layout.js its screens and All tools, desk.css its look)
 src/shared/desk.js      the sentence and the four numbers for a page, and the week's total
 src/shared/area.js      where a recording's box and bar go
+src/shared/close-on-icon.js  the toolbar icon closes an open panel
 src/background/notarize.js  the timestamp beside a saved PDF or recording
 src/shared/impostor.js  the swapped letter in a lookalike address
 src/content/cover.js    the cover over a fake login

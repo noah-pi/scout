@@ -296,6 +296,8 @@ async function recReady({ streamId }) {
     mine.last?.close();
     mine.last = null;
   })().catch(() => {});
+  // The first picture, so the recording doesn't open on nothing.
+  for (let i = 0; i < 40 && !mine.last; i++) await new Promise((r) => setTimeout(r, 25));
   return true;
 }
 

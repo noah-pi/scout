@@ -4,6 +4,9 @@
 // key moments (Gemini Nano on the device, or Claude with your key, every
 // quote checked against the transcript).
 import { findQuote, paragraphs, quoteLine, stamp, timeLink, toMarkdown, toSrt, toText, toVtt } from '../shared/transcript.js';
+import { closeOnIcon } from '../shared/close-on-icon.js';
+
+closeOnIcon();
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

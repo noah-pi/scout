@@ -4,10 +4,13 @@ import { TOOLS, icon } from '../shared/tools.js';
 import { claimLine, postKey, postOfUrl } from '../shared/platformlabels.js';
 import { deskFor, numbersFor, todayFor, weekFor } from '../shared/desk.js';
 import { impostorRuns, swapLine } from '../shared/impostor.js';
-import { clock } from '../shared/area.js';
+import { canCapture, clock } from '../shared/area.js';
 import { currentView, matchProxies, placeTools, setLabel, showAnswer, showView } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
+import { closeOnIcon } from '../shared/close-on-icon.js';
+
+closeOnIcon();
 
 let researchPanel = null; // set at the end, once the helpers below exist
 let inspectPanel = null;
@@ -1266,9 +1269,16 @@ export async function pageTool(tool, extra = {}) {
   return done;
 }
 globalThis.scoutPageTool = pageTool;
+// Said here, before the panel closes: these pages have nowhere else to say it.
+async function onAPage(tabId) {
+  const ok = canCapture((await chrome.tabs.get(tabId)).url);
+  if (!ok) captureStatus('The browser doesn’t let extensions capture this page.');
+  return ok;
+}
 // A saved file says so itself: see renderSaved.
 $('cap-pdf').onclick = (e) =>
   busy(e.currentTarget, async () => {
+    if (!(await onAPage(await activeTabId()))) return;
     captureStatus('Saving the page…');
     await pageTool('pdf');
   }, 'capture-status');
@@ -1280,13 +1290,11 @@ $('rec-area').onclick = (e) =>
       await ask({ type: 'stopRecording' });
       return captureStatus('Stopped. It opens in a new tab.');
     }
-    // The stream ID is asked for here, from your click, which Chrome
-    // accepts; the worker tries on its own if this is refused. The panel then
-    // closes so the page has its full width; a bar on the page has Stop.
-    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }).catch(() => null);
+    if (!(await onAPage(tabId))) return;
+    // The panel closes so the page has its full width; a bar there has Stop.
     captureStatus('Draw a box on the page, then press Record.');
-    const r = await pageTool('record', streamId ? { streamId } : {});
-    if (r && !r.saved) captureStatus(r.copied ? 'Picture copied.' : '');
+    const r = await pageTool('record');
+    if (r && !r.saved) captureStatus(r.copied ? 'Picture copied.' : r.waiting ? 'One more click: press Scout’s icon in the toolbar.' : '');
   }, 'capture-status');
 
 $('omdb-clear').onclick = async () => {
