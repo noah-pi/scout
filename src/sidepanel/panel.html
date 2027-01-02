@@ -62,7 +62,7 @@
 
   <!-- WHAT SCOUT DID: this page in full, or a tool's answer by itself. -->
   <main data-panel="page" hidden>
-    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="true">This page</button><button type="button" data-view="week" aria-pressed="false">This week</button></div>
+    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="true">This page</button><button type="button" data-view="week" aria-pressed="false">This week</button><button type="button" data-view="silent" aria-pressed="false">By itself</button></div>
     <div class="report-head">
       <p class="says" id="report-title"></p>
       <p class="goes-on" id="report-says"></p>
@@ -190,7 +190,7 @@
 
   <!-- THIS WEEK: the running total, then everything Scout did and sent. -->
   <main data-panel="week" hidden>
-    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="false">This page</button><button type="button" data-view="week" aria-pressed="true">This week</button></div>
+    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="false">This page</button><button type="button" data-view="week" aria-pressed="true">This week</button><button type="button" data-view="silent" aria-pressed="false">By itself</button></div>
     <p class="says" id="week-says"></p>
     <div class="week" id="week"></div>
     <p class="goes-on" id="today-more"></p>
@@ -221,6 +221,17 @@
       <h3 class="group-title">Sites Scout contacted</h3>
       <div id="receipts"></div>
     </section>
+  </main>
+
+  <!-- BY ITSELF: what runs without a click, built from src/shared/silent.js. -->
+  <main data-panel="silent" hidden>
+    <div class="tabs" role="group" aria-label="Show"><button type="button" data-view="page" aria-pressed="false">This page</button><button type="button" data-view="week" aria-pressed="false">This week</button><button type="button" data-view="silent" aria-pressed="true">By itself</button></div>
+    <p class="says">It depends on where you are.</p>
+    <p class="silent-says" id="silent-says"></p>
+    <div class="places" id="silent-places" role="group" aria-label="Kind of place"></div>
+    <p class="silent-key"><i class="dot reaches"></i>Asks someone else <i class="dot teal"></i>Asks no one</p>
+    <div id="silent-list"></div>
+    <button type="button" class="btn link" id="silent-all"></button>
   </main>
 
   <!-- ALL TOOLS: built from src/shared/tools.js. -->

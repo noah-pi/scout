@@ -8,12 +8,14 @@ import { canCapture, clock } from '../shared/area.js';
 import { currentView, matchProxies, placeTools, setLabel, showAnswer, showView } from './layout.js';
 import { installResearchPanel } from './research-tools.js';
 import { installInspectPanel } from './inspect-tools.js';
+import { installSilent } from './silent.js';
 import { closeOnIcon } from '../shared/close-on-icon.js';
 
 closeOnIcon();
 
 let researchPanel = null; // set at the end, once the helpers below exist
 let inspectPanel = null;
+let silentPanel = null;
 
 const $ = (id) => document.getElementById(id);
 const dollars = (usd) => (usd > 0 && usd < 0.0001 ? '<$0.0001' : `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`);
@@ -83,6 +85,7 @@ async function render() {
   renderEveryday(state, tab);
   researchPanel?.render(state, tab);
   inspectPanel?.render(state, tab);
+  silentPanel?.render(state, url);
   renderGuards(state, tab, site);
   renderModeAndGuards(state.guards, shields, site);
   renderResearch(shields, state.research);
@@ -1305,6 +1308,9 @@ $('omdb-clear').onclick = async () => {
 
 // --- Research tools: citations, archive history, transcript, zapper, clean links
 researchPanel = installResearchPanel({ ask, $, el, li, linkButton, busy, activeTabId, card, saveEveryday });
+
+// --- By itself: what runs without a click
+silentPanel = installSilent({ $, el, ask, render, note: (text) => status(text) });
 
 // --- What it's built with, the table grabber, color and font
 inspectPanel = installInspectPanel({ ask, $, el, busy, activeTabId, saveEveryday });

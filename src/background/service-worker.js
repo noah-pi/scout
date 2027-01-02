@@ -470,7 +470,7 @@ async function witness(details) {
   if (!rule || wasWitnessed(details)) return;
   witnessed(details);
   count(['witnessed']);
-  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, frameId: details.frameId, requestId: details.requestId };
+  const request = { url: details.url, type: details.type, initiator: details.initiator, tabId: details.tabId, frameId: details.frameId, frameType: details.frameType, requestId: details.requestId };
   const tabId = await tabForRequest(request);
   if (tabId >= 0) recordMatch(tabId, request, rule, details.tabId < 0);
 }
@@ -482,7 +482,10 @@ function recordMatch(tabId, request, rule, viaInitiator) {
   // Chrome can report a page's first blocks before it reports the page, whose
   // commit event would then wipe them. Requests the page itself made name it
   // as their initiator, so ones for a page this tab hasn't reached wait for it.
-  if (!viaInitiator && request.frameId === 0 && request.type !== 'main_frame' && request.initiator?.startsWith('http')) {
+  // Until a page commits, Chrome can give its top frame a passing number
+  // instead of 0, so the frame's type is asked too.
+  const topFrame = request.frameId === 0 || request.frameType === 'outermost_frame';
+  if (!viaInitiator && topFrame && request.type !== 'main_frame' && request.initiator?.startsWith('http')) {
     const known = pageOrigin.get(tabId);
     if (known && known !== request.initiator) return hold(request, rule);
     // Nothing known yet: a new tab, or a worker that just started.

@@ -68,6 +68,18 @@ export function parseAvailable(json) {
   return { url: c.url.replace(/^http:\/\/web\.archive\.org/, 'https://web.archive.org'), timestamp: c.timestamp, at: tsToIso(c.timestamp), status: c.status };
 }
 
+// The address as it may be sent unasked. What follows the ? can be private (a
+// reset code, an email address, a search), so only a page's own number may be
+// there. With anything else, Scout doesn't ask: the same address without it
+// could be a different page. Null means don't ask.
+const PAGE_NUMBER = /^(p|pg|page|paged|id|article|story|post|(article|story|post|news|item|content|page)_?id)$/i;
+export function askable(url) {
+  const u = new URL(url);
+  u.hash = u.username = u.password = '';
+  for (const [name, value] of u.searchParams) if (!PAGE_NUMBER.test(name) || !/^\d{1,10}$/.test(value)) return null;
+  return u.href;
+}
+
 // Which failed loads are worth offering an archived copy for. Not for
 // addresses that were never public (an intranet, your router), and not for
 // sign-in or search pages, which archives don't hold usefully.
